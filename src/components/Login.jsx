@@ -1,0 +1,162 @@
+import { useState } from 'react'
+import { Mail, Lock, ArrowRight, User, Eye, EyeOff } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+
+export default function Login() {
+  const [formData, setFormData] = useState({
+    email: '',
+    password: ''
+  })
+  const [errors, setErrors] = useState({})
+  const [showPassword, setShowPassword] = useState(false)
+  const navigate = useNavigate()
+
+  const validateForm = () => {
+    const newErrors = {}
+    
+    if (!formData.email.trim()) {
+      newErrors.email = 'Veuillez entrer votre email'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = 'Veuillez entrer un email valide'
+    }
+    
+    if (!formData.password) {
+      newErrors.password = 'Veuillez entrer votre mot de passe'
+    }
+    
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (validateForm()) {
+      console.log('Login submitted:', formData)
+      // Navigate to home page after successful login
+      navigate('/')
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
+      <div className="w-full max-w-lg">
+        {/* Login Card */}
+        <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 relative overflow-hidden">
+          {/* Background decoration */}
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#F97316]/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
+          
+          <div className="relative z-10">
+            {/* Header */}
+            <div className="text-center mb-8">
+              <div className="w-16 h-16 bg-gradient-to-br from-[#F97316] to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-orange-500/30">
+                <User className="w-8 h-8 text-white" />
+              </div>
+              <h1 className="text-3xl font-bold text-[#1E3A5F] mb-2">Connexion</h1>
+              <p className="text-gray-600">Connectez-vous à votre compte GoRéparr</p>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Email *
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => {
+                      setFormData(prev => ({ ...prev, email: e.target.value }))
+                      setErrors(prev => ({ ...prev, email: '' }))
+                    }}
+                    placeholder="exemple@email.com"
+                    className={`
+                      w-full pl-12 pr-4 py-3 rounded-xl border-2 transition-all duration-300
+                      ${errors.email 
+                        ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                        : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                      }
+                      focus:outline-none focus:ring-2
+                    `}
+                  />
+                </div>
+                {errors.email && (
+                  <p className="text-red-500 text-sm mt-1">{errors.email}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Mot de passe *
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={(e) => {
+                      setFormData(prev => ({ ...prev, password: e.target.value }))
+                      setErrors(prev => ({ ...prev, password: '' }))
+                    }}
+                    placeholder="••••••••"
+                    className={`
+                      w-full pl-12 pr-12 py-3 rounded-xl border-2 transition-all duration-300
+                      ${errors.password 
+                        ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                        : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                      }
+                      focus:outline-none focus:ring-2
+                    `}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="text-red-500 text-sm mt-1">{errors.password}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]" />
+                  <span className="text-sm text-gray-600">Se souvenir de moi</span>
+                </label>
+                <Link to="/forgot-password" className="text-sm text-[#F97316] font-semibold hover:underline">
+                  Mot de passe oublié ?
+                </Link>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full flex items-center justify-center gap-2 px-6 py-4 rounded-xl bg-gradient-to-r from-[#F97316] to-orange-600 text-white font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300"
+              >
+                Se connecter
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            </form>
+
+            {/* Signup Link */}
+            <p className="text-center text-gray-600 text-sm mt-6">
+              Vous n'avez pas de compte ?{' '}
+              <Link to="/signup" className="text-[#F97316] font-semibold hover:underline">
+                S'inscrire
+              </Link>
+            </p>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <p className="text-center text-gray-500 text-sm mt-6">
+          En continuant, vous acceptez nos conditions d'utilisation
+        </p>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,539 @@
+import { useState } from 'react'
+import { ArrowRight, ArrowLeft, User, Phone, MapPin, CheckCircle, Mail, Lock, Check, Eye, EyeOff } from 'lucide-react'
+import { beninData } from '@/data/benin'
+import { Link, useNavigate } from 'react-router-dom'
+
+export default function Signup() {
+  const [step, setStep] = useState(1)
+  const [showSuccess, setShowSuccess] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const navigate = useNavigate()
+  const [formData, setFormData] = useState({
+    fullName: '',
+    phone: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    department: '',
+    commune: ''
+  })
+  const [errors, setErrors] = useState({})
+
+  const totalSteps = 4
+
+  const validateStep = (currentStep) => {
+    const newErrors = {}
+    
+    if (currentStep === 1) {
+      if (!formData.fullName.trim()) {
+        newErrors.fullName = 'Veuillez entrer votre nom complet'
+      } else if (formData.fullName.trim().length < 3) {
+        newErrors.fullName = 'Le nom doit contenir au moins 3 caractères'
+      }
+    }
+    
+    if (currentStep === 2) {
+      if (!formData.phone.trim()) {
+        newErrors.phone = 'Veuillez entrer votre numéro de téléphone'
+      } else if (!/^[0-9]{10}$/.test(formData.phone.replace(/\s/g, ''))) {
+        newErrors.phone = 'Le numéro doit contenir 10 chiffres'
+      }
+      if (!formData.email.trim()) {
+        newErrors.email = 'Veuillez entrer votre email'
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+        newErrors.email = 'Veuillez entrer un email valide'
+      }
+      if (!formData.password) {
+        newErrors.password = 'Veuillez entrer un mot de passe'
+      } else if (formData.password.length < 6) {
+        newErrors.password = 'Le mot de passe doit contenir au moins 6 caractères'
+      }
+      if (!formData.confirmPassword) {
+        newErrors.confirmPassword = 'Veuillez confirmer votre mot de passe'
+      } else if (formData.password !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'Les mots de passe ne correspondent pas'
+      }
+    }
+    
+    if (currentStep === 3) {
+      if (!formData.department) {
+        newErrors.department = 'Veuillez sélectionner un département'
+      }
+      if (!formData.commune) {
+        newErrors.commune = 'Veuillez sélectionner une commune'
+      }
+    }
+    
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  const handleNext = () => {
+    if (validateStep(step)) {
+      if (step < totalSteps) {
+        setStep(step + 1)
+      } else {
+        // Submit form
+        console.log('Form submitted:', formData)
+        setShowSuccess(true)
+      }
+    }
+  }
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep(step - 1)
+      setErrors({})
+    }
+  }
+
+  const handleDepartmentChange = (e) => {
+    const department = e.target.value
+    setFormData(prev => ({
+      ...prev,
+      department,
+      commune: '' // Reset commune when department changes
+    }))
+    setErrors(prev => ({ ...prev, department: '', commune: '' }))
+  }
+
+  const handleCommuneChange = (e) => {
+    const commune = e.target.value
+    setFormData(prev => ({ ...prev, commune }))
+    setErrors(prev => ({ ...prev, commune: '' }))
+  }
+
+  const getSelectedDepartment = () => {
+    return beninData.departments.find(dept => dept.name === formData.department)
+  }
+
+  const getCommunes = () => {
+    const selectedDept = getSelectedDepartment()
+    return selectedDept ? selectedDept.communes : []
+  }
+
+  const progress = (step / totalSteps) * 100
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
+      <div className="w-full max-w-lg">
+        {/* Progress Bar */}
+        <div className="mb-8">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-sm font-medium text-gray-600">Étape {step} sur {totalSteps}</span>
+            <span className="text-sm font-medium text-[#F97316]">{Math.round(progress)}%</span>
+          </div>
+          <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-gradient-to-r from-[#F97316] to-orange-600 transition-all duration-500 ease-out rounded-full"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Step Indicators */}
+        <div className="flex justify-between mb-8">
+          {[1, 2, 3, 4].map((stepNum) => (
+            <div key={stepNum} className="flex items-center">
+              <div className={`
+                w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all duration-300
+                ${stepNum === step 
+                  ? 'bg-gradient-to-r from-[#F97316] to-orange-600 text-white shadow-lg shadow-orange-500/30 scale-110' 
+                  : stepNum < step 
+                  ? 'bg-[#1E3A5F] text-white' 
+                  : 'bg-gray-200 text-gray-500'
+                }
+              `}>
+                {stepNum < step ? <CheckCircle className="w-5 h-5" /> : stepNum}
+              </div>
+              {stepNum < 4 && (
+                <div className={`
+                  w-12 h-1 mx-2 rounded-full transition-all duration-300
+                  ${stepNum < step ? 'bg-[#1E3A5F]' : 'bg-gray-200'}
+                `} />
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Success Message */}
+        {showSuccess && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#F97316]/10 rounded-full blur-3xl" />
+              <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
+              
+              <div className="relative z-10 text-center">
+                <div className="w-20 h-20 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/30">
+                  <Check className="w-10 h-10 text-white" />
+                </div>
+                <h2 className="text-3xl font-bold text-[#1E3A5F] mb-4">Inscription réussie !</h2>
+                <p className="text-gray-600 mb-8">Votre compte a été créé avec succès. Bienvenue sur GoRéparr !</p>
+                
+                <div className="space-y-4">
+                  <button
+                    onClick={() => navigate('/')}
+                    className="w-full bg-gradient-to-r from-[#F97316] to-orange-600 text-white py-4 rounded-xl font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300"
+                  >
+                    Retour à l'accueil
+                  </button>
+                  <Link to="/login">
+                    <button className="w-full border-2 border-[#1E3A5F] text-[#1E3A5F] py-4 rounded-xl font-semibold hover:bg-[#1E3A5F] hover:text-white transition-all duration-300">
+                      Se connecter
+                    </button>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {!showSuccess && (
+        <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 relative overflow-hidden">
+          {/* Background decoration */}
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#F97316]/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
+
+          <div className="relative z-10">
+            {/* Step 1: Full Name */}
+            {step === 1 && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-[#F97316] to-orange-600 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30">
+                    <User className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-[#1E3A5F]">Votre nom</h2>
+                    <p className="text-gray-600 text-sm">Entrez votre nom complet</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Nom complet *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.fullName}
+                      onChange={(e) => {
+                        setFormData(prev => ({ ...prev, fullName: e.target.value }))
+                        setErrors(prev => ({ ...prev, fullName: '' }))
+                      }}
+                      placeholder="Ex: Jean Kpodé"
+                      className={`
+                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
+                        ${errors.fullName 
+                          ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                          : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                        }
+                        focus:outline-none focus:ring-2
+                      `}
+                    />
+                    {errors.fullName && (
+                      <p className="text-red-500 text-sm mt-1">{errors.fullName}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Phone, Email, Password */}
+            {step === 2 && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-[#F97316] to-orange-600 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30">
+                    <Phone className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-[#1E3A5F]">Vos coordonnées</h2>
+                    <p className="text-gray-600 text-sm">Entrez vos informations de contact</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Numéro de téléphone *
+                    </label>
+                    <div className="flex">
+                      <div className="flex items-center px-4 py-3 bg-gray-100 border-2 border-r-0 border-gray-200 rounded-l-xl text-[#1E3A5F] font-semibold">
+                        +229
+                      </div>
+                      <input
+                        type="tel"
+                        value={formData.phone}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/[^0-9\s]/g, '')
+                          setFormData(prev => ({ ...prev, phone: value }))
+                          setErrors(prev => ({ ...prev, phone: '' }))
+                        }}
+                        placeholder="90 00 00 00 00"
+                        className={`
+                          flex-1 px-4 py-3 rounded-r-xl border-2 transition-all duration-300
+                          ${errors.phone 
+                            ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                            : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                          }
+                          focus:outline-none focus:ring-2
+                        `}
+                      />
+                    </div>
+                    {errors.phone && (
+                      <p className="text-red-500 text-sm mt-1">{errors.phone}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Email *
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => {
+                        setFormData(prev => ({ ...prev, email: e.target.value }))
+                        setErrors(prev => ({ ...prev, email: '' }))
+                      }}
+                      placeholder="exemple@email.com"
+                      className={`
+                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
+                        ${errors.email 
+                          ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                          : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                        }
+                        focus:outline-none focus:ring-2
+                      `}
+                    />
+                    {errors.email && (
+                      <p className="text-red-500 text-sm mt-1">{errors.email}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Mot de passe *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={formData.password}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, password: e.target.value }))
+                          setErrors(prev => ({ ...prev, password: '' }))
+                        }}
+                        placeholder="••••••••"
+                        className={`
+                          w-full pr-12 px-4 py-3 rounded-xl border-2 transition-all duration-300
+                          ${errors.password 
+                            ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                            : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                          }
+                          focus:outline-none focus:ring-2
+                        `}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                      >
+                        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
+                    </div>
+                    {errors.password && (
+                      <p className="text-red-500 text-sm mt-1">{errors.password}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Confirmer le mot de passe *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showConfirmPassword ? "text" : "password"}
+                        value={formData.confirmPassword}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))
+                          setErrors(prev => ({ ...prev, confirmPassword: '' }))
+                        }}
+                        placeholder="••••••••"
+                        className={`
+                          w-full pr-12 px-4 py-3 rounded-xl border-2 transition-all duration-300
+                          ${errors.confirmPassword 
+                            ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                            : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                          }
+                          focus:outline-none focus:ring-2
+                        `}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                      >
+                        {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
+                    </div>
+                    {errors.confirmPassword && (
+                      <p className="text-red-500 text-sm mt-1">{errors.confirmPassword}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Location */}
+            {step === 3 && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-[#F97316] to-orange-600 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30">
+                    <MapPin className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-[#1E3A5F]">Votre localisation</h2>
+                    <p className="text-gray-600 text-sm">Sélectionnez votre département et commune</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Département *
+                    </label>
+                    <select
+                      value={formData.department}
+                      onChange={handleDepartmentChange}
+                      className={`
+                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300 appearance-none cursor-pointer
+                        ${errors.department 
+                          ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                          : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                        }
+                        focus:outline-none focus:ring-2 bg-white
+                      `}
+                    >
+                      <option value="">Sélectionnez un département</option>
+                      {beninData.departments.map((dept) => (
+                        <option key={dept.name} value={dept.name}>
+                          {dept.name}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.department && (
+                      <p className="text-red-500 text-sm mt-1">{errors.department}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Commune *
+                    </label>
+                    <select
+                      value={formData.commune}
+                      onChange={handleCommuneChange}
+                      disabled={!formData.department}
+                      className={`
+                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300 appearance-none cursor-pointer
+                        ${!formData.department 
+                          ? 'bg-gray-100 cursor-not-allowed border-gray-200' 
+                          : errors.commune 
+                          ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                          : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20 bg-white'
+                        }
+                        focus:outline-none focus:ring-2
+                      `}
+                    >
+                      <option value="">
+                        {formData.department ? 'Sélectionnez une commune' : 'Sélectionnez d\'abord un département'}
+                      </option>
+                      {getCommunes().map((commune) => (
+                        <option key={commune} value={commune}>
+                          {commune}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.commune && (
+                      <p className="text-red-500 text-sm mt-1">{errors.commune}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 4: Summary */}
+            {step === 4 && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 bg-gradient-to-br from-[#F97316] to-orange-600 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30">
+                    <CheckCircle className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-[#1E3A5F]">Récapitulatif</h2>
+                    <p className="text-gray-600 text-sm">Vérifiez vos informations</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-sm text-gray-500 mb-1">Nom complet</p>
+                    <p className="font-semibold text-[#1E3A5F]">{formData.fullName}</p>
+                  </div>
+                  <div className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-sm text-gray-500 mb-1">Téléphone</p>
+                    <p className="font-semibold text-[#1E3A5F]">+229 {formData.phone}</p>
+                  </div>
+                  <div className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-sm text-gray-500 mb-1">Email</p>
+                    <p className="font-semibold text-[#1E3A5F]">{formData.email}</p>
+                  </div>
+                  <div className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-sm text-gray-500 mb-1">Localisation</p>
+                    <p className="font-semibold text-[#1E3A5F]">{formData.department}, {formData.commune}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Navigation Buttons */}
+            <div className="flex gap-4 mt-8">
+              {step > 1 && (
+                <button
+                  onClick={handleBack}
+                  className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-[#1E3A5F] text-[#1E3A5F] font-semibold hover:bg-[#1E3A5F] hover:text-white transition-all duration-300"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                  Retour
+                </button>
+              )}
+              <button
+                onClick={handleNext}
+                className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F97316] to-orange-600 text-white font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300"
+              >
+                {step === totalSteps ? 'Terminer' : 'Continuer'}
+                {step < totalSteps && <ArrowRight className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+        )}
+
+        {/* Footer */}
+        <p className="text-center text-gray-500 text-sm mt-6">
+          En continuant, vous acceptez nos conditions d'utilisation
+        </p>
+        
+        {/* Login Link */}
+        {!showSuccess && (
+          <p className="text-center text-gray-600 text-sm mt-4">
+            Vous avez déjà un compte ?{' '}
+            <Link to="/login" className="text-[#F97316] font-semibold hover:underline">
+              Se connecter
+            </Link>
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

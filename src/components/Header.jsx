@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Wrench, Phone, Menu, X } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import siteConfig from '@/config/siteConfig'
 
 export default function Header() {
@@ -36,9 +37,11 @@ export default function Header() {
               <Phone className="w-4 h-4" />
               {siteConfig.contact.phone}
             </Button>
-            <Button className="bg-gradient-to-r from-primary to-orange-600 hover:from-orange-600 hover:to-primary text-white shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 transition-all duration-300 hover:scale-105">
-              Devenir artisan
-            </Button>
+            <Link to="/signup">
+              <Button className="bg-gradient-to-r from-primary to-orange-600 hover:from-orange-600 hover:to-primary text-white shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 transition-all duration-300 hover:scale-105">
+                Se connecter
+              </Button>
+            </Link>
             <button
               className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -60,9 +63,11 @@ export default function Header() {
           <a href={siteConfig.nav.whyUs} className="block text-gray-700 hover:text-primary font-medium py-2" onClick={() => setMobileMenuOpen(false)}>
             Pourquoi nous
           </a>
-          <Button className="w-full bg-gradient-to-r from-primary to-orange-600 text-white">
-            Devenir artisan
-          </Button>
+          <Link to="/signup" onClick={() => setMobileMenuOpen(false)}>
+            <Button className="w-full bg-gradient-to-r from-primary to-orange-600 text-white">
+              Se connecter
+            </Button>
+          </Link>
         </div>
       )}
     </header>

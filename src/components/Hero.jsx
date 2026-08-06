@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { ArrowRight, Shield, Clock, Star, CheckCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import siteConfig from '@/config/siteConfig'
 
 export default function Hero() {
@@ -22,13 +23,17 @@ export default function Hero() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <Button size="lg" className="bg-gradient-to-r from-primary to-orange-600 hover:from-orange-600 hover:to-primary text-white text-lg px-10 py-6 shadow-xl shadow-orange-500/30 hover:shadow-2xl hover:shadow-orange-500/40 transition-all duration-300 hover:scale-105">
-                Commander un artisan
-                <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
-              <Button size="lg" variant="outline" className="border-2 border-secondary text-secondary hover:bg-secondary hover:text-white text-lg px-10 py-6 transition-all duration-300 hover:scale-105">
-                Voir les services
-              </Button>
+              <Link to="/signup">
+                <Button size="lg" className="w-full sm:w-auto bg-gradient-to-r from-primary to-orange-600 hover:from-orange-600 hover:to-primary text-white text-lg px-10 py-6 shadow-xl shadow-orange-500/30 hover:shadow-2xl hover:shadow-orange-500/40 transition-all duration-300 hover:scale-105">
+                  Commander un artisan
+                  <ArrowRight className="ml-2 w-5 h-5" />
+                </Button>
+              </Link>
+              <Link to="/signup">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto border-2 border-secondary text-secondary hover:bg-secondary hover:text-white text-lg px-10 py-6 transition-all duration-300 hover:scale-105">
+                  Voir les services
+                </Button>
+              </Link>
             </div>
 
             <div className="flex flex-wrap gap-10 pt-6">
@@ -98,9 +103,11 @@ export default function Hero() {
                   </div>
                 </div>
 
-                <Button className="w-full bg-gradient-to-r from-secondary to-blue-700 hover:from-blue-700 hover:to-secondary text-white py-4 shadow-xl shadow-blue-500/30 hover:shadow-2xl hover:shadow-blue-500/40 transition-all duration-300 hover:scale-105">
-                  Réserver maintenant
-                </Button>
+                <Link to="/signup">
+                  <Button className="w-full bg-gradient-to-r from-secondary to-blue-700 hover:from-blue-700 hover:to-secondary text-white py-4 shadow-xl shadow-blue-500/30 hover:shadow-2xl hover:shadow-blue-500/40 transition-all duration-300 hover:scale-105">
+                    Réserver maintenant
+                  </Button>
+                </Link>
               </div>
             </div>
           </div>
