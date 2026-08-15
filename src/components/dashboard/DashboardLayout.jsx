@@ -1,15 +1,66 @@
-import { Outlet, Link, useLocation } from 'react-router-dom'
-import { Wrench, Home, ShoppingBag, User, Briefcase, LogOut } from 'lucide-react'
+import { useState } from 'react'
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
+import { 
+  Wrench, 
+  Home, 
+  ShoppingBag, 
+  User, 
+  Briefcase, 
+  LogOut, 
+  Bell, 
+  Search, 
+  Plus, 
+  ChevronRight, 
+  ShieldCheck, 
+  Menu, 
+  X, 
+  CheckCircle2, 
+  Clock, 
+  HelpCircle,
+  Sparkles,
+  ChevronDown
+} from 'lucide-react'
 
 export default function DashboardLayout() {
   const location = useLocation()
-  
+  const navigate = useNavigate()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+
   const navItems = [
-    { path: '/dashboard', icon: Home, label: 'Accueil' },
-    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes commandes' },
-    { path: '/dashboard/order', icon: Wrench, label: 'Commander', isMain: true },
-    { path: '/dashboard/profile', icon: User, label: 'Mon profil' },
-    { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan' }
+    { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
+    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: '2 en cours' },
+    { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', isPrimary: true },
+    { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
+    { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan', badge: 'Pro' }
+  ]
+
+  const mockNotifications = [
+    {
+      id: 1,
+      title: 'Artisan en route',
+      description: 'Pierre M. (Plomberie) arrive dans ~15 minutes.',
+      time: 'Il y a 5 min',
+      unread: true,
+      type: 'info'
+    },
+    {
+      id: 2,
+      title: 'Devis validé',
+      description: 'Votre devis #GR-8840 pour l\'électricité a été approuvé.',
+      time: 'Il y a 1 heure',
+      unread: true,
+      type: 'success'
+    },
+    {
+      id: 3,
+      title: 'Intervention terminée',
+      description: 'Merci d\'avoir évalué la prestation de Marc D.',
+      time: 'Hier, 14:30',
+      unread: false,
+      type: 'neutral'
+    }
   ]
 
   const isActive = (path) => {
@@ -18,110 +69,269 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-20 md:pb-0">
-      {/* Desktop Navbar */}
-      <nav className="hidden md:block bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <Link to="/dashboard" className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-[#F97316] to-orange-600 p-2 rounded-lg">
-                <Wrench className="w-6 h-6 text-white" />
-              </div>
-              <span className="text-xl font-bold bg-gradient-to-r from-[#1E3A5F] to-[#F97316] bg-clip-text text-transparent">
-                GoRéparr
-              </span>
-            </Link>
+    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans antialiased">
+      {/* Mobile Backdrop */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 md:hidden transition-opacity" 
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-            {/* Navigation Links */}
-            <div className="flex items-center gap-1">
-              {navItems.map((item) => (
+      {/* Sidebar */}
+      <aside 
+        className={`
+          fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
+          transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+        `}
+      >
+        <div>
+          {/* Logo Section */}
+          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
+            <Link to="/dashboard" className="flex items-center gap-3 group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                <Wrench className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                  GoRéparr <span className="text-xs px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 font-semibold border border-orange-500/30">PRO</span>
+                </span>
+                <p className="text-[11px] text-slate-400 font-medium">Plateforme d'artisans certifiés</p>
+              </div>
+            </Link>
+            <button 
+              onClick={() => setSidebarOpen(false)}
+              className="md:hidden text-slate-400 hover:text-white p-1"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          {/* Service Guarantee Badge */}
+          <div className="mx-4 mt-5 p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-200">Garantie Intervention</p>
+              <p className="text-[11px] text-slate-400">Artisans vérifiés & assurés</p>
+            </div>
+          </div>
+
+          {/* Navigation Items */}
+          <nav className="px-4 mt-6 space-y-1.5">
+            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Menu Principal</p>
+            {navItems.map((item) => {
+              const active = isActive(item.path)
+              const Icon = item.icon
+
+              if (item.isPrimary) {
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setSidebarOpen(false)}
+                    className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-semibold shadow-md shadow-orange-500/20 hover:shadow-orange-500/30 hover:brightness-105 transition-all mt-4 mb-4 group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon className="w-5 h-5 group-hover:rotate-12 transition-transform" />
+                      <span>{item.label}</span>
+                    </div>
+                    <Plus className="w-5 h-5 bg-white/20 rounded-full p-0.5" />
+                  </Link>
+                )
+              }
+
+              return (
                 <Link
                   key={item.path}
                   to={item.path}
+                  onClick={() => setSidebarOpen(false)}
                   className={`
-                    px-4 py-2 rounded-lg font-medium transition-all duration-300 flex items-center gap-2
-                    ${isActive(item.path)
-                      ? 'bg-[#F97316]/10 text-[#F97316]'
-                      : 'text-gray-600 hover:bg-gray-100 hover:text-[#1E3A5F]'
+                    flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all
+                    ${active
+                      ? 'bg-slate-800 text-orange-400 font-semibold border-l-4 border-orange-500 pl-3 shadow-inner'
+                      : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'
                     }
                   `}
                 >
-                  <item.icon className="w-5 h-5" />
-                  {item.label}
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-4 h-4 ${active ? 'text-orange-400' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.badge && (
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      active ? 'bg-orange-500/20 text-orange-400' : 'bg-slate-800 text-slate-400'
+                    }`}>
+                      {item.badge}
+                    </span>
+                  )}
                 </Link>
-              ))}
-            </div>
+              )
+            })}
+          </nav>
+        </div>
 
-            {/* User Profile */}
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-[#1E3A5F] to-blue-700 rounded-full flex items-center justify-center text-white font-semibold">
-                  JD
-                </div>
-                <div className="hidden lg:block">
-                  <p className="font-semibold text-[#1E3A5F]">Jean Dupont</p>
-                  <p className="text-sm text-gray-500">Client</p>
-                </div>
+        {/* Sidebar Footer */}
+        <div className="p-4 border-t border-slate-800/80 bg-slate-900/50 shrink-0 mt-auto">
+          <div className="flex items-center justify-between p-2 rounded-xl bg-slate-800/40">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-slate-700 to-slate-600 flex items-center justify-center font-bold text-white text-sm shadow">
+                JD
               </div>
-              <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors text-gray-600">
-                <LogOut className="w-5 h-5" />
-              </button>
+              <div className="text-left">
+                <p className="text-xs font-semibold text-slate-100">Jean Dupont</p>
+                <p className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Client Particulier
+                </p>
+              </div>
             </div>
+            <button 
+              onClick={() => navigate('/login')}
+              title="Déconnexion"
+              className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
-      </nav>
+      </aside>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-        <Outlet />
-      </main>
-
-      {/* Mobile Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 pb-safe">
-        <div className="flex items-center justify-around h-16 px-2">
-          {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`
-                flex flex-col items-center justify-center transition-all duration-300
-                ${item.isMain
-                  ? '-mt-6'
-                  : 'flex-1'
-                }
-              `}
+      {/* Main Content Wrapper */}
+      <div className="flex-1 md:ml-72 flex flex-col min-w-0 min-h-screen">
+        {/* Top Header */}
+        <header className="h-20 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none"
             >
-              <div
-                className={`
-                  flex items-center justify-center rounded-2xl transition-all duration-300
-                  ${item.isMain
-                    ? 'w-14 h-14 bg-gradient-to-br from-[#F97316] to-orange-600 shadow-lg shadow-orange-500/30'
-                    : isActive(item.path)
-                    ? 'text-[#F97316]'
-                    : 'text-gray-400'
-                  }
-                `}
-              >
-                <item.icon className={item.isMain ? 'w-7 h-7 text-white' : 'w-6 h-6'} />
-              </div>
-              <span
-                className={`
-                  text-xs mt-1 font-medium transition-colors
-                  ${item.isMain
-                    ? 'text-[#F97316]'
-                    : isActive(item.path)
-                    ? 'text-[#F97316]'
-                    : 'text-gray-400'
-                  }
-                `}
-              >
-                {item.label}
-              </span>
+              <Menu className="w-6 h-6" />
+            </button>
+
+            {/* Search Bar */}
+            <div className="hidden sm:flex items-center relative w-72 md:w-96">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5" />
+              <input
+                type="text"
+                placeholder="Rechercher un service, artisan, commande..."
+                className="w-full pl-10 pr-12 py-2 text-sm bg-slate-100/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              />
+              <span className="absolute right-3 text-[10px] font-mono font-semibold text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded shadow-2xs">⌘K</span>
+            </div>
+          </div>
+
+          {/* Right Header Controls */}
+          <div className="flex items-center gap-3">
+            {/* Quick Action Button */}
+            <Link to="/dashboard/order">
+              <button className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-all shadow-sm">
+                <Plus className="w-4 h-4 text-orange-400" />
+                <span>Demander un dépannage</span>
+              </button>
             </Link>
-          ))}
-        </div>
-      </nav>
+
+            {/* Notification Drawer Button */}
+            <div className="relative">
+              <button 
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                className={`p-2.5 rounded-xl border transition-all relative ${
+                  notificationsOpen 
+                    ? 'bg-orange-50 border-orange-200 text-orange-600' 
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-orange-500 rounded-full ring-2 ring-white"></span>
+              </button>
+
+              {/* Notification Popover */}
+              {notificationsOpen && (
+                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-semibold text-slate-900 text-sm">Notifications</h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">2 nouvelles</span>
+                    </div>
+                    <button className="text-[11px] text-orange-600 hover:underline font-medium">Tout marquer comme lu</button>
+                  </div>
+                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                    {mockNotifications.map((notif) => (
+                      <div key={notif.id} className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${notif.unread ? 'bg-orange-50/30' : ''}`}>
+                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                          notif.type === 'info' ? 'bg-blue-100 text-blue-600' :
+                          notif.type === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {notif.type === 'info' ? <Clock className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+                        </div>
+                        <div className="flex-1 text-left">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-semibold text-slate-900">{notif.title}</p>
+                            <span className="text-[10px] text-slate-400">{notif.time}</span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pt-2 px-4 border-t border-slate-100 text-center">
+                    <Link to="/dashboard/orders" onClick={() => setNotificationsOpen(false)} className="text-xs text-slate-600 hover:text-slate-900 font-medium">
+                      Voir l'historique complet
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Profile Dropdown */}
+            <div className="relative">
+              <button 
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="flex items-center gap-2 p-1.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 transition-all"
+              >
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-slate-900 to-slate-700 text-white font-semibold text-xs flex items-center justify-center">
+                  JD
+                </div>
+                <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
+              </button>
+
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-3 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-left">
+                  <div className="px-4 py-2 border-b border-slate-100">
+                    <p className="text-sm font-semibold text-slate-900">Jean Dupont</p>
+                    <p className="text-xs text-slate-500 truncate">jean.dupont@example.com</p>
+                  </div>
+                  <div className="py-1">
+                    <Link to="/dashboard/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <User className="w-4 h-4 text-slate-400" /> Mon profil & réglages
+                    </Link>
+                    <Link to="/dashboard/orders" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <ShoppingBag className="w-4 h-4 text-slate-400" /> Mes factures & commandes
+                    </Link>
+                    <a href="#help" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <HelpCircle className="w-4 h-4 text-slate-400" /> Assistance GoRéparr 24/7
+                    </a>
+                  </div>
+                  <div className="border-t border-slate-100 pt-1">
+                    <button 
+                      onClick={() => navigate('/login')}
+                      className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      <LogOut className="w-4 h-4" /> Se déconnecter
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Dynamic Page Content Area */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
