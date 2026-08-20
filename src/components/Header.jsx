@@ -1,73 +1,108 @@
-import { Button } from '@/components/ui/button'
-import { Wrench, Phone, Menu, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import siteConfig from '@/config/siteConfig'
+import { Link, useNavigate } from 'react-router-dom'
+import { Wrench, Search, User, Menu, X, Phone } from 'lucide-react'
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const navigate = useNavigate()
+
+  const handleSearch = (e) => {
+    e.preventDefault()
+    if (searchQuery.trim()) {
+      navigate(`/services?search=${encodeURIComponent(searchQuery)}`)
+    }
+  }
 
   return (
-    <header className="fixed top-0 left-0 right-0 bg-white/95 backdrop-blur-md border-b border-gray-200/50 z-50 shadow-sm">
-      <div className="w-full px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex items-center justify-between h-20">
-          <div className="flex items-center gap-3">
-            <div className="bg-gradient-to-br from-primary to-orange-600 p-3 rounded-xl shadow-lg shadow-orange-500/20">
-              <Wrench className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-2xl font-bold bg-gradient-to-r from-secondary to-primary bg-clip-text text-transparent">
-              {siteConfig.company.name}
-            </span>
-          </div>
+    <header className="sticky top-0 z-50 bg-[#0F172A] text-white border-b border-slate-800 shadow-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-20 gap-4">
           
-          <nav className="hidden md:flex items-center gap-10">
-            <a href={siteConfig.nav.services} className="text-gray-700 hover:text-primary font-medium transition-all duration-300 hover:scale-105">
-              Services
-            </a>
-            <a href={siteConfig.nav.howItWorks} className="text-gray-700 hover:text-primary font-medium transition-all duration-300 hover:scale-105">
-              Comment ça marche
-            </a>
-            <a href={siteConfig.nav.whyUs} className="text-gray-700 hover:text-primary font-medium transition-all duration-300 hover:scale-105">
-              Pourquoi nous
-            </a>
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-3 shrink-0 group">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/30 group-hover:scale-105 transition-transform">
+              <Wrench className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-2xl font-extrabold tracking-tight text-white">
+              Go<span className="text-orange-500">Réparr</span>
+            </span>
+          </Link>
+
+          {/* Search Bar (Middle Header) */}
+          <form onSubmit={handleSearch} className="hidden md:flex items-center relative flex-1 max-w-md mx-4">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher un service..."
+              className="w-full pl-4 pr-10 py-2.5 bg-slate-800/80 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all"
+            />
+            <button type="submit" className="absolute right-3 text-slate-400 hover:text-orange-400 transition-colors">
+              <Search className="w-4 h-4" />
+            </button>
+          </form>
+
+          {/* Navigation Links */}
+          <nav className="hidden lg:flex items-center gap-8 text-sm font-semibold text-slate-200">
+            <Link to="/" className="hover:text-orange-400 transition-colors">Accueil</Link>
+            <Link to="/services" className="hover:text-orange-400 transition-colors">Services</Link>
+            <Link to="/dashboard/become-artisan" className="hover:text-orange-400 transition-colors">Devenir partenaire</Link>
+            <a href="#about" className="hover:text-orange-400 transition-colors">À propos</a>
           </nav>
 
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" className="hidden md:flex items-center gap-2 text-gray-700 hover:text-primary hover:bg-orange-50 transition-all duration-300">
-              <Phone className="w-4 h-4" />
-              {siteConfig.contact.phone}
-            </Button>
-            <Link to="/signup">
-              <Button className="bg-gradient-to-r from-primary to-orange-600 hover:from-orange-600 hover:to-primary text-white shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 transition-all duration-300 hover:scale-105">
-                Se connecter
-              </Button>
+          {/* Right Action: Mon compte / Dashboard */}
+          <div className="hidden sm:flex items-center gap-3">
+            <Link to="/dashboard">
+              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 transition-all">
+                <User className="w-4 h-4 text-orange-400" />
+                <span>Mon compte</span>
+              </button>
             </Link>
-            <button
-              className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
           </div>
+
+          {/* Mobile Menu Toggle */}
+          <button
+            className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+
         </div>
       </div>
-      
+
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-gray-200 px-4 py-4 space-y-4">
-          <a href={siteConfig.nav.services} className="block text-gray-700 hover:text-primary font-medium py-2" onClick={() => setMobileMenuOpen(false)}>
-            Services
-          </a>
-          <a href={siteConfig.nav.howItWorks} className="block text-gray-700 hover:text-primary font-medium py-2" onClick={() => setMobileMenuOpen(false)}>
-            Comment ça marche
-          </a>
-          <a href={siteConfig.nav.whyUs} className="block text-gray-700 hover:text-primary font-medium py-2" onClick={() => setMobileMenuOpen(false)}>
-            Pourquoi nous
-          </a>
-          <Link to="/signup" onClick={() => setMobileMenuOpen(false)}>
-            <Button className="w-full bg-gradient-to-r from-primary to-orange-600 text-white">
-              Se connecter
-            </Button>
-          </Link>
+        <div className="lg:hidden bg-[#0F172A] border-t border-slate-800 px-4 py-6 space-y-4 animate-in fade-in slide-in-from-top-2">
+          <form onSubmit={handleSearch} className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher un service..."
+              className="w-full pl-4 pr-10 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-sm"
+            />
+            <button type="submit" className="absolute right-3 top-3 text-slate-400">
+              <Search className="w-4 h-4" />
+            </button>
+          </form>
+
+          <nav className="flex flex-col space-y-3 font-medium text-sm text-slate-200">
+            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Accueil</Link>
+            <Link to="/services" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Services</Link>
+            <Link to="/dashboard/become-artisan" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Devenir partenaire</Link>
+            <a href="#about" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">À propos</a>
+          </nav>
+
+          <div className="pt-2 border-t border-slate-800 flex gap-2">
+            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full">
+              <button className="w-full py-3 rounded-xl bg-orange-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow">
+                <User className="w-4 h-4" />
+                Mon compte
+              </button>
+            </Link>
+          </div>
         </div>
       )}
     </header>

@@ -7,6 +7,12 @@ import WhyUs from '@/components/WhyUs'
 import Footer from '@/components/Footer'
 import Signup from '@/components/Signup'
 import Login from '@/components/Login'
+
+import ServicesPage from '@/pages/ServicesPage'
+import ArtisanProfilePage from '@/pages/ArtisanProfilePage'
+import OrderTrackingPage from '@/pages/OrderTrackingPage'
+import AdminDashboard from '@/pages/AdminDashboard'
+
 import DashboardLayout from '@/components/dashboard/DashboardLayout'
 import DashboardHome from '@/components/dashboard/DashboardHome'
 import DashboardOrders from '@/components/dashboard/DashboardOrders'
@@ -19,8 +25,8 @@ function LandingPage() {
     <>
       <Header />
       <Hero />
-      <HowItWorks />
       <Services />
+      <HowItWorks />
       <WhyUs />
       <Footer />
     </>
@@ -32,8 +38,13 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/services" element={<ServicesPage />} />
+        <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
+        <Route path="/tracking" element={<OrderTrackingPage />} />
+        <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
+        
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<DashboardHome />} />
           <Route path="orders" element={<DashboardOrders />} />

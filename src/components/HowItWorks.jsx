@@ -1,63 +1,79 @@
-import { Card, CardContent } from '@/components/ui/card'
-import { Search, UserCheck, CheckCircle, ArrowRight } from 'lucide-react'
+import { 
+  ShieldCheck, 
+  Zap, 
+  Tag, 
+  Lock, 
+  Award 
+} from 'lucide-react'
 
 export default function HowItWorks() {
   const steps = [
-    {
-      icon: Search,
-      title: "Choisissez votre service",
-      description: "Sélectionnez le type d'intervention dont vous avez besoin parmi nos catégories de services",
-      color: "from-blue-100 to-blue-200 text-blue-600 shadow-blue-500/20"
-    },
-    {
-      icon: UserCheck,
-      title: "Artisan dispatché",
-      description: "Un artisan vérifié et qualifié est automatiquement assigné et se rend chez vous",
-      color: "from-orange-100 to-orange-200 text-orange-600 shadow-orange-500/20"
-    },
-    {
-      icon: CheckCircle,
-      title: "Problème résolu",
-      description: "L'artisan effectue la réparation à prix fixe. Paiement sécurisé après satisfaction",
-      color: "from-green-100 to-green-200 text-green-600 shadow-green-500/20"
-    }
+    { num: 1, title: 'Choisissez un service', desc: 'Sélectionnez le service dont vous avez besoin.' },
+    { num: 2, title: 'Indiquez votre position', desc: 'Nous localisons votre position pour vous.' },
+    { num: 3, title: 'Un professionnel est envoyé', desc: 'Nous trouvons le meilleur professionnel disponible.' },
+    { num: 4, title: 'Intervention', desc: 'Le professionnel intervient rapidement chez vous.' },
+    { num: 5, title: 'Paiement sécurisé', desc: 'Payez en espèces ou par Mobile Money.' }
+  ]
+
+  const trustBadges = [
+    { icon: ShieldCheck, text: 'Professionnels vérifiés' },
+    { icon: Zap, text: 'Intervention rapide' },
+    { icon: Tag, text: 'Prix transparents' },
+    { icon: Lock, text: 'Paiement sécurisé' },
+    { icon: Award, text: 'Satisfaction garantie' }
   ]
 
   return (
-    <section id="how-it-works" className="py-24 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-gray-50 w-full">
-      <div className="w-full max-w-7xl mx-auto">
-        <div className="text-center mb-20">
-          <h2 className="text-4xl sm:text-5xl font-bold bg-gradient-to-r from-secondary to-primary bg-clip-text text-transparent mb-6">
-            Comment ça marche ?
-          </h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            En 3 étapes simples, trouvez et réservez un artisan professionnel
-          </p>
-        </div>
+    <div className="space-y-0 text-left">
+      {/* How It Works Section */}
+      <section className="py-16 bg-[#0F172A] text-white overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Comment ça marche ?
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400 mt-2">
+              Un processus simple en 5 étapes pour résoudre tous vos soucis du quotidien
+            </p>
+          </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
-          {steps.map((step, index) => (
-            <div key={index} className="relative group">
-              <Card className="border-2 border-gray-100 hover:border-primary/50 transition-all duration-500 hover:shadow-2xl hover:shadow-primary/10 bg-white/50 backdrop-blur-sm">
-                <CardContent className="pt-8 pb-6">
-                  <div className={`w-20 h-20 bg-gradient-to-br ${step.color} rounded-2xl flex items-center justify-center mb-6 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                    <step.icon className="w-10 h-10" />
-                  </div>
-                  <div className="absolute top-6 right-6 w-10 h-10 bg-gradient-to-br from-primary to-orange-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow-lg shadow-orange-500/30">
-                    {index + 1}
-                  </div>
-                  <h3 className="text-2xl font-bold text-secondary mb-4 group-hover:text-primary transition-colors">
-                    {step.title}
-                  </h3>
-                  <p className="text-gray-600 leading-relaxed text-base">
-                    {step.description}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          ))}
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 relative">
+            {/* Connecting line on desktop */}
+            <div className="hidden md:block absolute top-6 left-10 right-10 h-0.5 bg-slate-800 z-0" />
+
+            {steps.map((step) => (
+              <div key={step.num} className="relative z-10 flex flex-col items-center text-center group">
+                <div className="w-12 h-12 rounded-full bg-slate-800 border-2 border-orange-500 text-orange-400 font-extrabold text-base flex items-center justify-center mb-4 shadow-lg shadow-orange-500/10 group-hover:bg-orange-500 group-hover:text-white transition-all">
+                  {step.num}
+                </div>
+                <h3 className="font-bold text-white text-sm mb-1">{step.title}</h3>
+                <p className="text-xs text-slate-400 max-w-xs leading-relaxed">{step.desc}</p>
+              </div>
+            ))}
+          </div>
+
         </div>
-      </div>
-    </section>
+      </section>
+
+      {/* Trust Badges Banner */}
+      <section className="py-6 bg-slate-100 border-y border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-around gap-4 text-xs font-bold text-slate-700">
+            {trustBadges.map((badge, idx) => {
+              const Icon = badge.icon
+              return (
+                <div key={idx} className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-orange-500/10 text-orange-600">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <span>{badge.text}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+    </div>
   )
 }
