@@ -4,7 +4,7 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import { 
   Search, 
-  Star, 
+  BadgeCheck, 
   ChevronRight,
   ArrowUpDown
 } from 'lucide-react'
@@ -35,7 +35,6 @@ export default function ServicesPage() {
       title: 'Dépannage Moto',
       category: 'Dépannage',
       price: '2 000 FCFA',
-      rating: 4.8,
       reviews: 230,
       image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=600&q=80',
       description: 'Réparation panne sèche, pneu crevé, bougie & diagnostic moto.'
@@ -45,7 +44,6 @@ export default function ServicesPage() {
       title: 'Dépannage Auto',
       category: 'Dépannage',
       price: '5 000 FCFA',
-      rating: 4.7,
       reviews: 180,
       image: 'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=600&q=80',
       description: 'Remorquage, batterie à plat, démarrage câbles et diagnostic moteur.'
@@ -55,7 +53,6 @@ export default function ServicesPage() {
       title: 'Électricien',
       category: 'Électricité',
       price: '3 000 FCFA',
-      rating: 4.8,
       reviews: 210,
       image: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=80',
       description: 'Recherche de court-circuit, remplacement prises et disjoncteur.'
@@ -65,7 +62,6 @@ export default function ServicesPage() {
       title: 'Plombier',
       category: 'Plomberie',
       price: '3 000 FCFA',
-      rating: 4.7,
       reviews: 160,
       image: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=600&q=80',
       description: 'Débouchage, fuites d\'eau sous évier et sanitaires.'
@@ -75,7 +71,6 @@ export default function ServicesPage() {
       title: 'Ménage & Nettoyage',
       category: 'Nettoyage',
       price: '2 500 FCFA',
-      rating: 4.6,
       reviews: 120,
       image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80',
       description: 'Nettoyage à domicile, repassage et grand ménage de printemps.'
@@ -85,7 +80,6 @@ export default function ServicesPage() {
       title: 'Coiffeur à domicile',
       category: 'Beauté',
       price: '2 000 FCFA',
-      rating: 4.6,
       reviews: 150,
       image: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=600&q=80',
       description: 'Coupe homme, dégradé, barbe et coiffure femme à domicile.'
@@ -95,7 +89,6 @@ export default function ServicesPage() {
       title: 'Couturier & Retouches',
       category: 'Mode',
       price: '2 500 FCFA',
-      rating: 4.7,
       reviews: 90,
       image: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=600&q=80',
       description: 'Ajustement vêtements, fermeture éclair et confection sur mesure.'
@@ -105,7 +98,6 @@ export default function ServicesPage() {
       title: 'Lessive & Pressing',
       category: 'Maison',
       price: '1 500 FCFA',
-      rating: 4.7,
       reviews: 110,
       image: 'https://images.unsplash.com/photo-1517677208171-0bc6725a3e60?auto=format&fit=crop&w=600&q=80',
       description: 'Lavage, séchage et pliage de linge avec collecte à domicile.'
@@ -115,7 +107,6 @@ export default function ServicesPage() {
       title: 'Climatisation & Froid',
       category: 'Maison',
       price: '5 000 FCFA',
-      rating: 4.7,
       reviews: 130,
       image: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=600&q=80',
       description: 'Recharge gaz R410A, nettoyage filtres et entretien climatiseur.'
@@ -215,8 +206,9 @@ export default function ServicesPage() {
                           alt={service.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
-                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-slate-900/80 backdrop-blur-md text-[10px] font-bold text-white">
-                          {service.category}
+                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-slate-900/80 backdrop-blur-md text-[10px] font-bold text-white flex items-center gap-1">
+                          <BadgeCheck className="w-3 h-3 text-emerald-400" />
+                          <span>{service.category}</span>
                         </span>
                       </div>
 
@@ -238,10 +230,9 @@ export default function ServicesPage() {
                         <span className="text-sm font-extrabold text-slate-900">{service.price}</span>
                       </div>
 
-                      <div className="flex items-center gap-1 text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span>{service.rating}</span>
-                        <span className="text-slate-400 text-[10px]">({service.reviews})</span>
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                        <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Certifié</span>
                       </div>
                     </div>
 
