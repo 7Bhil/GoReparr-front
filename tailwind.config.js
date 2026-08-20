@@ -8,12 +8,22 @@ export default {
   theme: {
     extend: {
       colors: {
+        brand: {
+          navy: '#0F172A',
+          dark: '#1E293B',
+          orange: '#F97316',
+          amber: '#F59E0B',
+          emerald: '#10B981',
+          light: '#F8FAFC'
+        },
         primary: {
           DEFAULT: '#F97316',
+          hover: '#EA580C',
           foreground: '#FFFFFF',
         },
         secondary: {
-          DEFAULT: '#1E3A5F',
+          DEFAULT: '#0F172A',
+          hover: '#1E293B',
           foreground: '#FFFFFF',
         },
         background: 'hsl(var(--background))',
