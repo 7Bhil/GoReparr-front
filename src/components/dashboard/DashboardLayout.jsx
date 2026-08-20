@@ -37,7 +37,7 @@ export default function DashboardLayout() {
   const mobileNavItems = [
     { path: '/dashboard', icon: Home, label: 'Accueil' },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Commandes' },
-    { path: '/dashboard/order', icon: Wrench, label: 'Commander', isPrimary: true },
+    { path: '/dashboard/order', icon: Wrench, label: 'Commander' },
     { path: '/dashboard/profile', icon: User, label: 'Profil' },
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Pro' }
   ]
@@ -75,7 +75,7 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans antialiased pb-16 md:pb-0">
+    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans antialiased pb-20 md:pb-0">
       {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div 
@@ -338,39 +338,24 @@ export default function DashboardLayout() {
           <Outlet />
         </main>
 
-        {/* User Dashboard Smartphone Bottom Action Navigation Bar */}
+        {/* Perfectly Level Smartphone Bottom Navigation Bar */}
         <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0F172A]/95 border-t border-slate-800 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
           {mobileNavItems.map((item) => {
             const Icon = item.icon
             const active = location.pathname === item.path
             
-            if (item.isPrimary) {
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className="flex flex-col items-center gap-0.5 -mt-5"
-                >
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 text-white flex items-center justify-center shadow-lg shadow-orange-500/40 ring-4 ring-[#0F172A]">
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <span className="text-[10px] font-extrabold text-orange-400 mt-0.5">{item.label}</span>
-                </Link>
-              )
-            }
-
             return (
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center gap-1 py-1 px-2 rounded-xl transition-all ${
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all ${
                   active 
-                    ? 'text-orange-400 font-extrabold' 
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold shadow-md shadow-orange-500/25 scale-105' 
                     : 'text-slate-400 hover:text-white font-semibold'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${active ? 'text-orange-400' : 'text-slate-400'}`} />
-                <span className="text-[10px]">{item.label}</span>
+                <Icon className={`w-5 h-5 ${active ? 'text-white' : 'text-slate-400'}`} />
+                <span className="text-[10px] tracking-tight">{item.label}</span>
               </Link>
             )
           })}
