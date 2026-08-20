@@ -18,7 +18,6 @@ import {
 
 export default function ArtisanProfilePage() {
   const { id } = useParams()
-  const [activeTab, setActiveTab] = useState('about')
 
   const artisan = {
     id: id || 1,
@@ -39,7 +38,7 @@ export default function ArtisanProfilePage() {
       'Entretien général',
       'Diagnostic'
     ],
-    avatarInitials: 'KM',
+    avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80',
     phone: '+229 97 00 11 22'
   }
 
@@ -56,22 +55,26 @@ export default function ArtisanProfilePage() {
         </Link>
 
         {/* Main Profile Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs relative">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs relative">
           
           {/* Availability Pill Top Right */}
           <div className="absolute top-6 right-6">
             {artisan.isAvailable && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 Disponible maintenant
               </span>
             )}
           </div>
 
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
-            {/* Artisan Avatar Graphic */}
-            <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white font-extrabold text-3xl flex items-center justify-center shadow-lg shrink-0 border-4 border-white ring-2 ring-orange-500/20">
-              {artisan.avatarInitials}
+            {/* Real High Quality Artisan Portrait Photo */}
+            <div className="w-28 h-28 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-md shrink-0 bg-slate-100">
+              <img 
+                src={artisan.avatarUrl} 
+                alt={artisan.name}
+                className="w-full h-full object-cover object-top"
+              />
             </div>
 
             <div className="space-y-2">
@@ -93,23 +96,23 @@ export default function ArtisanProfilePage() {
 
           {/* Details Metadata List */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-8 pt-6 border-t border-slate-100 text-xs text-slate-700">
-            <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
               <Briefcase className="w-4 h-4 text-orange-500" />
               <span><strong>Expérience:</strong> {artisan.experience}</span>
             </div>
-            <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
               <Wrench className="w-4 h-4 text-orange-500" />
               <span><strong>Interventions:</strong> {artisan.interventionsCount}</span>
             </div>
-            <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
               <MapPin className="w-4 h-4 text-orange-500" />
               <span><strong>Localisation:</strong> {artisan.location}</span>
             </div>
-            <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
               <Globe className="w-4 h-4 text-orange-500" />
               <span><strong>Langues:</strong> {artisan.languages}</span>
             </div>
-            <div className="sm:col-span-2 flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <div className="sm:col-span-2 flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
               <Clock className="w-4 h-4 text-orange-500" />
               <span><strong>Zone d'intervention:</strong> {artisan.zone}</span>
             </div>
@@ -117,7 +120,7 @@ export default function ArtisanProfilePage() {
 
           {/* About Section */}
           <div className="mt-8 pt-6 border-t border-slate-100">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-2">À propos</h2>
+            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">À propos</h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {artisan.about}
             </p>
@@ -125,7 +128,7 @@ export default function ArtisanProfilePage() {
 
           {/* Proposed Services List */}
           <div className="mt-6 pt-6 border-t border-slate-100">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">Services proposés</h2>
+            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Services proposés</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {artisan.servicesProposed.map((service, idx) => (
                 <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-slate-800">
@@ -139,18 +142,18 @@ export default function ArtisanProfilePage() {
           {/* Action Buttons Row */}
           <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center gap-3">
             <Link to={`/dashboard/order?artisan=${encodeURIComponent(artisan.name)}`} className="w-full sm:flex-1">
-              <button className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-sm shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2">
+              <button className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm transition-all flex items-center justify-center gap-2 shadow-sm">
                 <Wrench className="w-4 h-4" />
                 <span>Commander</span>
               </button>
             </Link>
             <a href={`tel:${artisan.phone}`} className="w-full sm:flex-1">
-              <button className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow transition-all flex items-center justify-center gap-2">
+              <button className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition-colors flex items-center justify-center gap-2">
                 <PhoneCall className="w-4 h-4 text-emerald-400" />
                 <span>Appeler</span>
               </button>
             </a>
-            <button className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-extrabold text-sm transition-colors flex items-center justify-center gap-2">
+            <button className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-sm transition-colors flex items-center justify-center gap-2">
               <MessageSquare className="w-4 h-4 text-slate-500" />
               <span>Message</span>
             </button>

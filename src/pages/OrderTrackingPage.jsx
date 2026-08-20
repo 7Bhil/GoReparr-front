@@ -4,20 +4,16 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import { 
   CheckCircle2, 
-  Clock, 
   MapPin, 
   PhoneCall, 
   MessageSquare, 
   Bike, 
   Star, 
-  ShieldCheck, 
   Navigation,
   ChevronLeft
 } from 'lucide-react'
 
 export default function OrderTrackingPage() {
-  const [currentStep, setCurrentStep] = useState(2) // 1: Confirmée, 2: En route, 3: Arrivé, 4: Intervention, 5: Terminée
-
   const trackingInfo = {
     orderId: 'GR-2024-9042',
     artisan: {
@@ -26,7 +22,8 @@ export default function OrderTrackingPage() {
       rating: 4.8,
       reviewsCount: 230,
       phone: '+229 97 00 11 22',
-      vehicle: 'Yamaha Crypton BE 1234'
+      vehicle: 'Yamaha Crypton BE 1234',
+      avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80'
     },
     distance: '2,8 km',
     eta: '14 min',
@@ -55,12 +52,12 @@ export default function OrderTrackingPage() {
               <span>Mes commandes</span>
             </Link>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Votre professionnel arrive</h1>
-            <p className="text-xs text-slate-500 mt-0.5">Restez informé en temps réel de la géolocalisation de l'artisan</p>
+            <p className="text-xs text-slate-500 mt-0.5">Suivi en direct de l'intervention #GR-2024-9042</p>
           </div>
 
-          <span className="px-3 py-1 bg-amber-100 text-amber-800 border border-amber-200 rounded-full text-xs font-bold w-max flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-            En route (ETA ~{trackingInfo.eta})
+          <span className="px-3 py-1.5 bg-orange-50 text-orange-700 border border-orange-200 rounded-full text-xs font-bold w-max flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+            En route (Arrivée estimée : ~14 min)
           </span>
         </div>
 
@@ -68,12 +65,14 @@ export default function OrderTrackingPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           
           {/* Left Artisan Card */}
-          <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-6">
+          <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-2xs space-y-6">
             
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-slate-900 to-slate-800 text-white font-bold text-lg flex items-center justify-center shadow">
-                KM
-              </div>
+              <img 
+                src={trackingInfo.artisan.avatarUrl} 
+                alt={trackingInfo.artisan.name}
+                className="w-14 h-14 rounded-2xl object-cover object-top border border-slate-200 shadow-2xs"
+              />
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-slate-900 text-base">{trackingInfo.artisan.name}</h3>
@@ -89,60 +88,57 @@ export default function OrderTrackingPage() {
             </div>
 
             {/* Distance ETA banner */}
-            <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200/80 flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Distance restante</span>
                 <span className="text-base font-extrabold text-slate-900">{trackingInfo.distance}</span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Temps d'arrivée</span>
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Temps estimé</span>
                 <span className="text-base font-extrabold text-orange-600">{trackingInfo.eta}</span>
               </div>
             </div>
 
             {/* Vehicle info */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-slate-200 text-slate-700">
                 <Bike className="w-5 h-5" />
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">{trackingInfo.artisan.vehicle}</p>
-                <p className="text-[11px] text-slate-500">Véhicule de fonction certifié GoRéparr</p>
+                <p className="text-[11px] text-slate-500">Véhicule professionnel enregistré</p>
               </div>
             </div>
 
             {/* Direct Contacts */}
             <div className="flex items-center gap-3 pt-2">
               <a href={`tel:${trackingInfo.artisan.phone}`} className="flex-1">
-                <button className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow flex items-center justify-center gap-2">
+                <button className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2">
                   <PhoneCall className="w-4 h-4 text-emerald-400" />
                   <span>Appeler</span>
                 </button>
               </a>
-              <button className="p-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+              <button className="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
                 <MessageSquare className="w-5 h-5" />
               </button>
             </div>
 
           </div>
 
-          {/* Right Live Map Visualisation Simulation */}
-          <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800 shadow-lg text-white relative overflow-hidden flex flex-col justify-between min-h-[320px]">
+          {/* Right Live Map Visualisation Simulation (Clean Minimalist Bolt/Uber Map Style) */}
+          <div className="lg:col-span-7 bg-[#1E293B] rounded-3xl p-6 border border-slate-800 shadow-md text-white relative overflow-hidden flex flex-col justify-between min-h-[320px]">
             
-            {/* Map Grid graphic background */}
-            <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#F97316_1px,transparent_1px)] [background-size:16px_16px]"></div>
-
             <div className="relative z-10 flex items-center justify-between">
               <span className="px-3 py-1 rounded-full bg-slate-800 text-slate-200 text-xs font-bold border border-slate-700 flex items-center gap-1.5">
-                <Navigation className="w-3.5 h-3.5 text-orange-400 animate-spin" /> Carte Cotonou en direct
+                <Navigation className="w-3.5 h-3.5 text-orange-400" /> Géolocalisation Cotonou
               </span>
             </div>
 
-            {/* Route Simulation SVG Graphic */}
+            {/* Route Simulation Graphic */}
             <div className="relative z-10 py-12 flex items-center justify-around">
               {/* Artisan Pin */}
               <div className="flex flex-col items-center">
-                <div className="w-12 h-12 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-lg ring-4 ring-orange-500/30 animate-bounce">
+                <div className="w-12 h-12 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-lg ring-4 ring-orange-500/20">
                   <Bike className="w-6 h-6" />
                 </div>
                 <span className="text-xs font-bold text-white mt-2">Artisan (2,8 km)</span>
@@ -150,20 +146,20 @@ export default function OrderTrackingPage() {
 
               {/* Route Line */}
               <div className="flex-1 max-w-xs mx-4 h-1.5 bg-slate-700 rounded-full relative overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-orange-500 to-amber-400 w-2/3 animate-pulse"></div>
+                <div className="h-full bg-orange-500 w-2/3"></div>
               </div>
 
               {/* Client Pin */}
               <div className="flex flex-col items-center">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg ring-4 ring-emerald-500/30">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg ring-4 ring-emerald-500/20">
                   <MapPin className="w-6 h-6 fill-white" />
                 </div>
                 <span className="text-xs font-bold text-white mt-2">{trackingInfo.userAddress}</span>
               </div>
             </div>
 
-            <div className="relative z-10 text-xs text-slate-400 text-center">
-              Mis à jour il y a 5 secondes • Géolocalisation sécurisée
+            <div className="relative z-10 text-[11px] text-slate-400 text-center">
+              Dernière mise à jour GPS : Il y a quelques instants
             </div>
 
           </div>
@@ -171,15 +167,15 @@ export default function OrderTrackingPage() {
         </div>
 
         {/* Bottom Horizontal Timeline Progress Tracker */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs">
-          <h3 className="text-sm font-bold text-slate-900 mb-6">Évolution de l'intervention</h3>
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xs">
+          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-6">Évolution de l'intervention</h3>
           
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 relative text-center">
             {steps.map((step) => (
               <div key={step.num} className="flex flex-col items-center relative z-10">
                 <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs mb-2 transition-all ${
                   step.active 
-                    ? 'bg-orange-500 text-white ring-4 ring-orange-100 shadow-md animate-bounce'
+                    ? 'bg-orange-500 text-white shadow-md'
                     : step.done 
                     ? 'bg-emerald-500 text-white' 
                     : 'bg-slate-100 text-slate-400'
