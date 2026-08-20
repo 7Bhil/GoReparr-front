@@ -338,7 +338,7 @@ export default function DashboardLayout() {
           <Outlet />
         </main>
 
-        {/* Perfectly Level Smartphone Bottom Navigation Bar */}
+        {/* Smartphone Bottom Navigation Bar with Elevated Active Icon */}
         <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0F172A]/95 border-t border-slate-800 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
           {mobileNavItems.map((item) => {
             const Icon = item.icon
@@ -348,13 +348,13 @@ export default function DashboardLayout() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all ${
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all transform ${
                   active 
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold shadow-md shadow-orange-500/25 scale-105' 
+                    ? '-translate-y-2 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold shadow-lg shadow-orange-500/40 ring-4 ring-[#0F172A]' 
                     : 'text-slate-400 hover:text-white font-semibold'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${active ? 'text-white' : 'text-slate-400'}`} />
+                <Icon className={`transition-all ${active ? 'w-6 h-6 text-white' : 'w-5 h-5 text-slate-400'}`} />
                 <span className="text-[10px] tracking-tight">{item.label}</span>
               </Link>
             )
