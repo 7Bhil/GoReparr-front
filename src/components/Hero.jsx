@@ -13,13 +13,13 @@ import {
 } from 'lucide-react'
 
 export default function Hero() {
-  const [selectedService, setSelectedService] = useState('plomberie')
+  const [selectedCategory, setSelectedCategory] = useState('batiment')
   const [location, setLocation] = useState('Cotonou')
   const navigate = useNavigate()
 
   const handleQuickDispatch = (e) => {
     e.preventDefault()
-    navigate(`/services?category=${selectedService}&location=${encodeURIComponent(location)}`)
+    navigate(`/services?category=${selectedCategory}&location=${encodeURIComponent(location)}`)
   }
 
   return (
@@ -57,7 +57,7 @@ export default function Hero() {
               </h1>
 
               <p className="text-base sm:text-lg text-slate-300 max-w-xl font-normal leading-relaxed">
-                GoRéparr est le 1er réseau de dépannage d'urgence certifié au Bénin. Plomberie, électricité, dépannage moto et clim en un clic.
+                GoRéparr est le 1er réseau de services & dépannages d'urgence certifié au Bénin. Bâtiment, mécanique, ménage, beauté et conciergerie en un clic.
               </p>
             </div>
 
@@ -70,16 +70,16 @@ export default function Hero() {
               <div className="flex-1 w-full flex items-center gap-3 px-3.5 py-3 bg-slate-800/90 border border-slate-700/70 rounded-xl sm:rounded-2xl">
                 <Wrench className="w-4 h-4 text-orange-400 shrink-0" />
                 <select
-                  value={selectedService}
-                  onChange={(e) => setSelectedService(e.target.value)}
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
                   className="w-full bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
                 >
-                  <option value="plomberie" className="bg-slate-900 text-white">Plomberie & Fuites</option>
-                  <option value="elec" className="bg-slate-900 text-white">Électricité & Panne</option>
-                  <option value="moto" className="bg-slate-900 text-white">Dépannage Moto</option>
-                  <option value="auto" className="bg-slate-900 text-white">Dépannage Auto</option>
-                  <option value="climatisation" className="bg-slate-900 text-white">Climatisation & Froid</option>
-                  <option value="menage" className="bg-slate-900 text-white">Ménage à domicile</option>
+                  <option value="batiment" className="bg-slate-900 text-white">🏗️ Bâtiment, Dépannage & Maintenance</option>
+                  <option value="beaute" className="bg-slate-900 text-white">💇 Mode, Beauté & Bien-être</option>
+                  <option value="entretien" className="bg-slate-900 text-white">🧹 Entretien, Nettoyage & Confort</option>
+                  <option value="mecanique" className="bg-slate-900 text-white">🛠️ Mécanique & Mobilité</option>
+                  <option value="electronique" className="bg-slate-900 text-white">⚡ Services Électroniques & Numériques</option>
+                  <option value="courses" className="bg-slate-900 text-white">📦 Courses & Autres Services</option>
                 </select>
               </div>
 
@@ -109,13 +109,13 @@ export default function Hero() {
             <div className="flex flex-col sm:flex-row items-center gap-4 pt-1">
               <Link to="/services" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center gap-2">
-                  <span>Voir tous les services</span>
+                  <span>Voir les 6 domaines d'intervention</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </Link>
-              <Link to="/dashboard/become-artisan" className="w-full sm:w-auto">
+              <Link to="/artisan-dashboard" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-slate-800/90 border border-slate-700 hover:bg-slate-800 text-white font-bold text-xs transition-colors">
-                  Rejoindre le réseau (Artisan)
+                  Espace Artisan Pro
                 </button>
               </Link>
             </div>
@@ -164,7 +164,7 @@ export default function Hero() {
                       <p className="text-xs font-black text-white flex items-center gap-1.5">
                         Koffi A. Marius <BadgeCheck className="w-4 h-4 text-emerald-400" />
                       </p>
-                      <p className="text-[11px] text-slate-400 font-medium">Plomberie & Électricité • Arrivée ~15 min</p>
+                      <p className="text-[11px] text-slate-400 font-medium">Bâtiment & Maintenance • Arrivée ~15 min</p>
                     </div>
                   </div>
                 </div>

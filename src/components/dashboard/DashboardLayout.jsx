@@ -29,7 +29,7 @@ export default function DashboardLayout() {
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: '2 en cours' },
-    { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', isPrimary: true },
+    { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: 'Nouveau' },
     { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan', badge: 'Pro' }
   ]
@@ -70,7 +70,6 @@ export default function DashboardLayout() {
   ]
 
   const isActive = (path) => {
-    if (path === '/dashboard/order') return location.pathname === '/dashboard/order'
     return location.pathname === path
   }
 
@@ -131,23 +130,6 @@ export default function DashboardLayout() {
             {navItems.map((item) => {
               const active = isActive(item.path)
               const Icon = item.icon
-
-              if (item.isPrimary) {
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setSidebarOpen(false)}
-                    className="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-semibold shadow-md shadow-orange-500/20 hover:shadow-orange-500/30 hover:brightness-105 transition-all mt-4 mb-4 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon className="w-5 h-5 group-hover:rotate-12 transition-transform" />
-                      <span>{item.label}</span>
-                    </div>
-                    <Plus className="w-5 h-5 bg-white/20 rounded-full p-0.5" />
-                  </Link>
-                )
-              }
 
               return (
                 <Link
