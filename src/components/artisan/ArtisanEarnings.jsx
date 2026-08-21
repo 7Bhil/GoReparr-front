@@ -1,0 +1,270 @@
+import { useState } from 'react'
+import { 
+  Wallet, 
+  ArrowUpRight, 
+  ArrowDownLeft, 
+  CheckCircle2, 
+  Clock, 
+  Smartphone, 
+  CreditCard, 
+  Download, 
+  TrendingUp, 
+  ShieldCheck
+} from 'lucide-react'
+
+export default function ArtisanEarnings() {
+  const [withdrawalModal, setWithdrawalModal] = useState(false)
+  const [momoNumber, setMomoNumber] = useState('+229 97 12 34 56')
+  const [amount, setAmount] = useState('50000')
+  const [network, setNetwork] = useState('MTN')
+  const [withdrawSuccess, setWithdrawSuccess] = useState(false)
+
+  const transactions = [
+    {
+      id: 'TRX-8841',
+      date: '20 Août 2026, 16:45',
+      type: 'Intervention',
+      description: 'Dépannage Plomberie #GR-9941 (Cadjehoun)',
+      amount: '+ 18 500 FCFA',
+      commission: '- 1 850 FCFA (10%)',
+      netAmount: '+ 16 650 FCFA',
+      status: 'Crédité'
+    },
+    {
+      id: 'TRX-8839',
+      date: '19 Août 2026, 11:20',
+      type: 'Retrait MoMo',
+      description: 'Transfert vers MTN Mobile Money (+229 97 12 34 56)',
+      amount: '- 50 000 FCFA',
+      commission: '0 FCFA',
+      netAmount: '- 50 000 FCFA',
+      status: 'Effectué'
+    },
+    {
+      id: 'TRX-8830',
+      date: '18 Août 2026, 14:10',
+      type: 'Intervention',
+      description: 'Réparation Climatisation #GR-9820 (Haie Vive)',
+      amount: '+ 25 000 FCFA',
+      commission: '- 2 500 FCFA (10%)',
+      netAmount: '+ 22 500 FCFA',
+      status: 'Crédité'
+    }
+  ]
+
+  const handleWithdrawSubmit = (e) => {
+    e.preventDefault()
+    setWithdrawSuccess(true)
+    setTimeout(() => {
+      setWithdrawSuccess(false)
+      setWithdrawalModal(false)
+    }, 2000)
+  }
+
+  return (
+    <div className="space-y-8 text-left">
+      
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <Wallet className="w-6 h-6 text-emerald-600" /> Portefeuille & Gains
+          </h1>
+          <p className="text-sm text-slate-600 font-medium">
+            Suivez vos revenus en temps réel et effectuez des retraits instantanés via Mobile Money.
+          </p>
+        </div>
+
+        <button 
+          onClick={() => setWithdrawalModal(true)}
+          className="px-6 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/20 transition-all flex items-center gap-2"
+        >
+          <Smartphone className="w-4 h-4" />
+          <span>Retrait Mobile Money</span>
+        </button>
+      </div>
+
+      {/* Wallet Summary Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        {/* Main Solde Card */}
+        <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-6 rounded-3xl border border-slate-800 shadow-xl space-y-4 relative overflow-hidden">
+          <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl"></div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Solde Retirable</span>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold border border-emerald-500/30">
+              Disponible
+            </span>
+          </div>
+          <div>
+            <p className="text-3xl font-black text-white">145 000 FCFA</p>
+            <p className="text-xs text-slate-300 mt-1">Directement transférable sur votre numéro MoMo</p>
+          </div>
+          <div className="pt-2 flex items-center gap-2">
+            <button 
+              onClick={() => setWithdrawalModal(true)}
+              className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all"
+            >
+              Demander un Virement
+            </button>
+          </div>
+        </div>
+
+        {/* Gains du Mois */}
+        <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gains ce mois-ci</span>
+            <div className="p-2 rounded-xl bg-emerald-100 text-emerald-600">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-slate-900">210 500 FCFA</p>
+          <p className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" /> 100% des paiements sécurisés
+          </p>
+        </div>
+
+        {/* Retraits Effectués */}
+        <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Cumul Retiré</span>
+            <div className="p-2 rounded-xl bg-blue-100 text-blue-600">
+              <ArrowUpRight className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-slate-900">65 500 FCFA</p>
+          <p className="text-xs text-slate-500 font-medium">MTN MoMo & Moov Money</p>
+        </div>
+
+      </div>
+
+      {/* Transactions History */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-black text-slate-900">Historique des Transactions</h2>
+          <button className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+            <Download className="w-4 h-4" /> Exporter PDF
+          </button>
+        </div>
+
+        <div className="divide-y divide-slate-100">
+          {transactions.map((trx) => (
+            <div key={trx.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                  trx.type === 'Retrait MoMo' ? 'bg-orange-100 text-orange-600' : 'bg-emerald-100 text-emerald-600'
+                }`}>
+                  {trx.type === 'Retrait MoMo' ? <ArrowUpRight className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-mono font-bold text-slate-400">{trx.id}</p>
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      {trx.type}
+                    </span>
+                  </div>
+                  <p className="text-sm font-extrabold text-slate-900">{trx.description}</p>
+                  <p className="text-xs text-slate-400">{trx.date}</p>
+                </div>
+              </div>
+
+              <div className="sm:text-right">
+                <p className={`text-base font-black ${trx.type === 'Retrait MoMo' ? 'text-slate-900' : 'text-emerald-600'}`}>
+                  {trx.netAmount}
+                </p>
+                <p className="text-[11px] text-slate-400">Commission GoRéparr : {trx.commission}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Withdrawal Modal */}
+      {withdrawalModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-200 text-left space-y-6 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <Smartphone className="w-5 h-5 text-orange-500" /> Virement Mobile Money
+              </h3>
+              <button onClick={() => setWithdrawalModal(false)} className="text-slate-400 hover:text-slate-600 font-bold">
+                ✕
+              </button>
+            </div>
+
+            {withdrawSuccess ? (
+              <div className="py-8 text-center space-y-3">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h4 className="text-lg font-black text-slate-900">Demande de retrait envoyée !</h4>
+                <p className="text-xs text-slate-600">Le montant de {amount} FCFA sera crédité sur votre compte {network} MoMo dans moins de 5 minutes.</p>
+              </div>
+            ) : (
+              <form onSubmit={handleWithdrawSubmit} className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Réseau Mobile Money</label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setNetwork('MTN')}
+                      className={`p-3 rounded-xl border text-xs font-extrabold transition-all ${
+                        network === 'MTN' ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      MTN MoMo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNetwork('MOOV')}
+                      className={`p-3 rounded-xl border text-xs font-extrabold transition-all ${
+                        network === 'MOOV' ? 'bg-blue-600 border-blue-700 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      Moov Money
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Numéro de Téléphone (Bénin)</label>
+                  <input
+                    type="text"
+                    value={momoNumber}
+                    onChange={(e) => setMomoNumber(e.target.value)}
+                    required
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Montant à retirer (FCFA)</label>
+                  <input
+                    type="number"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    max="145000"
+                    min="1000"
+                    required
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Solde max disponible : 145 000 FCFA</p>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/25 transition-all"
+                  >
+                    Valider le virement ({amount} FCFA)
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+    </div>
+  )
+}
