@@ -9,10 +9,7 @@ import {
   Clock, 
   CheckCircle2, 
   Zap, 
-  BadgeCheck,
-  Star,
-  Sparkles,
-  Users
+  BadgeCheck
 } from 'lucide-react'
 
 export default function Hero() {
@@ -26,7 +23,7 @@ export default function Hero() {
   }
 
   return (
-    <section className="relative bg-[#0F172A] text-white py-16 lg:py-24 overflow-hidden border-b border-slate-800 text-left">
+    <section className="relative bg-[#0F172A] text-white min-h-[calc(100vh-80px)] flex flex-col justify-center py-12 lg:py-16 overflow-hidden border-b border-slate-800 text-left">
       
       {/* Glow Ambient Lights */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-orange-500/15 rounded-full blur-[120px] pointer-events-none"></div>
@@ -35,11 +32,11 @@ export default function Hero() {
       {/* Subtle Grid Background */}
       <div className="absolute inset-0 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px] opacity-30 pointer-events-none"></div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           
           {/* Left Column (7 cols): Content & Search Console */}
-          <div className="lg:col-span-7 space-y-8">
+          <div className="lg:col-span-7 space-y-7">
             
             {/* Live Status Pill */}
             <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-slate-800/90 border border-slate-700/80 text-slate-200 text-xs font-semibold backdrop-blur-xl shadow-lg shadow-black/20">
@@ -52,7 +49,7 @@ export default function Hero() {
 
             {/* Headline */}
             <div className="space-y-4">
-              <h1 className="text-4xl sm:text-6xl lg:text-6xl font-black text-white tracking-tight leading-[1.1]">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.1]">
                 Un problème ? <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-400 to-orange-500">
                   Un artisan chez vous en 20 min.
@@ -146,7 +143,7 @@ export default function Hero() {
               <img 
                 src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1000&q=80" 
                 alt="Technicien professionnel GoRéparr"
-                className="w-full h-[440px] lg:h-[500px] object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-90"
+                className="w-full h-[420px] lg:h-[480px] object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-90"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
 
