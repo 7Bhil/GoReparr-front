@@ -1,0 +1,316 @@
+import { useState } from 'react'
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
+import { 
+  Wrench, 
+  LayoutDashboard, 
+  ShoppingBag, 
+  UserCheck, 
+  Users, 
+  Layers, 
+  CreditCard, 
+  Settings, 
+  LogOut, 
+  Bell, 
+  Search, 
+  ShieldCheck, 
+  Menu, 
+  X, 
+  ChevronDown,
+  Activity,
+  CheckCircle2,
+  AlertTriangle,
+  Clock
+} from 'lucide-react'
+
+export default function AdminLayout() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+
+  const navItems = [
+    { path: '/admin', label: 'Tableau de Bord', icon: LayoutDashboard },
+    { path: '/admin/orders', label: 'Gestion Commandes', icon: ShoppingBag, badge: '128' },
+    { path: '/admin/artisans', label: 'Artisans & Validation', icon: UserCheck, badge: '5 en attente', badgeColor: 'bg-amber-500 text-white' },
+    { path: '/admin/users', label: 'Clients Inscrits', icon: Users, badge: '2.4k' },
+    { path: '/admin/services', label: '6 Domaines & Tarifs', icon: Layers },
+    { path: '/admin/payments', label: 'Finances & Mobile Money', icon: CreditCard, badge: 'MTN/Moov' },
+    { path: '/admin/settings', label: 'Paramètres Système', icon: Settings },
+  ]
+
+  const mockAdminNotifications = [
+    {
+      id: 1,
+      title: 'Nouvel artisan à valider',
+      description: 'M. Rodrigue Z. (Électricité, Cotonou) a soumis son dossier CNI & IFU.',
+      time: 'Il y a 10 min',
+      unread: true,
+      type: 'warning'
+    },
+    {
+      id: 2,
+      title: 'Dépannage urgent non assigné',
+      description: 'Commande #GR-9942 (Dépannage Moto - Calavi) en attente d\'artisan.',
+      time: 'Il y a 25 min',
+      unread: true,
+      type: 'alert'
+    },
+    {
+      id: 3,
+      title: 'Retrait Mobile Money effectué',
+      description: 'Virement de 45.000 FCFA validé pour Marc Dossou via MTN MoMo.',
+      time: 'Il y a 1 heure',
+      unread: false,
+      type: 'success'
+    }
+  ]
+
+  const isActive = (path) => {
+    if (path === '/admin') return location.pathname === '/admin' || location.pathname === '/admin/'
+    return location.pathname.startsWith(path)
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans antialiased pb-20 md:pb-0">
+      
+      {/* Mobile Backdrop */}
+      {sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 md:hidden transition-opacity" 
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Admin Sidebar */}
+      <aside 
+        className={`
+          fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
+          transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+        `}
+      >
+        <div>
+          {/* Logo & Admin Badge */}
+          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
+            <Link to="/admin" className="flex items-center gap-3 group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                <Wrench className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                  GoRéparr <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">ADMIN</span>
+                </span>
+                <p className="text-[11px] text-slate-400 font-medium">Console Centrale de Gestion</p>
+              </div>
+            </Link>
+            <button 
+              onClick={() => setSidebarOpen(false)}
+              className="md:hidden text-slate-400 hover:text-white p-1"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          {/* System Status Banner */}
+          <div className="mx-4 mt-5 p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
+              <Activity className="w-4 h-4 animate-pulse" />
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                Système Opérationnel <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+              </p>
+              <p className="text-[11px] text-slate-400">Dispatch GPS Live & Payment Gateways OK</p>
+            </div>
+          </div>
+
+          {/* Navigation Items */}
+          <nav className="px-4 mt-6 space-y-1.5">
+            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Module d'Administration</p>
+            {navItems.map((item) => {
+              const active = isActive(item.path)
+              const Icon = item.icon
+
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`
+                    flex items-center justify-between px-3.5 py-3 rounded-2xl font-semibold text-xs transition-all
+                    ${active
+                      ? 'bg-slate-800 text-orange-400 font-bold border-l-4 border-orange-500 pl-3 shadow-inner'
+                      : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'
+                    }
+                  `}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-4 h-4 ${active ? 'text-orange-400' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.badge && (
+                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                      item.badgeColor || (active ? 'bg-orange-500/20 text-orange-400' : 'bg-slate-800 text-slate-400')
+                    }`}>
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="p-4 border-t border-slate-800/80 bg-slate-900/50 shrink-0 mt-auto">
+          <div className="flex items-center justify-between p-2 rounded-xl bg-slate-800/40">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-red-600 to-orange-600 text-white font-extrabold text-xs flex items-center justify-center shadow">
+                SA
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-bold text-slate-100">Super Admin</p>
+                <p className="text-[10px] text-red-400 font-medium flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-red-400" /> Accès Directeur
+                </p>
+              </div>
+            </div>
+            <button 
+              onClick={() => navigate('/login')}
+              title="Déconnexion Admin"
+              className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 md:ml-72 flex flex-col min-w-0 min-h-screen">
+        
+        {/* Header */}
+        <header className="h-20 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+
+            {/* Global Search Bar */}
+            <div className="hidden sm:flex items-center relative w-72 md:w-96">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5" />
+              <input
+                type="text"
+                placeholder="Rechercher une commande #GR, un artisan, un client..."
+                className="w-full pl-10 pr-12 py-2.5 text-xs font-medium bg-slate-100/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+              />
+              <span className="absolute right-3 text-[10px] font-mono font-semibold text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded">⌘K</span>
+            </div>
+          </div>
+
+          {/* Right Controls */}
+          <div className="flex items-center gap-3">
+            
+            {/* Direct Link to Main Portal */}
+            <Link to="/">
+              <button className="hidden sm:flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all">
+                <span>Voir le site public</span>
+              </button>
+            </Link>
+
+            {/* Notifications Popover */}
+            <div className="relative">
+              <button 
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                className={`p-2.5 rounded-xl border transition-all relative ${
+                  notificationsOpen 
+                    ? 'bg-orange-50 border-orange-200 text-orange-600' 
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-white"></span>
+              </button>
+
+              {notificationsOpen && (
+                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
+                  <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Alertes Administrateur</h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">3 prioritaires</span>
+                    </div>
+                  </div>
+                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                    {mockAdminNotifications.map((notif) => (
+                      <div key={notif.id} className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${notif.unread ? 'bg-orange-50/20' : ''}`}>
+                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                          notif.type === 'alert' ? 'bg-red-100 text-red-600' :
+                          notif.type === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+                        }`}>
+                          {notif.type === 'alert' ? <AlertTriangle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
+                        </div>
+                        <div className="flex-1 text-left">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-bold text-slate-900">{notif.title}</p>
+                            <span className="text-[10px] text-slate-400 font-mono">{notif.time}</span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Profile Dropdown */}
+            <div className="relative">
+              <button 
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all"
+              >
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-slate-900 to-slate-800 text-white font-extrabold text-xs flex items-center justify-center">
+                  SA
+                </div>
+                <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
+              </button>
+
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-3 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-left">
+                  <div className="px-4 py-2 border-b border-slate-100">
+                    <p className="text-xs font-bold text-slate-900">Super Administrateur</p>
+                    <p className="text-[10px] text-slate-500">admin@goreparr.bj</p>
+                  </div>
+                  <div className="py-1">
+                    <Link to="/admin/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <Settings className="w-4 h-4 text-slate-400" /> Configuration Système
+                    </Link>
+                  </div>
+                  <div className="border-t border-slate-100 pt-1">
+                    <button 
+                      onClick={() => navigate('/login')}
+                      className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      <LogOut className="w-4 h-4" /> Se déconnecter
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+          </div>
+        </header>
+
+        {/* Dynamic Admin Sub-Page */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Outlet />
+        </main>
+      </div>
+
+    </div>
+  )
+}

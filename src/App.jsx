@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route } from 'react'
 import Header from '@/components/Header'
 import Hero from '@/components/Hero'
 import HowItWorks from '@/components/HowItWorks'
@@ -11,7 +11,6 @@ import Login from '@/components/Login'
 import ServicesPage from '@/pages/ServicesPage'
 import ArtisanProfilePage from '@/pages/ArtisanProfilePage'
 import OrderTrackingPage from '@/pages/OrderTrackingPage'
-import AdminDashboard from '@/pages/AdminDashboard'
 
 // Client User Space
 import DashboardLayout from '@/components/dashboard/DashboardLayout'
@@ -27,6 +26,16 @@ import ArtisanHome from '@/components/artisan/ArtisanHome'
 import ArtisanRequests from '@/components/artisan/ArtisanRequests'
 import ArtisanEarnings from '@/components/artisan/ArtisanEarnings'
 import ArtisanProfile from '@/components/artisan/ArtisanProfile'
+
+// Admin Portal Space
+import AdminLayout from '@/components/admin/AdminLayout'
+import AdminHome from '@/components/admin/AdminHome'
+import AdminOrders from '@/components/admin/AdminOrders'
+import AdminArtisans from '@/components/admin/AdminArtisans'
+import AdminUsers from '@/components/admin/AdminUsers'
+import AdminServices from '@/components/admin/AdminServices'
+import AdminPayments from '@/components/admin/AdminPayments'
+import AdminSettings from '@/components/admin/AdminSettings'
 
 function LandingPage() {
   return (
@@ -49,7 +58,6 @@ function App() {
         <Route path="/services" element={<ServicesPage />} />
         <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
         <Route path="/tracking" element={<OrderTrackingPage />} />
-        <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         
@@ -68,6 +76,17 @@ function App() {
           <Route path="requests" element={<ArtisanRequests />} />
           <Route path="earnings" element={<ArtisanEarnings />} />
           <Route path="profile" element={<ArtisanProfile />} />
+        </Route>
+
+        {/* Admin Portal Space */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminHome />} />
+          <Route path="orders" element={<AdminOrders />} />
+          <Route path="artisans" element={<AdminArtisans />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="services" element={<AdminServices />} />
+          <Route path="payments" element={<AdminPayments />} />
+          <Route path="settings" element={<AdminSettings />} />
         </Route>
       </Routes>
     </Router>
