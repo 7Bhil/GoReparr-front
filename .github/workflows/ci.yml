@@ -1,0 +1,55 @@
+name: GoRéparr CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - admin_space
+      - artisan_space
+      - dashboard_client
+  pull_request:
+    branches:
+      - main
+      - admin_space
+
+jobs:
+  test:
+    name: Run Vitest Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: 📦 Install Dependencies
+        run: npm ci || npm install
+
+      - name: 🧪 Execute Unit Tests
+        run: npm run test
+
+  build:
+    name: Build Production Bundle
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: 📦 Install Dependencies
+        run: npm ci || npm install
+
+      - name: 🚀 Vite Build
+        run: npm run build

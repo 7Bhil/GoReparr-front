@@ -11,4 +11,9 @@ export default defineConfig({
       '@': path.resolve(fileURLToPath(import.meta.url), '..', './src'),
     },
   },
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+  },
 })
