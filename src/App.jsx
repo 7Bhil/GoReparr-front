@@ -11,6 +11,7 @@ import Login from '@/components/Login'
 import ServicesPage from '@/pages/ServicesPage'
 import ArtisanProfilePage from '@/pages/ArtisanProfilePage'
 import OrderTrackingPage from '@/pages/OrderTrackingPage'
+import NotFound from '@/pages/NotFound'
 
 // Client User Space
 import DashboardLayout from '@/components/dashboard/DashboardLayout'
@@ -88,6 +89,9 @@ function App() {
           <Route path="payments" element={<AdminPayments />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
+
+        {/* Catch-all 404 Route */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Router>
   )
