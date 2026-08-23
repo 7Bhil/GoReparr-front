@@ -57,16 +57,16 @@ export default function AdminHome() {
   ]
 
   const liveInterventions = [
-    { id: 'GR-8849', client: 'Aubin Houessou', artisan: 'Pierre M. (Plomberie)', location: 'Cotonou (Haie Vive)', status: 'En cours', time: 'Arrivée ~8m', urgency: 'Urgent' },
-    { id: 'GR-8848', client: 'Syntyche Ahouandjinou', artisan: 'Marc D. (Électricité)', location: 'Calavi (Zogbadjè)', status: 'En cours', time: 'Sur place', urgency: 'Normal' },
-    { id: 'GR-8847', client: 'Brice Agbossou', artisan: 'Koffi M. (Moto)', location: 'Cotonou (Akpakpa)', status: 'En attente', time: 'Recherche...', urgency: 'Urgent' },
-    { id: 'GR-8846', client: 'Fabrice K.', artisan: 'Sylvestre L. (Clim)', location: 'Porto-Novo (Centre)', status: 'Terminée', time: 'Terminée 14:10', urgency: 'Normal' },
+    { id: 'GR-8849', client: 'Aubin Houessou', artisan: 'Pierre M. (Plomberie)', location: 'Porto-Novo (Djassin)', status: 'En cours', time: 'Arrivée ~8m', urgency: 'Urgent' },
+    { id: 'GR-8848', client: 'Syntyche Ahouandjinou', artisan: 'Marc D. (Électricité)', location: 'Porto-Novo (Ouando)', status: 'En cours', time: 'Sur place', urgency: 'Normal' },
+    { id: 'GR-8847', client: 'Brice Agbossou', artisan: 'Koffi M. (Moto)', location: 'Porto-Novo (Tokpota)', status: 'En attente', time: 'Recherche...', urgency: 'Urgent' },
+    { id: 'GR-8846', client: 'Fabrice K.', artisan: 'Sylvestre L. (Clim)', location: 'Porto-Novo (Avakpa)', status: 'Terminée', time: 'Terminée 14:10', urgency: 'Normal' },
   ]
 
   const pendingArtisans = [
-    { id: 1, name: 'Rodrigue Zannou', domain: 'Bâtiment (Électricité)', location: 'Cotonou', doc: 'CNI + IFU Vérifiés', status: 'En attente' },
-    { id: 2, name: 'Chantal Dossou', domain: 'Mode & Beauté (Coiffure)', location: 'Calavi', doc: 'CNI Vérifiée', status: 'En attente' },
-    { id: 3, name: 'Emile Sossou', domain: 'Mécanique Auto', location: 'Cotonou', doc: 'Diplôme + CNI', status: 'En attente' },
+    { id: 1, name: 'Rodrigue Zannou', domain: 'Bâtiment (Électricité)', location: 'Porto-Novo', doc: 'CNI + IFU Vérifiés', status: 'En attente' },
+    { id: 2, name: 'Chantal Dossou', domain: 'Mode & Beauté (Coiffure)', location: 'Porto-Novo', doc: 'CNI Vérifiée', status: 'En attente' },
+    { id: 3, name: 'Emile Sossou', domain: 'Mécanique Auto', location: 'Porto-Novo', doc: 'Diplôme + CNI', status: 'En attente' },
   ]
 
   return (
@@ -123,7 +123,7 @@ export default function AdminHome() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-black text-slate-900">Interventions en temps réel</h2>
-              <p className="text-xs text-slate-500">Flux des dépannages en cours à Cotonou, Calavi et Porto-Novo</p>
+              <p className="text-xs text-slate-500">Flux des dépannages en cours à Porto-Novo et environs</p>
             </div>
             <Link to="/admin/orders" className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1">
               <span>Voir tout</span>

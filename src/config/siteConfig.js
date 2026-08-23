@@ -11,7 +11,7 @@ export const siteConfig = {
   contact: {
     phone: "+229 97 00 00 00",
     email: "contact@goreparr.bj",
-    address: "Cotonou, Bénin",
+    address: "Porto-Novo, Bénin",
     website: "https://goreparr.bj"
   },
 

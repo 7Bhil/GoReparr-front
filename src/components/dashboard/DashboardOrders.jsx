@@ -38,7 +38,7 @@ export default function DashboardOrders() {
       status: 'en_cours',
       statusLabel: 'En route (~15m)',
       price: '15.000 FCFA',
-      address: 'Lot 402, Quartier Haie Vive, Cotonou',
+      address: 'Lot 12, Quartier Djassin, Porto-Novo',
       artisan: {
         name: 'Pierre Mensah',
         specialty: 'Master Plombier Certifié',
@@ -64,7 +64,7 @@ export default function DashboardOrders() {
       status: 'termine',
       statusLabel: 'Terminée & Payée',
       price: '25.000 FCFA',
-      address: 'Résidence les Palmiers, Akpakpa, Cotonou',
+      address: 'Quartier Ouando, Porto-Novo',
       artisan: {
         name: 'Koffi Agbossou',
         specialty: 'Électricien Bâtiment Certifié',
@@ -89,7 +89,7 @@ export default function DashboardOrders() {
       status: 'termine',
       statusLabel: 'Terminée',
       price: '35.000 FCFA',
-      address: 'Lot 402, Quartier Haie Vive, Cotonou',
+      address: 'Lot 12, Quartier Djassin, Porto-Novo',
       artisan: {
         name: 'Saliou Dossou',
         specialty: 'Technicien Frigoriste',
@@ -112,7 +112,7 @@ export default function DashboardOrders() {
       status: 'termine',
       statusLabel: 'Terminée',
       price: '12.000 FCFA',
-      address: 'Sikècodji, Cotonou',
+      address: 'Tokpota, Porto-Novo',
       artisan: {
         name: 'Marc Quenum',
         specialty: 'Serrurier Urgence 24/7',

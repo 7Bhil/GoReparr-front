@@ -24,7 +24,7 @@ export default function ArtisanHome() {
       client: 'Sylvie K.',
       phone: '+229 97 12 34 56',
       service: 'Installation Chauffe-eau 80L',
-      location: 'Cadjehoun, Cotonou (à ~2.1 km)',
+      location: 'Djassin, Porto-Novo (à ~2.1 km)',
       time: 'Aujourd\'hui, 15:30',
       price: '18 500 FCFA',
       status: 'Confirmé'
@@ -36,7 +36,7 @@ export default function ArtisanHome() {
       id: 'GR-1048',
       client: 'Marc S.',
       service: 'Fuite d\'eau sous évier (Urgence)',
-      location: 'Haie Vive, Cotonou',
+      location: 'Ouando, Porto-Novo',
       distance: '1.2 km (à ~5 min)',
       time: 'À l\'instant',
       estPrice: '4 500 - 7 000 FCFA',
@@ -46,7 +46,7 @@ export default function ArtisanHome() {
       id: 'GR-1049',
       client: 'Entreprise BenOffice',
       service: 'Remplacement disjoncteur principal',
-      location: 'Ganhi, Cotonou',
+      location: 'Tokpota, Porto-Novo',
       distance: '3.4 km (à ~12 min)',
       time: 'Il y a 8 min',
       estPrice: '12 000 - 15 000 FCFA',
@@ -81,7 +81,7 @@ export default function ArtisanHome() {
             Bonjour, Koffi Marius 👋
           </h1>
           <p className="text-sm text-slate-300">
-            Vous avez <strong className="text-orange-400 font-extrabold">2 demandes d'intervention</strong> en attente autour de vous à Cotonou.
+            Vous avez <strong className="text-orange-400 font-extrabold">2 demandes d'intervention</strong> en attente autour de vous à Porto-Novo.
           </p>
         </div>
 
@@ -158,7 +158,7 @@ export default function ArtisanHome() {
               <Radio className="w-5 h-5 text-orange-500 animate-pulse" /> Demandes Urgentes à Proximité
             </h2>
             <span className="text-xs font-bold px-2.5 py-1 bg-orange-100 text-orange-700 rounded-full">
-              GPS Réseau Cotonou
+              GPS Réseau Porto-Novo
             </span>
           </div>
 

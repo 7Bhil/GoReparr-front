@@ -28,9 +28,9 @@ export default function ArtisanProfilePage() {
     isAvailable: true,
     experience: '7 ans',
     interventionsCount: '1250+',
-    location: 'Cotonou, Bénin',
-    languages: 'Français, Fon',
-    zone: 'Cotonou et environs',
+    location: 'Porto-Novo, Bénin',
+    languages: 'Français, Gun, Fon',
+    zone: 'Porto-Novo et environs',
     about: 'Spécialiste en réparation et entretien de motos toutes marques. Rapide, ponctuel et professionnel.',
     servicesProposed: [
       'Dépannage moteur',

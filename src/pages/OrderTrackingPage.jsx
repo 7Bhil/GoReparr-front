@@ -27,7 +27,7 @@ export default function OrderTrackingPage() {
     },
     distance: '2,8 km',
     eta: '14 min',
-    userAddress: 'Haie Vive, Cotonou'
+    userAddress: 'Quartier Djassin, Porto-Novo'
   }
 
   const steps = [
@@ -130,7 +130,7 @@ export default function OrderTrackingPage() {
             
             <div className="relative z-10 flex items-center justify-between">
               <span className="px-3 py-1 rounded-full bg-slate-800 text-slate-200 text-xs font-bold border border-slate-700 flex items-center gap-1.5">
-                <Navigation className="w-3.5 h-3.5 text-orange-400" /> Géolocalisation Cotonou
+                <Navigation className="w-3.5 h-3.5 text-orange-400" /> Géolocalisation Porto-Novo
               </span>
             </div>
 

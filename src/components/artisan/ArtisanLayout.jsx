@@ -45,7 +45,7 @@ export default function ArtisanLayout() {
     {
       id: 1,
       title: 'Nouvelle demande urgente !',
-      description: 'Fuite d\'eau à Haie Vive (Cotonou) - 3 500 FCFA.',
+      description: 'Fuite d\'eau à Ouando (Porto-Novo) - 3 500 FCFA.',
       time: 'À l\'instant',
       unread: true,
       type: 'urgent'
@@ -214,7 +214,7 @@ export default function ArtisanLayout() {
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
               <span className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
               <span className={isOnline ? 'text-emerald-700' : 'text-slate-600'}>
-                {isOnline ? 'En Ligne (Cotonou)' : 'Hors Ligne'}
+                {isOnline ? 'En Ligne (Porto-Novo)' : 'Hors Ligne'}
               </span>
             </div>
           </div>

@@ -43,7 +43,7 @@ export default function AdminLayout() {
     {
       id: 1,
       title: 'Nouvel artisan à valider',
-      description: 'M. Rodrigue Z. (Électricité, Cotonou) a soumis son dossier CNI & IFU.',
+      description: 'M. Rodrigue Z. (Électricité, Porto-Novo) a soumis son dossier CNI & IFU.',
       time: 'Il y a 10 min',
       unread: true,
       type: 'warning'

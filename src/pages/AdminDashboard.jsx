@@ -217,13 +217,13 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Carte des interventions (Cotonou Cluster Map Simulation) */}
+            {/* Carte des interventions (Porto-Novo Cluster Map Simulation) */}
             <div className="lg:col-span-4 bg-slate-900 rounded-3xl p-6 border border-slate-800 shadow-lg text-white space-y-4 relative overflow-hidden flex flex-col justify-between">
               <h3 className="font-bold text-white text-sm">Carte des interventions</h3>
               
               <div className="relative h-40 bg-slate-800/80 rounded-2xl border border-slate-700 flex items-center justify-center p-4">
                 <span className="text-xs font-bold text-orange-400 absolute top-3 left-3 flex items-center gap-1">
-                  <MapPin className="w-4 h-4" /> Cotonou
+                  <MapPin className="w-4 h-4" /> Porto-Novo
                 </span>
                 
                 {/* Cluster pins */}

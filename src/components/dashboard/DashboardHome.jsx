@@ -87,7 +87,7 @@ export default function DashboardHome() {
     },
     statusStep: 3, // 1: Demande, 2: Assigné, 3: En route, 4: En cours, 5: Terminé
     eta: '15 min',
-    location: 'Cotonou, Haie Vive, Villa 42'
+    location: 'Porto-Novo, Djassin, Villa 12'
   }
 
   const recentOrders = [
@@ -98,8 +98,8 @@ export default function DashboardHome() {
   ]
 
   const topArtisans = [
-    { name: 'Pierre Mensah', trade: 'Plombier Expert', rating: 4.9, completed: 142, responseTime: '< 10 min', location: 'Cotonou' },
-    { name: 'Koffi Agbossou', trade: 'Électricien Bâtiment', rating: 4.95, completed: 210, responseTime: '< 15 min', location: 'Godomey' },
+    { name: 'Pierre Mensah', trade: 'Plombier Expert', rating: 4.9, completed: 142, responseTime: '< 10 min', location: 'Porto-Novo' },
+    { name: 'Koffi Agbossou', trade: 'Électricien Bâtiment', rating: 4.95, completed: 210, responseTime: '< 15 min', location: 'Porto-Novo' },
     { name: 'Saliou Dossou', trade: 'Spécialiste Climatisation', rating: 4.88, completed: 98, responseTime: '< 20 min', location: 'Porto-Novo' },
   ]
 

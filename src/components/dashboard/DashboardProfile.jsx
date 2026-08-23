@@ -24,12 +24,12 @@ export default function DashboardProfile() {
   const [fullName, setFullName] = useState('Jean Dupont')
   const [email, setEmail] = useState('jean.dupont@example.com')
   const [phone, setPhone] = useState('+229 97 12 34 56')
-  const [city, setCity] = useState('Cotonou, Bénin')
+  const [city, setCity] = useState('Porto-Novo, Bénin')
   const [notificationsEnabled, setNotificationsEnabled] = useState(true)
 
   const [addresses, setAddresses] = useState([
-    { id: 1, title: 'Domicile Principale', address: 'Quartier Haie Vive, Villa 42, Cotonou', isDefault: true },
-    { id: 2, title: 'Bureau / Entreprise', address: 'Immeuble Kouster, Ganhi, Cotonou', isDefault: false }
+    { id: 1, title: 'Domicile Principale', address: 'Quartier Djassin, Villa 12, Porto-Novo', isDefault: true },
+    { id: 2, title: 'Bureau / Entreprise', address: 'Quartier Ouando, Immeuble Horizon, Porto-Novo', isDefault: false }
   ])
 
   const handleSaveProfile = (e) => {

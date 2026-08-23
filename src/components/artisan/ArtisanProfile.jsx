@@ -21,7 +21,7 @@ export default function ArtisanProfile() {
     phone: '+229 97 12 34 56',
     email: 'koffi.marius@artisan-goreparr.bj',
     specialties: 'Plomberie & Électricité Générales',
-    zone: 'Cotonou (Haie Vive, Cadjehoun, Ganhi, Akpakpa)',
+    zone: 'Porto-Novo (Djassin, Ouando, Tokpota, Avakpa, Oganla)',
     experience: '8 ans d\'expérience certifiée',
     cniNumber: '1098273645-BJ',
     ifuNumber: '3202114589201'

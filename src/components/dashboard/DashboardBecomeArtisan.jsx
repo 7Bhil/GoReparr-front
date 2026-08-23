@@ -34,7 +34,7 @@ export default function DashboardBecomeArtisan() {
     domain: 'batiment',       // 2. Métier / Domaine
     trade: 'Électricité',     // 2b. Spécialité
     whatsapp: '',             // 3. Num whatsapp
-    city: 'Cotonou',          // 4. Ville
+    city: 'Porto-Novo',       // 4. Ville
     neighborhood: '',         // 5. Quartier
     workingHours: '08:00 - 19:00', // 6. Horaire de travail
     yearsExperience: '3-5 ans',    // 7. Année d'expérience
