@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useAuth } from '@/context/AuthContext'
 import { 
   User, 
   Mail, 
@@ -17,19 +18,32 @@ import {
 } from 'lucide-react'
 
 export default function DashboardProfile() {
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('personal')
   const [toastMessage, setToastMessage] = useState(null)
 
   // Profile Form States
-  const [fullName, setFullName] = useState('Jean Dupont')
-  const [email, setEmail] = useState('jean.dupont@example.com')
-  const [phone, setPhone] = useState('+229 97 12 34 56')
+  const [fullName, setFullName] = useState(user?.name || '')
+  const [email, setEmail] = useState(user?.email || '')
+  const [phone, setPhone] = useState(user?.phone || '')
   const [city, setCity] = useState('Porto-Novo, Bénin')
   const [notificationsEnabled, setNotificationsEnabled] = useState(true)
 
+  useEffect(() => {
+    if (user) {
+      setFullName(user.name || '')
+      setEmail(user.email || '')
+      setPhone(user.phone || '')
+    }
+  }, [user])
+
+  const getInitials = (name) => {
+    if (!name) return 'GP'
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+  }
+
   const [addresses, setAddresses] = useState([
-    { id: 1, title: 'Domicile Principale', address: 'Quartier Djassin, Villa 12, Porto-Novo', isDefault: true },
-    { id: 2, title: 'Bureau / Entreprise', address: 'Quartier Ouando, Immeuble Horizon, Porto-Novo', isDefault: false }
+    { id: 1, title: 'Domicile Principale', address: 'Porto-Novo, Bénin', isDefault: true }
   ])
 
   const handleSaveProfile = (e) => {
@@ -53,7 +67,7 @@ export default function DashboardProfile() {
         <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
           <div className="relative">
             <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-slate-900 to-slate-700 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg">
-              JD
+              {getInitials(fullName)}
             </div>
             <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white text-xs">
               ✓
@@ -61,13 +75,13 @@ export default function DashboardProfile() {
           </div>
           <div>
             <div className="flex items-center justify-center sm:justify-start gap-2">
-              <h1 className="text-2xl font-extrabold text-slate-900">{fullName}</h1>
+              <h1 className="text-2xl font-extrabold text-slate-900">{fullName || 'Utilisateur GoRéparr'}</h1>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                 Client Vérifié
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1">{email} • {phone}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Membre GoRéparr depuis Juin 2024</p>
+            <p className="text-xs text-slate-500 mt-1">{email || 'Non renseigné'} {phone ? `• ${phone}` : ''}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Compte Client GoRéparr</p>
           </div>
         </div>
 

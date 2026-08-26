@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ArrowRight, ArrowLeft, User, Phone, MapPin, CheckCircle, Mail, Lock, Check, Eye, EyeOff } from 'lucide-react'
 import { beninData } from '@/data/benin'
 import { Link, useNavigate } from 'react-router-dom'
@@ -21,6 +21,25 @@ export default function Signup() {
     commune: ''
   })
   const [errors, setErrors] = useState({})
+
+  const [countdown, setCountdown] = useState(3)
+
+  useEffect(() => {
+    let timer
+    if (showSuccess) {
+      timer = setInterval(() => {
+        setCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer)
+            navigate('/dashboard')
+            return 0
+          }
+          return prev - 1
+        })
+      }, 1000)
+    }
+    return () => clearInterval(timer)
+  }, [showSuccess, navigate])
 
   const totalSteps = 4
 
@@ -185,26 +204,19 @@ export default function Signup() {
               <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
               
               <div className="relative z-10 text-center">
-                <div className="w-20 h-20 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/30">
+                <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-green-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-emerald-500/30 animate-bounce">
                   <Check className="w-10 h-10 text-white" />
                 </div>
-                <h2 className="text-3xl font-bold text-[#1E3A5F] mb-4">Inscription réussie !</h2>
-                <p className="text-gray-600 mb-8">Votre compte a été créé avec succès. Bienvenue sur GoRéparr !</p>
+                <h2 className="text-3xl font-bold text-[#1E3A5F] mb-3">Inscription réussie !</h2>
+                <p className="text-gray-600 text-base mb-6">Bienvenue sur GoRéparr ! Votre compte a été créé avec succès.</p>
                 
-                <div className="space-y-4">
-                  <button
-                    onClick={() => navigate('/dashboard')}
-                    className="w-full bg-gradient-to-r from-[#F97316] to-orange-600 text-white py-4 rounded-xl font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300 flex items-center justify-center gap-2"
-                  >
-                    <span>Accéder à mon Espace Client</span>
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-                  <button 
-                    onClick={() => navigate('/')}
-                    className="w-full border-2 border-[#1E3A5F] text-[#1E3A5F] py-4 rounded-xl font-semibold hover:bg-[#1E3A5F] hover:text-white transition-all duration-300"
-                  >
-                    Retour à l'accueil
-                  </button>
+                <div className="p-4 bg-orange-50 border border-orange-200 rounded-2xl flex items-center justify-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold flex items-center justify-center text-sm shadow">
+                    {countdown}
+                  </div>
+                  <span className="text-sm font-semibold text-[#1E3A5F]">
+                    Redirection vers votre espace client dans {countdown} seconde{countdown > 1 ? 's' : ''}...
+                  </span>
                 </div>
               </div>
             </div>
@@ -317,7 +329,7 @@ export default function Signup() {
                           setFormData(prev => ({ ...prev, phone: value }))
                           setErrors(prev => ({ ...prev, phone: '' }))
                         }}
-                        placeholder="90 00 00 00 00"
+                        placeholder="01 00 00 00 00"
                         className={`
                           flex-1 px-4 py-3 rounded-r-xl border-2 transition-all duration-300
                           ${errors.phone 

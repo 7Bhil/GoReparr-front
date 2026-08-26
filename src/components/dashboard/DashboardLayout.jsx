@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
+import { api } from '@/services/api'
 import { 
   Wrench, 
   Home, 
@@ -26,10 +27,14 @@ export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
+  const userName = user?.name || 'Client GoRéparr'
+  const userEmail = user?.email || user?.phone || 'client@goreparr.bj'
+  const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'CL'
   const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [inProgressCount, setInProgressCount] = useState(0)
 
   const handleLogout = async () => {
     try {
@@ -44,13 +49,21 @@ export default function DashboardLayout() {
   useEffect(() => {
     if (!loading && !token) {
       navigate('/login', { replace: true })
+    } else if (token) {
+      api.get('/orders')
+        .then((data) => {
+          const list = Array.isArray(data) ? data : (data?.orders || data?.data || [])
+          const inProgress = list.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length
+          setInProgressCount(inProgress)
+        })
+        .catch(() => {}) // Silent fail for sidebar
     }
   }, [token, loading, navigate])
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
-    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: '2 en cours' },
-    { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: 'Nouveau' },
+    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount} en cours` : null },
+    { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: null },
     { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan', badge: 'Pro' }
   ]
@@ -187,10 +200,10 @@ export default function DashboardLayout() {
           <div className="flex items-center justify-between p-2 rounded-xl bg-slate-800/40">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-slate-700 to-slate-600 flex items-center justify-center font-bold text-white text-sm shadow">
-                JD
+                {userInitials}
               </div>
               <div className="text-left">
-                <p className="text-xs font-semibold text-slate-100">Jean Dupont</p>
+                <p className="text-xs font-semibold text-slate-100">{userName}</p>
                 <p className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Client Particulier
                 </p>
@@ -300,7 +313,7 @@ export default function DashboardLayout() {
                 className="flex items-center gap-2 p-1.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 transition-all"
               >
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-slate-900 to-slate-700 text-white font-semibold text-xs flex items-center justify-center">
-                  JD
+                  {userInitials}
                 </div>
                 <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
               </button>
@@ -308,8 +321,8 @@ export default function DashboardLayout() {
               {userMenuOpen && (
                 <div className="absolute right-0 mt-3 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-left">
                   <div className="px-4 py-2 border-b border-slate-100">
-                    <p className="text-sm font-semibold text-slate-900">Jean Dupont</p>
-                    <p className="text-xs text-slate-500 truncate">jean.dupont@example.com</p>
+                    <p className="text-sm font-semibold text-slate-900">{userName}</p>
+                    <p className="text-xs text-slate-500 truncate">{userEmail}</p>
                   </div>
                   <div className="py-1">
                     <Link to="/dashboard/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">

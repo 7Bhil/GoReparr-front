@@ -27,7 +27,6 @@ import { api } from '@/services/api'
 export default function DashboardBecomeArtisan() {
   const [currentStep, setCurrentStep] = useState(1)
   const [applicationSubmitted, setApplicationSubmitted] = useState(false)
-  const [daysPerWeek, setDaysPerWeek] = useState(5)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [cniFile, setCniFile] = useState(null)
@@ -198,9 +197,6 @@ export default function DashboardBecomeArtisan() {
     }
   }
 
-  // Estimate earnings formula: daysPerWeek * 18000 * 4
-  const estimatedMonthlyIncome = (daysPerWeek * 18000 * 4).toLocaleString('fr-FR')
-
   return (
     <div className="max-w-4xl mx-auto space-y-8 text-left">
       
@@ -217,41 +213,6 @@ export default function DashboardBecomeArtisan() {
           <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
             Complétez votre profil professionnel ci-dessous. Dès validation par nos équipes, commencez à recevoir des demandes d'intervention à proximité et percevez vos revenus par Mobile Money.
           </p>
-        </div>
-      </div>
-
-      {/* Earnings Estimator */}
-      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-slate-900">Simulateur de Revenus Pro</h2>
-          <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2.5 py-1 rounded-full border border-orange-200">
-            Paiement hebdo garanti
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-7 space-y-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                Disponibilité : <span className="text-orange-600 font-black">{daysPerWeek} jours / semaine</span>
-              </label>
-              <input
-                type="range"
-                min="1"
-                max="7"
-                value={daysPerWeek}
-                onChange={(e) => setDaysPerWeek(Number(e.target.value))}
-                className="w-full accent-orange-500 cursor-pointer"
-              />
-            </div>
-            <p className="text-[11px] text-slate-500">Basé sur une moyenne de 3 interventions validées par jour d'activité.</p>
-          </div>
-
-          <div className="md:col-span-5 p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white text-center shadow-lg">
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Gains Estimés par mois</span>
-            <p className="text-2xl sm:text-3xl font-black text-orange-400 mt-1">{estimatedMonthlyIncome} FCFA</p>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Virement automatique sur votre MoMo</span>
-          </div>
         </div>
       </div>
 

@@ -1,13 +1,13 @@
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
+import { api } from '@/services/api'
 import { 
   Wrench, 
   ArrowRight, 
   Clock, 
   CheckCircle2, 
-  XCircle, 
   ShoppingBag, 
-  Plus, 
-  TrendingUp, 
   Star, 
   PhoneCall, 
   ShieldCheck, 
@@ -19,18 +19,45 @@ import {
   Paintbrush, 
   Tv, 
   ChevronRight,
-  Sparkles,
-  AlertCircle
+  Sparkles
 } from 'lucide-react'
 
 export default function DashboardHome() {
-  const userName = 'Jean Dupont'
+  const { user } = useAuth()
+  const userName = user?.name || 'Client GoRéparr'
+
+  const [orders, setOrders] = useState([])
+  const [artisans, setArtisans] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let isMounted = true
+    Promise.all([
+      api.get('/orders').catch(() => []),
+      api.get('/orders/available-artisans').catch(() => [])
+    ]).then(([ordersData, artisansData]) => {
+      if (!isMounted) return
+      const orderList = Array.isArray(ordersData) ? ordersData : (ordersData?.orders || ordersData?.data || [])
+      const artisanList = Array.isArray(artisansData) ? artisansData : (artisansData?.data || artisansData?.artisans || [])
+      setOrders(orderList)
+      setArtisans(artisanList)
+    }).finally(() => {
+      if (isMounted) setLoading(false)
+    })
+    return () => { isMounted = false }
+  }, [])
+
+  const totalCount = orders.length
+  const inProgressCount = orders.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length
+  const completedCount = orders.filter(o => o.status === 'terminee' || o.status === 'termine').length
+
+  const activeOrder = orders.find(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente')
 
   const stats = [
     { 
       label: 'Interventions totales', 
-      value: '14', 
-      change: '+2 ce mois', 
+      value: String(totalCount), 
+      change: totalCount === 0 ? 'Aucune' : `${totalCount} actives`, 
       isPositive: true,
       icon: ShoppingBag, 
       color: 'text-blue-600', 
@@ -38,8 +65,8 @@ export default function DashboardHome() {
     },
     { 
       label: 'En cours / Planifiées', 
-      value: '2', 
-      change: 'Temps d\'arrivée ~15m', 
+      value: String(inProgressCount), 
+      change: inProgressCount > 0 ? "Prise en charge active" : '-', 
       isPositive: true,
       icon: Clock, 
       color: 'text-amber-600', 
@@ -47,17 +74,17 @@ export default function DashboardHome() {
     },
     { 
       label: 'Dépannages réussis', 
-      value: '12', 
-      change: '100% satisfaits', 
+      value: String(completedCount), 
+      change: completedCount > 0 ? '100% satisfaits' : '-', 
       isPositive: true,
       icon: CheckCircle2, 
       color: 'text-emerald-600', 
       bgColor: 'bg-emerald-50 border-emerald-100' 
     },
     { 
-      label: 'Temps moyen de réponse', 
-      value: '12 min', 
-      change: 'Service Express Pro', 
+      label: 'Service Client & Support', 
+      value: '24/7', 
+      change: 'Assistance GoRéparr', 
       isPositive: true,
       icon: Zap, 
       color: 'text-orange-600', 
@@ -74,56 +101,22 @@ export default function DashboardHome() {
     { name: 'Électroménager', desc: 'Frigo, machine à laver, TV', icon: Tv, color: 'from-rose-500 to-red-600', price: 'Dès 10.000 F' },
   ]
 
-  const activeIntervention = {
-    id: 'GR-2024-8840',
-    service: 'Dépannage Plomberie - Fuite Robinetterie',
-    artisan: {
-      name: 'Pierre Mensah',
-      rating: 4.9,
-      reviews: 128,
-      phone: '+229 97 00 11 22',
-      specialty: 'Master Plombier Certifié',
-      avatar: 'PM'
-    },
-    statusStep: 3, // 1: Demande, 2: Assigné, 3: En route, 4: En cours, 5: Terminé
-    eta: '15 min',
-    location: 'Porto-Novo, Djassin, Villa 12'
-  }
-
-  const recentOrders = [
-    { id: 'GR-8840', service: 'Plomberie', artisan: 'Pierre Mensah', date: '15 Août 2026', status: 'en_route', price: '15.000 FCFA' },
-    { id: 'GR-8791', service: 'Électricité', artisan: 'Koffi Agbossou', date: '10 Août 2026', status: 'termine', price: '25.000 FCFA' },
-    { id: 'GR-8650', service: 'Climatisation', artisan: 'Saliou Dossou', date: '02 Août 2026', status: 'devis_valide', price: '35.000 FCFA' },
-    { id: 'GR-8520', service: 'Serrurerie', artisan: 'Marc Quenum', date: '25 Juil 2026', status: 'termine', price: '12.000 FCFA' }
-  ]
-
-  const topArtisans = [
-    { name: 'Pierre Mensah', trade: 'Plombier Expert', rating: 4.9, completed: 142, responseTime: '< 10 min', location: 'Porto-Novo' },
-    { name: 'Koffi Agbossou', trade: 'Électricien Bâtiment', rating: 4.95, completed: 210, responseTime: '< 15 min', location: 'Porto-Novo' },
-    { name: 'Saliou Dossou', trade: 'Spécialiste Climatisation', rating: 4.88, completed: 98, responseTime: '< 20 min', location: 'Porto-Novo' },
-  ]
-
   const getStatusBadge = (status) => {
     switch (status) {
       case 'en_route':
+      case 'en_cours':
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-            En route (~15m)
+            En cours
           </span>
         )
-      case 'devis_valide':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Devis Validé
-          </span>
-        )
+      case 'terminee':
       case 'termine':
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Terminé
+            Terminée
           </span>
         )
       default:
@@ -133,6 +126,11 @@ export default function DashboardHome() {
           </span>
         )
     }
+  }
+
+  const getInitials = (name) => {
+    if (!name) return 'GP'
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
   }
 
   return (
@@ -167,106 +165,72 @@ export default function DashboardHome() {
         </div>
       </div>
 
-      {/* Active Intervention Timeline Tracker (If active) */}
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-3 h-3 rounded-full bg-amber-500 animate-ping"></div>
-            <div>
-              <span className="text-xs font-mono font-bold text-slate-400"># {activeIntervention.id}</span>
-              <h2 className="text-base font-bold text-slate-900">{activeIntervention.service}</h2>
+      {/* Active Intervention Timeline Tracker (Rendered ONLY if there is an active order) */}
+      {activeOrder && (
+        <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 animate-in fade-in duration-300">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-amber-500 animate-ping"></div>
+              <div>
+                <span className="text-xs font-mono font-bold text-slate-400">#{activeOrder.order_ref || activeOrder.id}</span>
+                <h2 className="text-base font-bold text-slate-900">{activeOrder.service_name || activeOrder.domain}</h2>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold px-3 py-1 bg-amber-50 text-amber-700 rounded-full border border-amber-200">
+                Intervention active
+              </span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-3 py-1 bg-amber-50 text-amber-700 rounded-full border border-amber-200">
-              Artisan en route (~{activeIntervention.eta})
-            </span>
-          </div>
+
+          {/* Assigned Artisan Details (if available) */}
+          {activeOrder.artisan ? (
+            <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-800 to-slate-700 text-white font-bold text-base flex items-center justify-center shadow-md">
+                  {getInitials(activeOrder.artisan.user?.name || activeOrder.artisan.workshop_name)}
+                </div>
+                <div className="text-left">
+                  <div className="flex items-center gap-2">
+                    <h4 className="font-bold text-slate-900">{activeOrder.artisan.user?.name || activeOrder.artisan.workshop_name}</h4>
+                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3 text-emerald-600" /> Certifié
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">{activeOrder.artisan.trade || activeOrder.artisan.workshop_name}</p>
+                  <div className="flex items-center gap-1 mt-1 text-xs text-slate-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span className="font-bold">{activeOrder.artisan.rating || '4.9'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                {activeOrder.artisan.whatsapp_number && (
+                  <a 
+                    href={`tel:${activeOrder.artisan.whatsapp_number}`} 
+                    className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-2xs"
+                  >
+                    <PhoneCall className="w-4 h-4 text-emerald-600" />
+                    Appeler
+                  </a>
+                )}
+                <Link 
+                  to="/dashboard/orders" 
+                  className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors text-center"
+                >
+                  Voir détails
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 p-4 rounded-2xl bg-amber-50/50 border border-amber-200/60 flex items-center justify-between text-xs text-amber-800 font-medium">
+              <span>Un artisan partenaire est en cours de recherche pour cette commande...</span>
+              <Link to="/dashboard/orders" className="font-bold underline text-amber-900">Suivre</Link>
+            </div>
+          )}
         </div>
-
-        {/* Step Progress Bar */}
-        <div className="py-6">
-          <div className="grid grid-cols-4 gap-2 relative">
-            <div className="absolute top-1/2 left-0 right-0 h-1 bg-slate-100 -translate-y-1/2 z-0"></div>
-            <div className="absolute top-1/2 left-0 w-2/3 h-1 bg-orange-500 -translate-y-1/2 z-0 transition-all duration-500"></div>
-
-            {/* Step 1 */}
-            <div className="relative z-10 flex flex-col items-center text-center">
-              <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold text-xs flex items-center justify-center ring-4 ring-white shadow">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-semibold text-slate-900 mt-2">Demande</span>
-              <span className="text-[10px] text-slate-400">14:20</span>
-            </div>
-
-            {/* Step 2 */}
-            <div className="relative z-10 flex flex-col items-center text-center">
-              <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold text-xs flex items-center justify-center ring-4 ring-white shadow">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-semibold text-slate-900 mt-2">Assigné</span>
-              <span className="text-[10px] text-slate-400">14:22</span>
-            </div>
-
-            {/* Step 3 */}
-            <div className="relative z-10 flex flex-col items-center text-center">
-              <div className="w-8 h-8 rounded-full bg-amber-500 text-white font-bold text-xs flex items-center justify-center ring-4 ring-white shadow animate-bounce">
-                3
-              </div>
-              <span className="text-xs font-bold text-amber-600 mt-2">En route</span>
-              <span className="text-[10px] text-amber-500">Arrivée ~15 min</span>
-            </div>
-
-            {/* Step 4 */}
-            <div className="relative z-10 flex flex-col items-center text-center">
-              <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 font-bold text-xs flex items-center justify-center ring-4 ring-white">
-                4
-              </div>
-              <span className="text-xs font-medium text-slate-400 mt-2">Intervention</span>
-              <span className="text-[10px] text-slate-400">À venir</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Assigned Artisan Details */}
-        <div className="mt-2 p-4 rounded-2xl bg-slate-50 border border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-slate-800 to-slate-700 text-white font-bold text-base flex items-center justify-center shadow-md">
-              {activeIntervention.artisan.avatar}
-            </div>
-            <div className="text-left">
-              <div className="flex items-center gap-2">
-                <h4 className="font-bold text-slate-900">{activeIntervention.artisan.name}</h4>
-                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" /> Vérifié
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">{activeIntervention.artisan.specialty}</p>
-              <div className="flex items-center gap-1 mt-1 text-xs text-slate-600">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span className="font-bold">{activeIntervention.artisan.rating}</span>
-                <span className="text-slate-400">({activeIntervention.artisan.reviews} avis)</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <a 
-              href={`tel:${activeIntervention.artisan.phone}`} 
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition-colors flex items-center justify-center gap-2 shadow-2xs"
-            >
-              <PhoneCall className="w-4 h-4 text-emerald-600" />
-              Appeler
-            </a>
-            <Link 
-              to="/dashboard/orders" 
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors text-center"
-            >
-              Suivre sur carte
-            </Link>
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -280,7 +244,7 @@ export default function DashboardHome() {
             </div>
             <p className="text-2xl font-extrabold text-slate-900 tracking-tight">{stat.value}</p>
             <p className="text-xs font-medium text-slate-500 mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3 text-emerald-500" /> {stat.change}
+              {stat.change}
             </p>
           </div>
         ))}
@@ -346,71 +310,92 @@ export default function DashboardHome() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {recentOrders.map((order) => (
-                <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-6 py-4 font-mono text-xs font-bold text-slate-900">#{order.id}</td>
-                  <td className="px-6 py-4 font-semibold text-slate-900">{order.service}</td>
-                  <td className="px-6 py-4 text-xs font-medium text-slate-700">{order.artisan}</td>
-                  <td className="px-6 py-4 text-xs text-slate-500">{order.date}</td>
-                  <td className="px-6 py-4">{getStatusBadge(order.status)}</td>
-                  <td className="px-6 py-4 font-bold text-slate-900 text-xs">{order.price}</td>
-                  <td className="px-6 py-4 text-right">
-                    <Link to="/dashboard/orders" className="text-xs font-semibold text-orange-600 hover:underline">
-                      Détails
+              {orders.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-10 text-xs text-slate-400">
+                    Aucune intervention enregistrée pour le moment.{' '}
+                    <Link to="/dashboard/order" className="text-orange-600 font-bold hover:underline ml-1">
+                      Commander un dépannage
                     </Link>
                   </td>
                 </tr>
-              ))}
+              ) : (
+                orders.slice(0, 5).map((order) => (
+                  <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-6 py-4 font-mono text-xs font-bold text-slate-900">#{order.order_ref || order.id}</td>
+                    <td className="px-6 py-4 font-semibold text-slate-900">{order.service_name || order.domain}</td>
+                    <td className="px-6 py-4 text-xs font-medium text-slate-700">
+                      {order.artisan?.user?.name || order.artisan?.workshop_name || 'En attente'}
+                    </td>
+                    <td className="px-6 py-4 text-xs text-slate-500">
+                      {order.schedule?.date || (order.created_at ? new Date(order.created_at).toLocaleDateString('fr-FR') : 'Récemment')}
+                    </td>
+                    <td className="px-6 py-4">{getStatusBadge(order.status)}</td>
+                    <td className="px-6 py-4 font-bold text-slate-900 text-xs">
+                      {order.financials?.price 
+                        ? `${Number(order.financials.price).toLocaleString('fr-FR')} FCFA` 
+                        : (order.price ? `${Number(order.price).toLocaleString('fr-FR')} FCFA` : 'Sur devis')}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <Link to="/dashboard/orders" className="text-xs font-semibold text-orange-600 hover:underline">
+                        Détails
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Top Artisans Section */}
-      <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-6 text-white shadow-lg border border-slate-800">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-400" />
-              Artisans recommandés à proximité
-            </h2>
-            <p className="text-xs text-slate-300">Évalués 4.8+ par les clients GoRéparr</p>
+      {/* Top Artisans Section (Rendered dynamically from API) */}
+      {artisans.length > 0 && (
+        <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-6 text-white shadow-lg border border-slate-800">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                Artisans recommandés à proximité
+              </h2>
+              <p className="text-xs text-slate-300">Artisans certifiés et vérifiés sur la plateforme GoRéparr</p>
+            </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {topArtisans.map((artisan, index) => (
-            <div key={index} className="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-4 flex flex-col justify-between hover:border-orange-500/50 transition-all">
-              <div className="flex items-start gap-3 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-orange-500/20 text-orange-400 font-bold text-sm flex items-center justify-center border border-orange-500/30">
-                  {artisan.name.split(' ').map(n => n[0]).join('')}
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-white">{artisan.name}</h3>
-                  <p className="text-xs text-slate-400">{artisan.trade}</p>
-                  <div className="flex items-center gap-1 mt-1 text-xs text-amber-400">
-                    <Star className="w-3.5 h-3.5 fill-amber-400" />
-                    <span className="font-bold text-white">{artisan.rating}</span>
-                    <span className="text-slate-400">({artisan.completed} missions)</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {artisans.slice(0, 3).map((artisan, index) => (
+              <div key={index} className="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-4 flex flex-col justify-between hover:border-orange-500/50 transition-all">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-orange-500/20 text-orange-400 font-bold text-sm flex items-center justify-center border border-orange-500/30">
+                    {getInitials(artisan.workshop_name || artisan.user?.name)}
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-white">{artisan.workshop_name || artisan.user?.name}</h3>
+                    <p className="text-xs text-slate-400">{artisan.trade || artisan.domain}</p>
+                    <div className="flex items-center gap-1 mt-1 text-xs text-amber-400">
+                      <Star className="w-3.5 h-3.5 fill-amber-400" />
+                      <span className="font-bold text-white">{artisan.rating || '4.9'}</span>
+                      <span className="text-slate-400">({artisan.completed_jobs_count || 0} missions)</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-700/60 text-xs">
-                <span className="text-slate-400 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-500" /> {artisan.location}
-                </span>
-                <Link 
-                  to={`/dashboard/order?artisan=${encodeURIComponent(artisan.name)}`}
-                  className="text-xs font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1"
-                >
-                  Réserver <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
+                <div className="flex items-center justify-between pt-3 border-t border-slate-700/60 text-xs">
+                  <span className="text-slate-400 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-slate-500" /> {artisan.city || artisan.neighborhood || 'Bénin'}
+                  </span>
+                  <Link 
+                    to={`/dashboard/order?artisan=${encodeURIComponent(artisan.workshop_name || artisan.user?.name || '')}`}
+                    className="text-xs font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1"
+                  >
+                    Réserver <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

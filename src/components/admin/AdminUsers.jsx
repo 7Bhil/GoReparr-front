@@ -1,69 +1,43 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   Users, 
   Search, 
   MapPin, 
-  ShoppingBag, 
   Phone, 
   Mail, 
-  Calendar,
   CheckCircle2
 } from 'lucide-react'
+import { api } from '@/services/api'
 
 export default function AdminUsers() {
   const [searchQuery, setSearchQuery] = useState('')
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const users = [
-    {
-      id: 'USR-8801',
-      name: 'Aubin Houessou',
-      email: 'aubin.houessou@gmail.com',
-      phone: '+229 97 12 34 56',
-      city: 'Porto-Novo (Djassin)',
-      totalOrders: 14,
-      totalSpent: '185 000 FCFA',
-      signupDate: '15 Jan 2025',
-      status: 'Actif'
-    },
-    {
-      id: 'USR-8802',
-      name: 'Syntyche Ahouandjinou',
-      email: 'syntyche.a@yahoo.fr',
-      phone: '+229 61 23 45 67',
-      city: 'Porto-Novo (Ouando)',
-      totalOrders: 8,
-      totalSpent: '92 000 FCFA',
-      signupDate: '02 Fév 2025',
-      status: 'Actif'
-    },
-    {
-      id: 'USR-8803',
-      name: 'Jean-Baptiste Hounkponou',
-      email: 'jb.hounkponou@hotmail.com',
-      phone: '+229 94 88 77 66',
-      city: 'Porto-Novo (Akonaboè)',
-      totalOrders: 5,
-      totalSpent: '65 000 FCFA',
-      signupDate: '12 Mar 2025',
-      status: 'Actif'
-    },
-    {
-      id: 'USR-8804',
-      name: 'Brice Agbossou',
-      email: 'brice.agbossou@gmail.com',
-      phone: '+229 94 99 88 77',
-      city: 'Porto-Novo (Avakpa)',
-      totalOrders: 2,
-      totalSpent: '15 000 FCFA',
-      signupDate: '10 Août 2026',
-      status: 'Actif'
+  const fetchUsers = async () => {
+    setLoading(true)
+    try {
+      const res = await api.get('/admin/users')
+      const list = Array.isArray(res) ? res : (res.data || [])
+      setUsers(list)
+    } catch (err) {
+      console.warn('[AdminUsers] Error loading users:', err.message)
+    } finally {
+      setLoading(false)
     }
-  ]
+  }
+
+  useEffect(() => {
+    fetchUsers()
+  }, [])
 
   const filteredUsers = users.filter(u => {
-    return u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-           u.phone.includes(searchQuery)
+    const name = u.name || ''
+    const email = u.email || ''
+    const phone = u.phone || ''
+    return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           phone.includes(searchQuery)
   })
 
   return (
@@ -72,8 +46,8 @@ export default function AdminUsers() {
       {/* Title */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Répertoire des Clients Inscrits</h1>
-          <p className="text-xs text-slate-500 mt-1">Consultez et gérez les comptes particuliers et entreprises enregistrés sur GoRéparr.</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Répertoire des Utilisateurs Inscrits</h1>
+          <p className="text-xs text-slate-500 mt-1">Consultez et gérez les comptes particuliers, artisans et administrateurs enregistrés sur GoRéparr.</p>
         </div>
 
         {/* Search */}
@@ -91,55 +65,71 @@ export default function AdminUsers() {
 
       {/* Users Table Card */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200/80 text-slate-400 font-bold uppercase tracking-wider">
-                <th className="p-4">Client & Identifiant</th>
-                <th className="p-4">Coordonnées</th>
-                <th className="p-4">Localisation</th>
-                <th className="p-4">Commandes & Dépenses</th>
-                <th className="p-4">Date d'inscription</th>
-                <th className="p-4 text-right">Statut</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="p-4">
-                    <p className="font-extrabold text-slate-900">{user.name}</p>
-                    <p className="text-[10px] text-slate-400 font-mono">{user.id}</p>
-                  </td>
-                  <td className="p-4">
-                    <p className="font-semibold text-slate-800 flex items-center gap-1.5">
-                      <Mail className="w-3 h-3 text-slate-400" /> {user.email}
-                    </p>
-                    <p className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5 font-mono">
-                      <Phone className="w-3 h-3 text-slate-400" /> {user.phone}
-                    </p>
-                  </td>
-                  <td className="p-4">
-                    <p className="font-medium text-slate-700 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-orange-500" /> {user.city}
-                    </p>
-                  </td>
-                  <td className="p-4">
-                    <p className="font-extrabold text-slate-900">{user.totalOrders} interventions</p>
-                    <span className="text-[10px] text-slate-400 font-semibold block">{user.totalSpent}</span>
-                  </td>
-                  <td className="p-4 font-mono text-slate-500 text-[11px]">
-                    {user.signupDate}
-                  </td>
-                  <td className="p-4 text-right">
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> {user.status}
-                    </span>
-                  </td>
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400 animate-pulse">
+            Chargement des utilisateurs inscrits...
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="py-16 text-center space-y-2">
+            <Users className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-xs font-extrabold text-slate-700">Aucun utilisateur trouvé</p>
+            <p className="text-[11px] text-slate-400">Les nouvelles inscriptions apparaîtront ici.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200/80 text-slate-400 font-bold uppercase tracking-wider">
+                  <th className="p-4">Utilisateur</th>
+                  <th className="p-4">Coordonnées</th>
+                  <th className="p-4">Rôle</th>
+                  <th className="p-4">Commandes</th>
+                  <th className="p-4">Date d'inscription</th>
+                  <th className="p-4 text-right">Statut</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredUsers.map((userItem) => (
+                  <tr key={userItem.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="p-4">
+                      <p className="font-extrabold text-slate-900">{userItem.name}</p>
+                      <p className="text-[10px] text-slate-400 font-mono">USR-{userItem.id}</p>
+                    </td>
+                    <td className="p-4">
+                      <p className="font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Mail className="w-3 h-3 text-slate-400" /> {userItem.email}
+                      </p>
+                      {userItem.phone && (
+                        <p className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5 font-mono">
+                          <Phone className="w-3 h-3 text-slate-400" /> {userItem.phone}
+                        </p>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        userItem.role === 'admin' ? 'bg-purple-100 text-purple-800' :
+                        userItem.role === 'artisan' ? 'bg-orange-100 text-orange-800' : 'bg-blue-100 text-blue-800'
+                      }`}>
+                        {userItem.role}
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      <p className="font-extrabold text-slate-900">{userItem.orders_count || 0} commande(s)</p>
+                    </td>
+                    <td className="p-4 font-mono text-slate-500 text-[11px]">
+                      {userItem.created_at ? new Date(userItem.created_at).toLocaleDateString('fr-FR') : 'Compte actif'}
+                    </td>
+                    <td className="p-4 text-right">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Actif
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
     </div>
