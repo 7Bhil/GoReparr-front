@@ -30,6 +30,24 @@ export default function ArtisanLayout() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [isOnline, setIsOnline] = useState(true)
+  const [artisan, setArtisan] = useState(null)
+
+  useEffect(() => {
+    let isMounted = true
+    api.get('/artisan/profile')
+      .then((res) => {
+        if (!isMounted) return
+        const artData = res?.artisan || res?.data || res
+        setArtisan(artData)
+        if (artData?.is_available !== undefined) {
+          setIsOnline(Boolean(artData.is_available))
+        }
+      })
+      .catch((err) => {
+        console.warn('[ArtisanLayout] Profile notice:', err.message)
+      })
+    return () => { isMounted = false }
+  }, [])
 
   const handleLogout = async () => {
     try {
@@ -57,11 +75,16 @@ export default function ArtisanLayout() {
     }
   }
 
+  const getInitials = (name) => {
+    if (!name) return 'AP'
+    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+  }
+
   const navItems = [
     { path: '/artisan-dashboard', icon: LayoutDashboard, label: 'Tableau de bord', badge: null },
-    { path: '/artisan-dashboard/requests', icon: Radio, label: 'Missions en direct', badge: '3 urgentes', isPrimary: true },
-    { path: '/artisan-dashboard/earnings', icon: Wallet, label: 'Portefeuille & Gains', badge: '145K FCFA' },
-    { path: '/artisan-dashboard/profile', icon: UserCheck, label: 'Profil Pro & CNI', badge: 'Vérifié' }
+    { path: '/artisan-dashboard/requests', icon: Radio, label: 'Missions en direct', badge: 'Radar Active', isPrimary: true },
+    { path: '/artisan-dashboard/earnings', icon: Wallet, label: 'Portefeuille & Gains', badge: null },
+    { path: '/artisan-dashboard/profile', icon: UserCheck, label: 'Profil Pro & CNI', badge: artisan?.verification_status === 'approved' ? 'Certifié' : 'En attente' }
   ]
 
   const mobileNavItems = [
@@ -154,12 +177,14 @@ export default function ArtisanLayout() {
           {/* Wallet Balance Card */}
           <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/80 flex items-center justify-between text-left">
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Solde Disponible</p>
-              <p className="text-lg font-black text-white mt-0.5">145 000 FCFA</p>
+              <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Statut Profil</p>
+              <p className="text-sm font-black text-white mt-0.5">
+                {artisan?.verification_status === 'approved' ? 'Artisan Certifié' : 'En Validation'}
+              </p>
             </div>
-            <Link to="/artisan-dashboard/earnings">
+            <Link to="/artisan-dashboard/profile">
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-colors">
-                Retirer
+                Profil
               </span>
             </Link>
           </div>
@@ -206,14 +231,14 @@ export default function ArtisanLayout() {
           <div className="flex items-center justify-between p-2 rounded-xl bg-slate-800/40">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-500 text-white font-bold text-xs flex items-center justify-center shadow">
-                KM
+                {getInitials(user?.name || artisan?.workshop_name)}
               </div>
               <div className="text-left">
                 <p className="text-xs font-bold text-white flex items-center gap-1">
-                  Koffi Marius <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  {user?.name || artisan?.workshop_name || 'Artisan GoRéparr'} <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 </p>
                 <p className="text-[10px] text-amber-400 font-semibold flex items-center gap-1">
-                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> 4.9/5 (98 avis)
+                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {artisan?.rating || '4.9'}/5
                 </p>
               </div>
             </div>

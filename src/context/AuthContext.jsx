@@ -27,7 +27,7 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const data = await api.get('/user')
+      const data = await api.get('/auth/me')
       setUser(data)
     } catch (err) {
       console.warn('Session expiration or error fetching current user:', err)

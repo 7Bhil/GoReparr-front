@@ -29,32 +29,34 @@ export default function DashboardOrders() {
   const [downloadToast, setDownloadToast] = useState(null)
   const [apiOrders, setApiOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(false)
 
   useEffect(() => {
     api.get('/orders')
       .then((data) => {
-        if (data.orders) {
-          const formatted = data.orders.map(o => ({
-            id: o.order_ref,
-            service: o.service_name,
-            description: o.description,
-            category: o.domain,
+        const rawList = Array.isArray(data) ? data : (data?.orders || data?.data || [])
+        if (rawList && rawList.length > 0) {
+          const formatted = rawList.map(o => ({
+            id: o.order_ref || `GR-${o.id}`,
+            service: o.service_name || o.title || 'Dépannage',
+            description: o.description || 'Intervention à domicile',
+            category: o.domain || 'Général',
             date: o.scheduled_date || 'Aujourd\'hui',
             timeSlot: o.time_slot || 'Immédiat',
-            status: o.status === 'terminee' ? 'terminee' : o.status === 'annulee' ? 'annulee' : 'en_cours',
+            status: o.status === 'terminee' || o.status === 'termine' ? 'termine' : o.status === 'annulee' ? 'annule' : 'en_cours',
             statusLabel: o.status === 'terminee' ? 'Terminée' : o.status === 'en_cours' ? 'En cours' : o.status === 'en_route' ? 'En route' : 'En attente',
-            price: `${Number(o.price).toLocaleString('fr-FR')} FCFA`,
-            address: o.full_address || `${o.neighborhood}, ${o.city}`,
+            price: `${Number(o.price || 0).toLocaleString('fr-FR')} FCFA`,
+            address: o.full_address || `${o.neighborhood || ''}, ${o.city || ''}`,
             artisan: o.artisan ? {
-              name: o.artisan.workshop_name || 'Artisan Qualifié',
+              name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
               specialty: o.artisan.trade || 'Spécialiste Certifié',
               phone: o.artisan.whatsapp_number || '+229 97 00 00 00',
               rating: 4.9,
-              avatar: (o.artisan.workshop_name || 'Artisan').substring(0, 2).toUpperCase()
+              avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
             } : null,
             timeline: [
               { title: 'Commande enregistrée', date: o.created_at || 'Aujourd\'hui', done: true },
-              { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name})` : 'Recherche d\'un artisan', date: o.created_at || 'Aujourd\'hui', done: !!o.artisan },
+              { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || 'Artisan'})` : 'Recherche d\'un artisan', date: o.created_at || 'Aujourd\'hui', done: !!o.artisan },
               { title: 'Intervention', date: o.status === 'terminee' ? 'Effectuée' : 'En cours', done: o.status === 'terminee' }
             ]
           }))
@@ -62,7 +64,8 @@ export default function DashboardOrders() {
         }
       })
       .catch((err) => {
-        console.error('Error fetching orders:', err)
+        console.warn('[DashboardOrders] Remote orders notice:', err.message)
+        setFetchError(true)
       })
       .finally(() => setLoading(false))
   }, [])
@@ -184,7 +187,7 @@ export default function DashboardOrders() {
     }
   ]
 
-  const displayOrders = apiOrders.length > 0 ? apiOrders : orders
+  const displayOrders = fetchError ? orders : apiOrders
 
   const filteredOrders = displayOrders.filter(order => {
     const matchesTab = 
@@ -250,7 +253,7 @@ export default function DashboardOrders() {
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-2xl font-extrabold text-slate-900">Mes Interventions</h1>
             <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 font-bold text-xs">
-              {orders.length} au total
+              {displayOrders.length} au total
             </span>
           </div>
           <p className="text-xs text-slate-500">
@@ -271,10 +274,10 @@ export default function DashboardOrders() {
         {/* Tab switches */}
         <div className="flex items-center gap-1 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
           {[
-            { id: 'toutes', label: 'Toutes les commandes', count: orders.length },
-            { id: 'en_cours', label: 'En cours', count: orders.filter(o => o.status === 'en_cours').length },
-            { id: 'terminees', label: 'Terminées', count: orders.filter(o => o.status === 'termine').length },
-            { id: 'annulees', label: 'Annulées', count: orders.filter(o => o.status === 'annule').length },
+            { id: 'toutes', label: 'Toutes les commandes', count: displayOrders.length },
+            { id: 'en_cours', label: 'En cours', count: displayOrders.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length },
+            { id: 'terminees', label: 'Terminées', count: displayOrders.filter(o => o.status === 'termine' || o.status === 'terminee').length },
+            { id: 'annulees', label: 'Annulées', count: displayOrders.filter(o => o.status === 'annule' || o.status === 'annulee').length },
           ].map(tab => (
             <button
               key={tab.id}

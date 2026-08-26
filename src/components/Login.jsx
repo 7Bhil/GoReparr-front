@@ -37,7 +37,7 @@ export default function Login() {
     if (validateForm()) {
       setIsSubmitting(true)
       try {
-        const res = await login(formData.email, formData.password)
+        const res = await login(formData.email.trim(), formData.password)
         const user = res?.user || res?.data?.user
         const role = user?.role || (formData.email === 'admin' ? 'admin' : 'client')
         
