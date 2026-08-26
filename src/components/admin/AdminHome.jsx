@@ -166,7 +166,7 @@ export default function AdminHome() {
               <h2 className="text-lg font-black text-slate-900">Interventions en temps réel</h2>
               <p className="text-xs text-slate-500">Flux des dépannages enregistrés sur la plateforme</p>
             </div>
-            <Link to="/admin/orders" className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1">
+            <Link to="/go/orders" className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1">
               <span>Voir tout</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
@@ -215,7 +215,7 @@ export default function AdminHome() {
                     }`}>
                       {order.status === 'en_cours' ? 'En cours' : order.status === 'en_attente' ? 'En attente' : 'Terminée'}
                     </span>
-                    <Link to="/admin/orders">
+                    <Link to="/go/orders">
                       <button className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors">
                         Gérer
                       </button>
@@ -263,7 +263,7 @@ export default function AdminHome() {
             )}
           </div>
 
-          <Link to="/admin/artisans" className="w-full pt-2">
+          <Link to="/go/artisans" className="w-full pt-2">
             <button className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow transition-all flex items-center justify-center gap-2">
               <span>Accéder à la modération complète</span>
               <ArrowUpRight className="w-4 h-4" />

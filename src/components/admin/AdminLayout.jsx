@@ -65,13 +65,13 @@ export default function AdminLayout() {
   }
 
   const navItems = [
-    { path: '/admin', label: 'Tableau de Bord', icon: LayoutDashboard },
-    { path: '/admin/orders', label: 'Gestion Commandes', icon: ShoppingBag, badge: '128' },
-    { path: '/admin/artisans', label: 'Artisans & Validation', icon: UserCheck, badge: '5 en attente', badgeColor: 'bg-amber-500 text-white' },
-    { path: '/admin/users', label: 'Clients Inscrits', icon: Users, badge: '2.4k' },
-    { path: '/admin/services', label: '6 Domaines & Tarifs', icon: Layers },
-    { path: '/admin/payments', label: 'Finances & Mobile Money', icon: CreditCard, badge: 'MTN/Moov' },
-    { path: '/admin/settings', label: 'Paramètres Système', icon: Settings },
+    { path: '/go', label: 'Tableau de Bord', icon: LayoutDashboard },
+    { path: '/go/orders', label: 'Gestion Commandes', icon: ShoppingBag, badge: '128' },
+    { path: '/go/artisans', label: 'Artisans & Validation', icon: UserCheck, badge: '5 en attente', badgeColor: 'bg-amber-500 text-white' },
+    { path: '/go/users', label: 'Clients Inscrits', icon: Users, badge: '2.4k' },
+    { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers },
+    { path: '/go/payments', label: 'Finances & Mobile Money', icon: CreditCard, badge: 'MTN/Moov' },
+    { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
   ]
 
   const mockAdminNotifications = [
@@ -102,7 +102,7 @@ export default function AdminLayout() {
   ]
 
   const isActive = (path) => {
-    if (path === '/admin') return location.pathname === '/admin' || location.pathname === '/admin/'
+    if (path === '/go') return location.pathname === '/go' || location.pathname === '/go/'
     return location.pathname.startsWith(path)
   }
 
@@ -128,7 +128,7 @@ export default function AdminLayout() {
         <div>
           {/* Logo & Admin Badge */}
           <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
-            <Link to="/admin" className="flex items-center gap-3 group">
+            <Link to="/go" className="flex items-center gap-3 group">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
                 <Wrench className="w-5 h-5 text-white" />
               </div>

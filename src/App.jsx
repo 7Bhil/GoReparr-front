@@ -75,7 +75,7 @@ function App() {
         </Route>
 
         {/* Artisan Pro Space */}
-        <Route path="/artisan-dashboard" element={<ArtisanLayout />}>
+        <Route path="/artisans" element={<ArtisanLayout />}>
           <Route index element={<ArtisanHome />} />
           <Route path="requests" element={<ArtisanRequests />} />
           <Route path="earnings" element={<ArtisanEarnings />} />
@@ -83,7 +83,7 @@ function App() {
         </Route>
 
         {/* Admin Portal Space */}
-        <Route path="/admin" element={<AdminLayout />}>
+        <Route path="/go" element={<AdminLayout />}>
           <Route index element={<AdminHome />} />
           <Route path="orders" element={<AdminOrders />} />
           <Route path="artisans" element={<AdminArtisans />} />

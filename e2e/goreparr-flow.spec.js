@@ -54,14 +54,14 @@ test.describe('GoRéparr E2E End-to-End Suite', () => {
     await page.goto('/')
     await page.evaluate(() => localStorage.setItem('goreparr_token', 'mock_artisan_token'))
 
-    await page.goto('/artisan-dashboard/requests')
+    await page.goto('/artisans/requests')
     await expect(page.locator('body')).toContainText('Radar des Missions')
     await expect(page.locator('body')).toContainText('Itinéraire GPS')
   })
 
-  test('4. Redirection /admin si non-connecté et Connexion Admin (admin / admin123)', async ({ page }) => {
-    // 1. Accès direct à /admin sans jeton -> redirection automatique vers /login
-    await page.goto('/admin')
+  test('4. Redirection /go si non-connecté et Connexion Admin (admin / admin123)', async ({ page }) => {
+    // 1. Accès direct à /go sans jeton -> redirection automatique vers /login
+    await page.goto('/go')
     await expect(page).toHaveURL(/.*login/)
     await expect(page.locator('body')).toContainText('Connexion')
 
@@ -70,8 +70,8 @@ test.describe('GoRéparr E2E End-to-End Suite', () => {
     await page.fill('input[type="password"]', 'admin123')
     await page.click('button[type="submit"]')
 
-    // 3. Devrait rediriger vers /admin et afficher le tableau de bord
-    await expect(page).toHaveURL(/.*admin/)
+    // 3. Devrait rediriger vers /go et afficher le tableau de bord
+    await expect(page).toHaveURL(/.*go/)
     await expect(page.locator('body')).toContainText('Tableau de Bord')
     await expect(page.locator('body')).toContainText('Commission Nette')
   })

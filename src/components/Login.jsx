@@ -42,9 +42,9 @@ export default function Login() {
         const role = user?.role || (formData.email === 'admin' ? 'admin' : 'client')
         
         if (role === 'admin') {
-          navigate('/admin')
+          navigate('/go')
         } else if (role === 'artisan') {
-          navigate('/artisan-dashboard')
+          navigate('/artisans')
         } else {
           navigate('/dashboard')
         }

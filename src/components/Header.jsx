@@ -54,7 +54,7 @@ export default function Header() {
             <Link to="/" className="hover:text-orange-400 transition-colors">Accueil</Link>
             <Link to="/services" className="hover:text-orange-400 transition-colors">Services</Link>
             <Link to="/dashboard/become-artisan" className="hover:text-orange-400 transition-colors">Devenir partenaire</Link>
-            <Link to="/admin" className="hover:text-orange-400 transition-colors">Admin</Link>
+            <Link to="/go" className="hover:text-orange-400 transition-colors">Admin</Link>
           </nav>
 
           {/* Right Action: Mon compte / Dashboard */}
@@ -98,7 +98,7 @@ export default function Header() {
             <Link to="/" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Accueil</Link>
             <Link to="/services" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Services</Link>
             <Link to="/tracking" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Suivi de commande</Link>
-            <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Admin Dashboard</Link>
+            <Link to="/go" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Admin Dashboard</Link>
             <Link to="/dashboard/become-artisan" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Devenir partenaire</Link>
           </nav>
 

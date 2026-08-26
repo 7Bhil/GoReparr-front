@@ -113,7 +113,7 @@ export default function Hero() {
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </Link>
-              <Link to="/artisan-dashboard" className="w-full sm:w-auto">
+              <Link to="/artisans" className="w-full sm:w-auto">
                 <button className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-slate-800/90 border border-slate-700 hover:bg-slate-800 text-white font-bold text-xs transition-colors">
                   Espace Artisan Pro
                 </button>
