@@ -11,7 +11,8 @@ export default function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const navigate = useNavigate()
   const [formData, setFormData] = useState({
-    fullName: '',
+    lastName: '',
+    firstName: '',
     phone: '',
     email: '',
     password: '',
@@ -27,10 +28,11 @@ export default function Signup() {
     const newErrors = {}
     
     if (currentStep === 1) {
-      if (!formData.fullName.trim()) {
-        newErrors.fullName = 'Veuillez entrer votre nom complet'
-      } else if (formData.fullName.trim().length < 3) {
-        newErrors.fullName = 'Le nom doit contenir au moins 3 caractères'
+      if (!formData.lastName.trim()) {
+        newErrors.lastName = 'Veuillez entrer votre nom'
+      }
+      if (!formData.firstName.trim()) {
+        newErrors.firstName = 'Veuillez entrer votre prénom'
       }
     }
     
@@ -83,7 +85,7 @@ export default function Signup() {
         setIsSubmitting(true)
         try {
           await register({
-            name: formData.fullName,
+            name: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
             email: formData.email,
             phone: `+229${formData.phone.replace(/\s/g, '')}`,
             password: formData.password,
@@ -191,16 +193,18 @@ export default function Signup() {
                 
                 <div className="space-y-4">
                   <button
+                    onClick={() => navigate('/dashboard')}
+                    className="w-full bg-gradient-to-r from-[#F97316] to-orange-600 text-white py-4 rounded-xl font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300 flex items-center justify-center gap-2"
+                  >
+                    <span>Accéder à mon Espace Client</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </button>
+                  <button 
                     onClick={() => navigate('/')}
-                    className="w-full bg-gradient-to-r from-[#F97316] to-orange-600 text-white py-4 rounded-xl font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300"
+                    className="w-full border-2 border-[#1E3A5F] text-[#1E3A5F] py-4 rounded-xl font-semibold hover:bg-[#1E3A5F] hover:text-white transition-all duration-300"
                   >
                     Retour à l'accueil
                   </button>
-                  <Link to="/login">
-                    <button className="w-full border-2 border-[#1E3A5F] text-[#1E3A5F] py-4 rounded-xl font-semibold hover:bg-[#1E3A5F] hover:text-white transition-all duration-300">
-                      Se connecter
-                    </button>
-                  </Link>
                 </div>
               </div>
             </div>
@@ -214,7 +218,7 @@ export default function Signup() {
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
 
           <div className="relative z-10">
-            {/* Step 1: Full Name */}
+            {/* Step 1: Nom & Prénom */}
             {step === 1 && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="flex items-center gap-3 mb-6">
@@ -222,35 +226,61 @@ export default function Signup() {
                     <User className="w-6 h-6 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-2xl font-bold text-[#1E3A5F]">Votre nom</h2>
-                    <p className="text-gray-600 text-sm">Entrez votre nom complet</p>
+                    <h2 className="text-2xl font-bold text-[#1E3A5F]">Votre identité</h2>
+                    <p className="text-gray-600 text-sm">Renseignez votre nom et votre prénom</p>
                   </div>
                 </div>
 
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Nom complet *
+                      Nom *
                     </label>
                     <input
                       type="text"
-                      value={formData.fullName}
+                      value={formData.lastName}
                       onChange={(e) => {
-                        setFormData(prev => ({ ...prev, fullName: e.target.value }))
-                        setErrors(prev => ({ ...prev, fullName: '' }))
+                        setFormData(prev => ({ ...prev, lastName: e.target.value }))
+                        setErrors(prev => ({ ...prev, lastName: '' }))
                       }}
-                      placeholder="Ex: Jean Kpodé"
+                      placeholder="Ex: Kpodé"
                       className={`
                         w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
-                        ${errors.fullName 
+                        ${errors.lastName 
                           ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
                           : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
                         }
                         focus:outline-none focus:ring-2
                       `}
                     />
-                    {errors.fullName && (
-                      <p className="text-red-500 text-sm mt-1">{errors.fullName}</p>
+                    {errors.lastName && (
+                      <p className="text-red-500 text-sm mt-1">{errors.lastName}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Prénom *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.firstName}
+                      onChange={(e) => {
+                        setFormData(prev => ({ ...prev, firstName: e.target.value }))
+                        setErrors(prev => ({ ...prev, firstName: '' }))
+                      }}
+                      placeholder="Ex: Jean"
+                      className={`
+                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
+                        ${errors.firstName 
+                          ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                          : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                        }
+                        focus:outline-none focus:ring-2
+                      `}
+                    />
+                    {errors.firstName && (
+                      <p className="text-red-500 text-sm mt-1">{errors.firstName}</p>
                     )}
                   </div>
                 </div>
@@ -495,8 +525,8 @@ export default function Signup() {
 
                 <div className="space-y-4">
                   <div className="p-4 bg-gray-50 rounded-xl">
-                    <p className="text-sm text-gray-500 mb-1">Nom complet</p>
-                    <p className="font-semibold text-[#1E3A5F]">{formData.fullName}</p>
+                    <p className="text-sm text-gray-500 mb-1">Nom & Prénom</p>
+                    <p className="font-semibold text-[#1E3A5F]">{formData.lastName} {formData.firstName}</p>
                   </div>
                   <div className="p-4 bg-gray-50 rounded-xl">
                     <p className="text-sm text-gray-500 mb-1">Téléphone</p>
