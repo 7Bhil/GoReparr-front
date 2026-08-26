@@ -43,8 +43,6 @@ export default function Login() {
         
         if (role === 'admin') {
           navigate('/go')
-        } else if (role === 'artisan') {
-          navigate('/artisans')
         } else {
           navigate('/dashboard')
         }

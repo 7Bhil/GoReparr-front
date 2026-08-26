@@ -82,6 +82,13 @@ function App() {
           <Route path="profile" element={<ArtisanProfile />} />
         </Route>
 
+        <Route path="/artisan-dashboard" element={<ArtisanLayout />}>
+          <Route index element={<ArtisanHome />} />
+          <Route path="requests" element={<ArtisanRequests />} />
+          <Route path="earnings" element={<ArtisanEarnings />} />
+          <Route path="profile" element={<ArtisanProfile />} />
+        </Route>
+
         {/* Admin Portal Space */}
         <Route path="/go" element={<AdminLayout />}>
           <Route index element={<AdminHome />} />
