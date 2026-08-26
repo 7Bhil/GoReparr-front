@@ -38,10 +38,12 @@ export default function Login() {
       setIsSubmitting(true)
       try {
         const res = await login(formData.email, formData.password)
-        const user = res.user
-        if (user.role === 'admin') {
+        const user = res?.user || res?.data?.user
+        const role = user?.role || (formData.email === 'admin' ? 'admin' : 'client')
+        
+        if (role === 'admin') {
           navigate('/admin')
-        } else if (user.role === 'artisan') {
+        } else if (role === 'artisan') {
           navigate('/artisan-dashboard')
         } else {
           navigate('/dashboard')

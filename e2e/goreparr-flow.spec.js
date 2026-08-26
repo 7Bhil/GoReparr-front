@@ -9,11 +9,16 @@ test.describe('GoRéparr E2E End-to-End Suite', () => {
   })
 
   test('2. Prise de commande avec GPS & Option de paiement SasPay', async ({ page }) => {
+    // Injecter un jeton client
+    await page.goto('/')
+    await page.evaluate(() => localStorage.setItem('goreparr_token', 'mock_client_token'))
+    
     await page.goto('/dashboard/order')
+    await page.waitForTimeout(1000)
 
     // Étape 1 : Choix de catégorie
     await expect(page.locator('body')).toContainText('Délai d\'intervention désiré')
-    await page.click('button:has-text("Continuer (Détails)")')
+    await page.click('button:has-text("Continuer (Détails)")', { force: true })
 
     // Étape 2 : Détails & Détection GPS & Photo
     await expect(page.locator('body')).toContainText('Adresse de l\'intervention')
@@ -45,16 +50,19 @@ test.describe('GoRéparr E2E End-to-End Suite', () => {
   })
 
   test('3. Espace Artisan Pro & Radar de missions avec Itinéraire GPS', async ({ page }) => {
+    // Injecter un jeton artisan
+    await page.goto('/')
+    await page.evaluate(() => localStorage.setItem('goreparr_token', 'mock_artisan_token'))
+
     await page.goto('/artisan-dashboard/requests')
     await expect(page.locator('body')).toContainText('Radar des Missions')
     await expect(page.locator('body')).toContainText('Itinéraire GPS')
   })
 
   test('4. Redirection /admin si non-connecté et Connexion Admin (admin / admin123)', async ({ page }) => {
-    // 1. Accès direct à /admin sans jeton
+    // 1. Accès direct à /admin sans jeton -> redirection automatique vers /login
     await page.goto('/admin')
-    // Devrait rediriger vers /login
-    await page.waitForURL('**/login')
+    await expect(page).toHaveURL(/.*login/)
     await expect(page.locator('body')).toContainText('Connexion')
 
     // 2. Connexion avec les identifiants admin / admin123
@@ -62,8 +70,8 @@ test.describe('GoRéparr E2E End-to-End Suite', () => {
     await page.fill('input[type="password"]', 'admin123')
     await page.click('button[type="submit"]')
 
-    // 3. Devrait rediriger vers /admin et afficher la console admin
-    await page.waitForURL('**/admin')
+    // 3. Devrait rediriger vers /admin et afficher le tableau de bord
+    await expect(page).toHaveURL(/.*admin/)
     await expect(page.locator('body')).toContainText('Tableau de Bord')
     await expect(page.locator('body')).toContainText('Commission Nette')
   })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { 
   Wrench, 
@@ -20,11 +20,13 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
+import { getToken } from '@/services/api'
 
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { logout } = useAuth()
+  const { user, loading, logout } = useAuth()
+  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -38,6 +40,12 @@ export default function DashboardLayout() {
       navigate('/login', { replace: true })
     }
   }
+
+  useEffect(() => {
+    if (!loading && !token) {
+      navigate('/login', { replace: true })
+    }
+  }, [token, loading, navigate])
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },

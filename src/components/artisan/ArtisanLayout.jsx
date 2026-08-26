@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { 
   Wrench, 
@@ -18,13 +18,14 @@ import {
   HelpCircle,
   ChevronDown
 } from 'lucide-react'
-import { api } from '@/services/api'
+import { api, getToken } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 
 export default function ArtisanLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, logout } = useAuth()
+  const { user, loading, logout } = useAuth()
+  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -39,6 +40,12 @@ export default function ArtisanLayout() {
       navigate('/login', { replace: true })
     }
   }
+
+  useEffect(() => {
+    if (!loading && (!token || (user && user.role !== 'artisan' && user.role !== 'admin'))) {
+      navigate('/login', { replace: true })
+    }
+  }, [token, user, loading, navigate])
 
   const handleToggleOnline = async () => {
     const nextState = !isOnline
