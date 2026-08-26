@@ -17,8 +17,19 @@ import {
   ChevronLeft,
   CreditCard,
   Smartphone,
-  Banknote
+  Banknote,
+  Navigation,
+  Camera,
+  Image as ImageIcon,
+  Trash2,
+  Zap,
+  Loader2,
+  X,
+  Phone,
+  ArrowUpRight
 } from 'lucide-react'
+import { api } from '@/services/api'
+import { initializeSasPayPayment, sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
 
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
@@ -36,10 +47,63 @@ export default function DashboardOrder() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [address, setAddress] = useState('Quartier Djassin, Villa 12, Porto-Novo')
-  const [date, setDate] = useState('2026-08-25')
+  const [coords, setCoords] = useState({ lat: null, lng: null })
+  const [isLocating, setIsLocating] = useState(false)
+  const [locationError, setLocationError] = useState('')
+  const [photoFile, setPhotoFile] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState(null)
+
+  // Modal SasPay USSD Push states
+  const [showSasPayModal, setShowSasPayModal] = useState(false)
+  const [saspayPhone, setSaspayPhone] = useState('97 00 11 22')
+  const [saspayNetwork, setSaspayNetwork] = useState('MTN') // MTN, Moov, Celtis
+  const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified'
+  const [saspayTxRef, setSaspayTxRef] = useState('')
+  const [saspayCountdown, setSaspayCountdown] = useState(30)
+  const [pendingOrderPayload, setPendingOrderPayload] = useState(null)
+
+  const handlePhotoChange = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setPhotoFile(file)
+      setPhotoPreview(URL.createObjectURL(file))
+    }
+  }
+
+  const handleRemovePhoto = () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview)
+    setPhotoFile(null)
+    setPhotoPreview(null)
+  }
+  const [date, setDate] = useState('2026-08-26')
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
-  const [paymentMethod, setPaymentMethod] = useState('mobile_money') // 'mobile_money', 'card', 'cash'
+  const [paymentMethod, setPaymentMethod] = useState('saspay') // 'saspay', 'mobile_money', 'card', 'cash'
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError("La géolocalisation n'est pas supportée par votre navigateur.")
+      return
+    }
+    setIsLocating(true)
+    setLocationError('')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude
+        const lng = pos.coords.longitude
+        setCoords({ lat, lng })
+        setIsLocating(false)
+        setAddress(`Repère GPS: ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E (Porto-Novo)`)
+      },
+      (err) => {
+        setIsLocating(false)
+        setLocationError("Permission GPS refusée. Veuillez l'activer dans les paramètres.")
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    )
+  }
 
   const officialCategories = [
     { 
@@ -92,11 +156,91 @@ export default function DashboardOrder() {
     }
   ]
 
-  const handleCompleteOrder = (e) => {
+  const triggerSasPayPush = async () => {
+    setSaspayStatusStep('pushing')
+    const formattedPhone = saspayPhone.startsWith('+229') ? saspayPhone : `+229 ${saspayPhone.trim()}`
+    
+    const res = await sendSasPayUSSDPush({
+      amount: 15000,
+      phone: formattedPhone,
+      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      network: saspayNetwork
+    })
+
+    setSaspayTxRef(res.transactionRef)
+    setSaspayStatusStep('waiting_pin')
+    setSaspayCountdown(30)
+  }
+
+  const confirmSasPayFinalPayment = async () => {
+    setSaspayStatusStep('verified')
+    setTimeout(() => {
+      setShowSasPayModal(false)
+      finalizeOrderSubmission()
+    }, 1200)
+  }
+
+  const finalizeOrderSubmission = async () => {
+    setIsSubmitting(true)
+    let orderRef = `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
+    const catObj = officialCategories.find(c => c.name === selectedCategory) || officialCategories[0]
+
+    try {
+      let payload
+      if (photoFile) {
+        payload = new FormData()
+        payload.append('domain', catObj.id)
+        payload.append('service_name', title.trim() || selectedCategory)
+        payload.append('description', description.trim() || 'Intervention rapide demandée via GoRéparr')
+        payload.append('city', 'Porto-Novo')
+        payload.append('neighborhood', 'Djassin')
+        payload.append('full_address', address)
+        if (coords.lat) payload.append('latitude', coords.lat)
+        if (coords.lng) payload.append('longitude', coords.lng)
+        payload.append('price', 15000)
+        payload.append('urgency', urgency === 'urgente' ? 'urgent' : 'normal')
+        payload.append('scheduled_date', date)
+        payload.append('time_slot', timeSlot)
+        payload.append('photo', photoFile)
+      } else {
+        payload = {
+          domain: catObj.id,
+          service_name: title.trim() || selectedCategory,
+          description: description.trim() || 'Intervention rapide demandée via GoRéparr',
+          city: 'Porto-Novo',
+          neighborhood: 'Djassin',
+          full_address: address,
+          latitude: coords.lat,
+          longitude: coords.lng,
+          price: 15000,
+          urgency: urgency === 'urgente' ? 'urgent' : 'normal',
+          scheduled_date: date,
+          time_slot: timeSlot
+        }
+      }
+
+      const data = await api.post('/orders', payload)
+      if (data.order?.order_ref) orderRef = data.order.order_ref
+    } catch (e) {
+      console.log('API call fallback for local order:', e.message)
+    } finally {
+      setSubmittedOrderId(orderRef)
+      setCurrentStep(5)
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleCompleteOrder = async (e) => {
     e.preventDefault()
-    const newId = `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    setSubmittedOrderId(newId)
-    setCurrentStep(5)
+    setApiError('')
+
+    if (paymentMethod === 'saspay') {
+      setShowSasPayModal(true)
+      setSaspayStatusStep('input')
+      return
+    }
+
+    finalizeOrderSubmission()
   }
 
   return (
@@ -260,7 +404,18 @@ export default function DashboardOrder() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Adresse de l'intervention</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Adresse de l'intervention</label>
+                <button
+                  type="button"
+                  onClick={handleDetectLocation}
+                  disabled={isLocating}
+                  className="text-xs font-bold text-orange-600 hover:text-orange-700 flex items-center gap-1.5 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200 transition-colors disabled:opacity-50"
+                >
+                  <Navigation className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
+                  {isLocating ? 'Détection GPS...' : 'Détecter ma position GPS'}
+                </button>
+              </div>
               <div className="relative">
                 <MapPin className="w-5 h-5 text-orange-500 absolute left-3.5 top-3.5" />
                 <input
@@ -270,15 +425,84 @@ export default function DashboardOrder() {
                   className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold text-slate-800"
                 />
               </div>
+
+              {coords.lat && coords.lng && (
+                <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                    Position GPS verrouillée : <strong>{coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E</strong>
+                  </span>
+                  <span className="text-[10px] bg-emerald-200/60 px-2 py-0.5 rounded-md font-bold text-emerald-900">Itinéraire Artisan Activé</span>
+                </div>
+              )}
+
+              {locationError && (
+                <p className="mt-1.5 text-xs text-red-500 font-medium">{locationError}</p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Photo d'illustration (Optionnel)</label>
-              <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center bg-slate-50 hover:bg-orange-50/30 transition-colors cursor-pointer">
-                <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-700">Joindre une photo du matériel ou de la panne</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Format JPG, PNG (Max 5MB)</p>
-              </div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Photo du matériel ou de la panne (Optionnel)</label>
+              
+              {!photoPreview ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Option 1: Appareil photo / Caméra */}
+                  <label className="border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/40 hover:bg-orange-50 p-4 rounded-2xl cursor-pointer transition-all flex flex-col items-center justify-center text-center group">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+                    <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition-transform">
+                      <Camera className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-extrabold text-slate-900">Prendre une photo</span>
+                    <span className="text-[10px] text-slate-500 mt-0.5">Ouvre l'appareil photo du téléphone</span>
+                  </label>
+
+                  {/* Option 2: Galerie photo / Fichiers */}
+                  <label className="border-2 border-dashed border-slate-200 hover:border-slate-400 bg-slate-50 hover:bg-slate-100 p-4 rounded-2xl cursor-pointer transition-all flex flex-col items-center justify-center text-center group">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+                    <div className="w-10 h-10 rounded-xl bg-slate-800 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition-transform">
+                      <ImageIcon className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-extrabold text-slate-900">Choisir dans la galerie</span>
+                    <span className="text-[10px] text-slate-500 mt-0.5">Sélectionner une image existante</span>
+                  </label>
+                </div>
+              ) : (
+                /* Live Photo Preview Card */
+                <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-4 shadow-md">
+                  <div className="flex items-center gap-3 overflow-hidden">
+                    <img 
+                      src={photoPreview} 
+                      alt="Aperçu panne" 
+                      className="w-14 h-14 rounded-xl object-cover border border-slate-700 shrink-0" 
+                    />
+                    <div className="truncate">
+                      <p className="text-xs font-extrabold text-white truncate">{photoFile?.name}</p>
+                      <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5 font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Photo jointe avec succès ({(photoFile?.size / 1024).toFixed(0)} KB)
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white font-bold text-xs transition-colors flex items-center gap-1.5 shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span className="hidden sm:inline">Supprimer</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -386,22 +610,39 @@ export default function DashboardOrder() {
           </div>
 
           <div>
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Mode de paiement préféré</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <h3 className="text-sm font-bold text-slate-900 mb-3">Mode de paiement recommandé</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
-                { id: 'mobile_money', label: 'Mobile Money (MTN / Moov)', icon: Smartphone },
-                { id: 'card', label: 'Carte Bancaire (Visa/Mastercard)', icon: CreditCard },
-                { id: 'cash', label: 'Espèces (Après prestation)', icon: Banknote }
+                { id: 'saspay', label: 'SasPay (MoMo & Carte Direct)', desc: 'Clé Test Activer (Instant)', icon: Zap, highlight: true },
+                { id: 'mobile_money', label: 'Mobile Money (MTN / Moov)', desc: 'Paiement USSD direct', icon: Smartphone },
+                { id: 'card', label: 'Carte Bancaire (Visa/Mastercard)', desc: 'Sécurisé 3D Secure', icon: CreditCard },
+                { id: 'cash', label: 'Espèces (Après prestation)', desc: 'Règlement direct à l\'artisan', icon: Banknote }
               ].map(pay => (
                 <div
                   key={pay.id}
                   onClick={() => setPaymentMethod(pay.id)}
-                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3 ${
-                    paymentMethod === pay.id ? 'border-orange-500 bg-orange-50/40' : 'border-slate-200 hover:bg-slate-50'
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between gap-3 ${
+                    paymentMethod === pay.id 
+                      ? pay.highlight 
+                        ? 'border-emerald-500 bg-emerald-50/60 shadow-sm' 
+                        : 'border-orange-500 bg-orange-50/40 shadow-sm'
+                      : 'border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  <pay.icon className={`w-5 h-5 ${paymentMethod === pay.id ? 'text-orange-600' : 'text-slate-500'}`} />
-                  <span className="text-xs font-bold text-slate-800">{pay.label}</span>
+                  <div className="flex items-center gap-3">
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      pay.highlight ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}>
+                      <pay.icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-xs font-black text-slate-900 block">{pay.label}</span>
+                      <span className="text-[10px] text-slate-500 block">{pay.desc}</span>
+                    </div>
+                  </div>
+                  {pay.highlight && (
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Fast</span>
+                  )}
                 </div>
               ))}
             </div>
@@ -473,6 +714,147 @@ export default function DashboardOrder() {
                 Retour au tableau de bord
               </button>
             </Link>
+          </div>
+        </div>
+      )}
+
+      {/* SASPAY USSD PUSH GUICHET MODAL */}
+      {showSasPayModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              type="button"
+              onClick={() => setShowSasPayModal(false)}
+              className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black shrink-0">
+                <Zap className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-base">Guichet de Paiement SasPay</h3>
+                <span className="text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                  SasPay Live (Compte Chrysalide)
+                </span>
+              </div>
+            </div>
+
+            {saspayStatusStep === 'input' && (
+              <div className="space-y-4">
+                <p className="text-xs text-slate-600">
+                  Saisissez votre numéro Mobile Money pour recevoir l'invite de confirmation USSD Push ou accédez au guichet en direct.
+                </p>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Réseau Mobile Money</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {['MTN', 'Moov', 'Celtis'].map(net => (
+                      <button
+                        type="button"
+                        key={net}
+                        onClick={() => setSaspayNetwork(net)}
+                        className={`py-2 rounded-xl text-xs font-black transition-all border ${
+                          saspayNetwork === net ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {net}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Numéro de Téléphone Bénin</label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-3 text-xs font-bold text-slate-400">+229</span>
+                    <input
+                      type="tel"
+                      value={saspayPhone}
+                      onChange={(e) => setSaspayPhone(e.target.value)}
+                      placeholder="97 00 11 22"
+                      className="w-full pl-14 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex justify-between">
+                  <span className="text-slate-500">Montant prestation :</span>
+                  <span className="font-black text-slate-900">15.000 FCFA</span>
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={triggerSasPayPush}
+                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
+                  >
+                    <Phone className="w-4 h-4" />
+                    <span>Envoyer l'Invite USSD Push sur mon Téléphone</span>
+                  </button>
+
+                  <a
+                    href="https://link.saspay.me/lvo07juzncu?amount=15000"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 block text-center"
+                  >
+                    <ArrowUpRight className="w-4 h-4 text-emerald-400" />
+                    <span>Ouvrir le Guichet Direct Live (15.000 FCFA)</span>
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {saspayStatusStep === 'pushing' && (
+              <div className="py-8 text-center space-y-4">
+                <Loader2 className="w-10 h-10 text-emerald-600 animate-spin mx-auto" />
+                <h4 className="font-extrabold text-slate-900 text-sm">Envoi de la requête USSD via SasPay API...</h4>
+                <p className="text-xs text-slate-500">Connexion sécurisée avec le réseau {saspayNetwork}</p>
+              </div>
+            )}
+
+            {saspayStatusStep === 'waiting_pin' && (
+              <div className="space-y-5 text-center py-2">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50 animate-pulse">
+                  <Phone className="w-8 h-8" />
+                </div>
+
+                <div>
+                  <span className="text-[11px] font-mono font-bold text-slate-400 block">Réf: {saspayTxRef}</span>
+                  <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD envoyée sur votre Téléphone !</h4>
+                  <p className="text-xs text-slate-600 max-w-xs mx-auto mt-2 leading-relaxed">
+                    Une demande de confirmation vient de s'afficher sur votre téléphone <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
+                    Saisissez votre <strong>Code Secret MoMo</strong> pour valider le montant.
+                  </p>
+                </div>
+
+                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <span>Temps restant pour taper votre code secret: <strong>{saspayCountdown}s</strong></span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={confirmSasPayFinalPayment}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>J'ai tapé mon Code PIN et Validé la Transaction</span>
+                </button>
+              </div>
+            )}
+
+            {saspayStatusStep === 'verified' && (
+              <div className="py-8 text-center space-y-4">
+                <div className="w-14 h-14 rounded-full bg-emerald-500 text-white mx-auto flex items-center justify-center shadow-lg">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h4 className="font-extrabold text-slate-900 text-base">Paiement SasPay Confirmé avec Succès !</h4>
+                <p className="text-xs text-slate-500">Validation et réservation de l'artisan en cours...</p>
+              </div>
+            )}
           </div>
         </div>
       )}

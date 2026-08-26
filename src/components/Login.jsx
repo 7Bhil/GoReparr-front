@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Mail, Lock, ArrowRight, User, Eye, EyeOff } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -8,16 +9,18 @@ export default function Login() {
     password: ''
   })
   const [errors, setErrors] = useState({})
+  const [apiError, setApiError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  
+  const { login } = useAuth()
   const navigate = useNavigate()
 
   const validateForm = () => {
     const newErrors = {}
     
     if (!formData.email.trim()) {
-      newErrors.email = 'Veuillez entrer votre email'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = 'Veuillez entrer un email valide'
+      newErrors.email = 'Veuillez entrer votre email ou numéro de téléphone'
     }
     
     if (!formData.password) {
@@ -28,12 +31,26 @@ export default function Login() {
     return Object.keys(newErrors).length === 0
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setApiError('')
     if (validateForm()) {
-      console.log('Login submitted:', formData)
-      // Navigate to home page after successful login
-      navigate('/')
+      setIsSubmitting(true)
+      try {
+        const res = await login(formData.email, formData.password)
+        const user = res.user
+        if (user.role === 'admin') {
+          navigate('/admin')
+        } else if (user.role === 'artisan') {
+          navigate('/artisan-dashboard')
+        } else {
+          navigate('/dashboard')
+        }
+      } catch (err) {
+        setApiError(err.message || 'Identifiants incorrects. Veuillez réessayer.')
+      } finally {
+        setIsSubmitting(false)
+      }
     }
   }
 
@@ -57,21 +74,26 @@ export default function Login() {
             </div>
 
             {/* Form */}
+            {apiError && (
+              <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
+                {apiError}
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Email *
+                  Identifiant / Email / Téléphone *
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
-                    type="email"
+                    type="text"
                     value={formData.email}
                     onChange={(e) => {
                       setFormData(prev => ({ ...prev, email: e.target.value }))
                       setErrors(prev => ({ ...prev, email: '' }))
                     }}
-                    placeholder="exemple@email.com"
+                    placeholder="admin, email@exemple.com ou téléphone"
                     className={`
                       w-full pl-12 pr-4 py-3 rounded-xl border-2 transition-all duration-300
                       ${errors.email 

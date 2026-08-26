@@ -18,14 +18,37 @@ import {
   HelpCircle,
   ChevronDown
 } from 'lucide-react'
+import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
 
 export default function ArtisanLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [isOnline, setIsOnline] = useState(true)
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch (err) {
+      console.warn('Logout warning:', err)
+    } finally {
+      navigate('/login', { replace: true })
+    }
+  }
+
+  const handleToggleOnline = async () => {
+    const nextState = !isOnline
+    setIsOnline(nextState)
+    try {
+      await api.patch('/artisan/availability', { is_available: nextState })
+    } catch (err) {
+      console.error('Error toggling availability:', err)
+    }
+  }
 
   const navItems = [
     { path: '/artisan-dashboard', icon: LayoutDashboard, label: 'Tableau de bord', badge: null },
@@ -188,7 +211,7 @@ export default function ArtisanLayout() {
               </div>
             </div>
             <button 
-              onClick={() => navigate('/login')}
+              onClick={handleLogout}
               title="Déconnexion"
               className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
             >
@@ -306,7 +329,7 @@ export default function ArtisanLayout() {
                   </div>
                   <div className="border-t border-slate-100 pt-1">
                     <button 
-                      onClick={() => navigate('/login')}
+                      onClick={handleLogout}
                       className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
                     >
                       <LogOut className="w-4 h-4" /> Se déconnecter

@@ -1,0 +1,67 @@
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+
+export const getToken = () => localStorage.getItem('goreparr_token')
+export const setToken = (token) => localStorage.setItem('goreparr_token', token)
+export const removeToken = () => localStorage.removeItem('goreparr_token')
+
+async function request(endpoint, options = {}) {
+  const token = getToken()
+  const headers = { ...options.headers }
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
+  }
+
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json'
+    headers['Accept'] = 'application/json'
+  } else {
+    headers['Accept'] = 'application/json'
+  }
+
+  const config = {
+    ...options,
+    headers
+  }
+
+  const response = await fetch(`${BASE_URL}${endpoint}`, config)
+  
+  if (response.status === 401) {
+    // Unauthenticated
+    removeToken()
+  }
+
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    const error = new Error(data.message || 'Une erreur est survenue lors de la requête.')
+    error.status = response.status
+    error.errors = data.errors || {}
+    throw error
+  }
+
+  return data
+}
+
+export const api = {
+  get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }),
+  post: (endpoint, body, options = {}) => 
+    request(endpoint, { 
+      ...options, 
+      method: 'POST', 
+      body: body instanceof FormData ? body : JSON.stringify(body) 
+    }),
+  put: (endpoint, body, options = {}) => 
+    request(endpoint, { 
+      ...options, 
+      method: 'PUT', 
+      body: body instanceof FormData ? body : JSON.stringify(body) 
+    }),
+  patch: (endpoint, body, options = {}) => 
+    request(endpoint, { 
+      ...options, 
+      method: 'PATCH', 
+      body: body instanceof FormData ? body : JSON.stringify(body) 
+    }),
+  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: 'DELETE' }),
+}

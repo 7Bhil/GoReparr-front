@@ -19,12 +19,25 @@ import {
   ChevronDown
 } from 'lucide-react'
 
+import { useAuth } from '@/context/AuthContext'
+
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { logout } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch (err) {
+      console.warn('Logout warning:', err)
+    } finally {
+      navigate('/login', { replace: true })
+    }
+  }
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
@@ -303,7 +316,7 @@ export default function DashboardLayout() {
                   </div>
                   <div className="border-t border-slate-100 pt-1">
                     <button 
-                      onClick={() => navigate('/login')}
+                      onClick={handleLogout}
                       className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
                     >
                       <LogOut className="w-4 h-4" /> Se déconnecter

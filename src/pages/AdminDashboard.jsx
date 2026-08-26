@@ -27,13 +27,13 @@ export default function AdminDashboard() {
 
   const sidebarItems = [
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-    { id: 'orders', label: 'Commandes', icon: ShoppingBag, badge: '128' },
-    { id: 'artisans', label: 'Artisans', icon: UserCheck, badge: '356' },
-    { id: 'users', label: 'Utilisateurs', icon: Users, badge: '2.4k' },
+    { id: 'orders', label: 'Commandes', icon: ShoppingBag },
+    { id: 'artisans', label: 'Artisans', icon: UserCheck },
+    { id: 'users', label: 'Utilisateurs', icon: Users },
     { id: 'services', label: 'Services', icon: Layers },
     { id: 'payments', label: 'Paiements', icon: CreditCard },
     { id: 'reviews', label: 'Avis', icon: Star },
-    { id: 'notifications', label: 'Notifications', icon: Bell, badge: '4' },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'settings', label: 'Paramètres', icon: Settings },
   ]
 

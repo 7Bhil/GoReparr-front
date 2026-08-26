@@ -38,6 +38,8 @@ import AdminServices from '@/components/admin/AdminServices'
 import AdminPayments from '@/components/admin/AdminPayments'
 import AdminSettings from '@/components/admin/AdminSettings'
 
+import { AuthProvider } from '@/context/AuthContext'
+
 function LandingPage() {
   return (
     <>
@@ -53,8 +55,9 @@ function LandingPage() {
 
 function App() {
   return (
-    <Router>
-      <Routes>
+    <AuthProvider>
+      <Router>
+        <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/services" element={<ServicesPage />} />
         <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
@@ -94,6 +97,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Router>
+    </AuthProvider>
   )
 }
 

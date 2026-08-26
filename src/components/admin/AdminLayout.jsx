@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { 
   Wrench, 
@@ -17,17 +17,52 @@ import {
   X, 
   ChevronDown,
   Activity,
-  CheckCircle2,
   AlertTriangle,
   Clock
 } from 'lucide-react'
 
+import { useAuth } from '@/context/AuthContext'
+import { getToken } from '@/services/api'
+
 export default function AdminLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { user, loading, logout } = useAuth()
+  const token = getToken()
+  
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch (err) {
+      console.warn('Logout warning:', err)
+    } finally {
+      navigate('/login', { replace: true })
+    }
+  }
+
+  useEffect(() => {
+    if (!loading) {
+      if (!token || !user || user.role !== 'admin') {
+        navigate('/login', { replace: true })
+      }
+    }
+  }, [token, user, loading, navigate])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <div className="animate-pulse text-xs font-bold text-slate-500">Vérification de la session administrateur...</div>
+      </div>
+    )
+  }
+
+  if (!token || !user || user.role !== 'admin') {
+    return null
+  }
 
   const navItems = [
     { path: '/admin', label: 'Tableau de Bord', icon: LayoutDashboard },
@@ -167,17 +202,17 @@ export default function AdminLayout() {
           <div className="flex items-center justify-between p-2 rounded-xl bg-slate-800/40">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-red-600 to-orange-600 text-white font-extrabold text-xs flex items-center justify-center shadow">
-                SA
+                {user?.name ? user.name.slice(0, 2).toUpperCase() : 'SA'}
               </div>
               <div className="text-left">
-                <p className="text-xs font-bold text-slate-100">Super Admin</p>
+                <p className="text-xs font-bold text-slate-100">{user?.name || 'Super Admin'}</p>
                 <p className="text-[10px] text-red-400 font-medium flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3 text-red-400" /> Accès Directeur
                 </p>
               </div>
             </div>
             <button 
-              onClick={() => navigate('/login')}
+              onClick={handleLogout}
               title="Déconnexion Admin"
               className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
             >
@@ -274,7 +309,7 @@ export default function AdminLayout() {
                 className="flex items-center gap-2 p-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all"
               >
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-slate-900 to-slate-800 text-white font-extrabold text-xs flex items-center justify-center">
-                  SA
+                  {user?.name ? user.name.slice(0, 2).toUpperCase() : 'SA'}
                 </div>
                 <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
               </button>
@@ -282,8 +317,8 @@ export default function AdminLayout() {
               {userMenuOpen && (
                 <div className="absolute right-0 mt-3 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-left">
                   <div className="px-4 py-2 border-b border-slate-100">
-                    <p className="text-xs font-bold text-slate-900">Super Administrateur</p>
-                    <p className="text-[10px] text-slate-500">admin@goreparr.bj</p>
+                    <p className="text-xs font-bold text-slate-900">{user?.name || 'Super Administrateur'}</p>
+                    <p className="text-[10px] text-slate-500">{user?.email || 'admin@goreparr.bj'}</p>
                   </div>
                   <div className="py-1">
                     <Link to="/admin/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
@@ -292,7 +327,7 @@ export default function AdminLayout() {
                   </div>
                   <div className="border-t border-slate-100 pt-1">
                     <button 
-                      onClick={() => navigate('/login')}
+                      onClick={handleLogout}
                       className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
                     >
                       <LogOut className="w-4 h-4" /> Se déconnecter

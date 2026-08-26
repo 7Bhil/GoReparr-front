@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, ArrowLeft, User, Phone, MapPin, CheckCircle, Mail, Lock, Check, Eye, EyeOff } from 'lucide-react'
 import { beninData } from '@/data/benin'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
 
 export default function Signup() {
   const [step, setStep] = useState(1)
@@ -69,14 +70,31 @@ export default function Signup() {
     return Object.keys(newErrors).length === 0
   }
 
-  const handleNext = () => {
+  const [apiError, setApiError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { register } = useAuth()
+
+  const handleNext = async () => {
+    setApiError('')
     if (validateStep(step)) {
       if (step < totalSteps) {
         setStep(step + 1)
       } else {
-        // Submit form
-        console.log('Form submitted:', formData)
-        setShowSuccess(true)
+        setIsSubmitting(true)
+        try {
+          await register({
+            name: formData.fullName,
+            email: formData.email,
+            phone: `+229${formData.phone.replace(/\s/g, '')}`,
+            password: formData.password,
+            role: 'client'
+          })
+          setShowSuccess(true)
+        } catch (err) {
+          setApiError(err.message || 'Erreur lors de l\'inscription. Veuillez réessayer.')
+        } finally {
+          setIsSubmitting(false)
+        }
       }
     }
   }

@@ -10,7 +10,8 @@ import {
   Search, 
   Filter, 
   Zap, 
-  AlertCircle
+  AlertCircle,
+  Navigation
 } from 'lucide-react'
 
 export default function ArtisanRequests() {
@@ -182,6 +183,15 @@ export default function ArtisanRequests() {
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Accepter la mission</span>
               </button>
+              <a 
+                href={`https://www.google.com/maps/dir/?api=1&destination=${req.latitude || 6.4969},${req.longitude || 2.6289}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-colors flex items-center justify-center gap-2"
+              >
+                <Navigation className="w-4 h-4" />
+                <span>Itinéraire GPS</span>
+              </a>
               <a 
                 href={`tel:${req.phone}`}
                 className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2"

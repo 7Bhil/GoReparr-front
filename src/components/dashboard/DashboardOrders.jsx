@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { 
   ShoppingBag, 
@@ -20,12 +20,52 @@ import {
   Sparkles,
   ShieldCheck
 } from 'lucide-react'
+import { api } from '@/services/api'
 
 export default function DashboardOrders() {
   const [activeTab, setActiveTab] = useState('toutes')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [downloadToast, setDownloadToast] = useState(null)
+  const [apiOrders, setApiOrders] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.get('/orders')
+      .then((data) => {
+        if (data.orders) {
+          const formatted = data.orders.map(o => ({
+            id: o.order_ref,
+            service: o.service_name,
+            description: o.description,
+            category: o.domain,
+            date: o.scheduled_date || 'Aujourd\'hui',
+            timeSlot: o.time_slot || 'Immédiat',
+            status: o.status === 'terminee' ? 'terminee' : o.status === 'annulee' ? 'annulee' : 'en_cours',
+            statusLabel: o.status === 'terminee' ? 'Terminée' : o.status === 'en_cours' ? 'En cours' : o.status === 'en_route' ? 'En route' : 'En attente',
+            price: `${Number(o.price).toLocaleString('fr-FR')} FCFA`,
+            address: o.full_address || `${o.neighborhood}, ${o.city}`,
+            artisan: o.artisan ? {
+              name: o.artisan.workshop_name || 'Artisan Qualifié',
+              specialty: o.artisan.trade || 'Spécialiste Certifié',
+              phone: o.artisan.whatsapp_number || '+229 97 00 00 00',
+              rating: 4.9,
+              avatar: (o.artisan.workshop_name || 'Artisan').substring(0, 2).toUpperCase()
+            } : null,
+            timeline: [
+              { title: 'Commande enregistrée', date: o.created_at || 'Aujourd\'hui', done: true },
+              { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name})` : 'Recherche d\'un artisan', date: o.created_at || 'Aujourd\'hui', done: !!o.artisan },
+              { title: 'Intervention', date: o.status === 'terminee' ? 'Effectuée' : 'En cours', done: o.status === 'terminee' }
+            ]
+          }))
+          setApiOrders(formatted)
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching orders:', err)
+      })
+      .finally(() => setLoading(false))
+  }, [])
 
   const orders = [
     {
@@ -144,12 +184,14 @@ export default function DashboardOrders() {
     }
   ]
 
-  const filteredOrders = orders.filter(order => {
+  const displayOrders = apiOrders.length > 0 ? apiOrders : orders
+
+  const filteredOrders = displayOrders.filter(order => {
     const matchesTab = 
       activeTab === 'toutes' ? true :
       activeTab === 'en_cours' ? order.status === 'en_cours' :
-      activeTab === 'terminees' ? order.status === 'termine' :
-      activeTab === 'annulees' ? order.status === 'annule' : true
+      activeTab === 'terminees' ? (order.status === 'termine' || order.status === 'terminee') :
+      activeTab === 'annulees' ? (order.status === 'annule' || order.status === 'annulee') : true
 
     const matchesSearch = 
       order.service.toLowerCase().includes(searchQuery.toLowerCase()) ||

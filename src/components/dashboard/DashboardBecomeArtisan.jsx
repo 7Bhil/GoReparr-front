@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   Briefcase, 
   ShieldCheck, 
@@ -22,11 +22,15 @@ import {
   ArrowLeft
 } from 'lucide-react'
 import { beninData } from '@/data/benin'
+import { api } from '@/services/api'
 
 export default function DashboardBecomeArtisan() {
   const [currentStep, setCurrentStep] = useState(1)
   const [applicationSubmitted, setApplicationSubmitted] = useState(false)
   const [daysPerWeek, setDaysPerWeek] = useState(5)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [cniFile, setCniFile] = useState(null)
 
   // 11 Form Fields State
   const [formData, setFormData] = useState({
@@ -45,6 +49,36 @@ export default function DashboardBecomeArtisan() {
   })
 
   const [errors, setErrors] = useState({})
+
+  useEffect(() => {
+    // Check if artisan status already submitted
+    api.get('/artisan/status')
+      .then((res) => {
+        if (res.has_artisan_profile) {
+          setApplicationSubmitted(true)
+          if (res.artisan) {
+            setFormData(prev => ({
+              ...prev,
+              workshopName: res.artisan.workshop_name || prev.workshopName,
+              domain: res.artisan.domain || prev.domain,
+              trade: res.artisan.trade || prev.trade,
+              whatsapp: res.artisan.whatsapp_number || prev.whatsapp,
+              city: res.artisan.city || prev.city,
+              neighborhood: res.artisan.neighborhood || prev.neighborhood,
+              workingHours: res.artisan.working_hours || prev.workingHours,
+              yearsExperience: res.artisan.years_experience || prev.yearsExperience,
+              hasTransport: res.artisan.has_transport ?? prev.hasTransport,
+              hasHomeService: res.artisan.has_home_service ?? prev.hasHomeService,
+              momoNumber: res.artisan.momo_number || prev.momoNumber,
+              hasEmergencyService: res.artisan.has_emergency_service ?? prev.hasEmergencyService
+            }))
+          }
+        }
+      })
+      .catch(() => {
+        // Ignored error if user not logged in or not an artisan yet
+      })
+  }, [])
 
   const officialDomains = [
     {
@@ -121,12 +155,39 @@ export default function DashboardBecomeArtisan() {
     return Object.keys(newErrors).length === 0
   }
 
-  const handleNextStep = () => {
+  const handleNextStep = async () => {
+    setApiError('')
     if (validateCurrentStep()) {
       if (currentStep < 3) {
         setCurrentStep(currentStep + 1)
       } else {
-        setApplicationSubmitted(true)
+        setIsSubmitting(true)
+        try {
+          const payload = new FormData()
+          payload.append('workshop_name', formData.workshopName)
+          payload.append('domain', formData.domain)
+          payload.append('trade', formData.trade)
+          payload.append('whatsapp_number', formData.whatsapp)
+          payload.append('city', formData.city)
+          payload.append('neighborhood', formData.neighborhood)
+          payload.append('working_hours', formData.workingHours)
+          payload.append('years_experience', formData.yearsExperience)
+          payload.append('has_transport', formData.hasTransport ? 1 : 0)
+          payload.append('has_home_service', formData.hasHomeService ? 1 : 0)
+          payload.append('momo_number', formData.momoNumber)
+          payload.append('has_emergency_service', formData.hasEmergencyService ? 1 : 0)
+
+          if (cniFile) {
+            payload.append('cni_file', cniFile)
+          }
+
+          await api.post('/artisan/onboard', payload)
+          setApplicationSubmitted(true)
+        } catch (err) {
+          setApiError(err.message || 'Erreur lors de l\'envoi du dossier. Veuillez vérifier vos informations.')
+        } finally {
+          setIsSubmitting(false)
+        }
       }
     }
   }

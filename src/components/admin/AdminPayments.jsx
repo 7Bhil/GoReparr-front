@@ -7,16 +7,25 @@ import {
   TrendingUp, 
   ArrowUpRight,
   ShieldCheck,
-  Search
+  Search,
+  Percent,
+  Coins,
+  Calculator,
+  Zap
 } from 'lucide-react'
+import fontConfig, { calculateOrderFinancials, calculateMonthlyPlatformRevenue } from '@/config/revenueConfig'
 
 export default function AdminPayments() {
   const [searchQuery, setSearchQuery] = useState('')
+  const [simArtisans, setSimArtisans] = useState(50)
+  const [simVolume, setSimVolume] = useState(2500000)
+
+  const retentionCalc = calculateMonthlyPlatformRevenue(simArtisans, simVolume)
 
   const financialKPIs = [
     { label: 'Volume d\'affaires Brut (GMV)', value: '3 250 000 FCFA', change: '+18.2% ce mois', isUp: true },
-    { label: 'Commission GoRéparr (15%)', value: '487 500 FCFA', change: '+15.4% ce mois', isUp: true },
-    { label: 'Revenu Net Artisans (85%)', value: '2 762 500 FCFA', change: '+19.1% ce mois', isUp: true },
+    { label: 'Commission GoRéparr (10%)', value: '325 000 FCFA', change: '+15.4% ce mois', isUp: true },
+    { label: 'Cotisations Mensuelles Artisans (500F)', value: `${(simArtisans * fontConfig.monthlyArtisanSubscription).toLocaleString()} FCFA`, change: `${simArtisans} artisans actifs`, isUp: true },
     { label: 'Virements Mobile Money en attente', value: '185 000 FCFA', change: '4 demandes', isUp: false }
   ]
 
@@ -87,6 +96,100 @@ export default function AdminPayments() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Dynamic Financial Retention & Commission Configurator */}
+      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-700/80 pb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-orange-500/20 border border-orange-500/30 text-orange-400 flex items-center justify-center font-black">
+              <Calculator className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-white">Modèle Économique & Rétention GoRéparr</h2>
+              <p className="text-xs text-slate-400 mt-0.5">Configuration des règles de commissionnement et revenus de plateforme</p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 text-xs font-mono font-bold">
+            Config: src/config/revenueConfig.js
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* Rules Details */}
+          <div className="bg-slate-800/80 rounded-2xl p-5 border border-slate-700/80 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-orange-400 uppercase tracking-wider">
+              <Percent className="w-4 h-4" /> Commission sur Prestation
+            </div>
+            <p className="text-2xl font-black text-white">{fontConfig.commissionRate * 100}%</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Prélevés automatiquement sur chaque intervention validée. Sur 15.000 FCFA, <strong>1.500 FCFA</strong> reviennent à l'admin et <strong>13.500 FCFA</strong> à l'artisan.
+            </p>
+          </div>
+
+          <div className="bg-slate-800/80 rounded-2xl p-5 border border-slate-700/80 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 uppercase tracking-wider">
+              <Coins className="w-4 h-4" /> Cotisation Mensuelle Artisan
+            </div>
+            <p className="text-2xl font-black text-white">{fontConfig.monthlyArtisanSubscription.toLocaleString()} FCFA / mois</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Frais d'accès mensuels récurrents ou retenus sur le solde de chaque artisan partenaire actif sur la plateforme.
+            </p>
+          </div>
+
+          <div className="bg-slate-800/80 rounded-2xl p-5 border border-slate-700/80 space-y-3 md:col-span-2 lg:col-span-1">
+            <div className="flex items-center justify-between text-xs font-bold text-sky-400 uppercase tracking-wider">
+              <span>Simulation Revenu Net Admin</span>
+              <Zap className="w-4 h-4" />
+            </div>
+            <p className="text-3xl font-black text-emerald-400">{retentionCalc.totalPlatformRevenue.toLocaleString()} FCFA / mois</p>
+            <div className="text-xs text-slate-300 space-y-1 pt-1 border-t border-slate-700">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Commissions ({fontConfig.commissionRate * 100}%):</span>
+                <span className="font-mono font-bold text-white">{retentionCalc.commissionsRevenue.toLocaleString()} F</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Cotisations ({simArtisans} artisans x 500F):</span>
+                <span className="font-mono font-bold text-white">{retentionCalc.subscriptionsRevenue.toLocaleString()} F</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Interactive Sim Sliders */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-700/80">
+          <div>
+            <div className="flex justify-between text-xs text-slate-300 mb-1 font-semibold">
+              <span>Artisans Partenaires Actifs :</span>
+              <span className="font-mono text-orange-400 font-bold">{simArtisans} artisans</span>
+            </div>
+            <input
+              type="range"
+              min="10"
+              max="500"
+              step="5"
+              value={simArtisans}
+              onChange={(e) => setSimArtisans(Number(e.target.value))}
+              className="w-full accent-orange-500 cursor-pointer"
+            />
+          </div>
+
+          <div>
+            <div className="flex justify-between text-xs text-slate-300 mb-1 font-semibold">
+              <span>Volume Mensuel des Prestations :</span>
+              <span className="font-mono text-emerald-400 font-bold">{simVolume.toLocaleString()} FCFA</span>
+            </div>
+            <input
+              type="range"
+              min="500000"
+              max="20000000"
+              step="250000"
+              value={simVolume}
+              onChange={(e) => setSimVolume(Number(e.target.value))}
+              className="w-full accent-emerald-500 cursor-pointer"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Payouts Table */}
