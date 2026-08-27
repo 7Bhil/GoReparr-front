@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { getToken } from '@/services/api'
+import { api, getToken } from '@/services/api'
 
 export default function AdminLayout() {
   const location = useLocation()
@@ -33,6 +33,22 @@ export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [stats, setStats] = useState(null)
+
+  useEffect(() => {
+    let isMounted = true
+    if (token && user?.role === 'admin') {
+      api.get('/admin/stats')
+        .then((res) => {
+          if (!isMounted) return
+          setStats(res?.data || res)
+        })
+        .catch((err) => {
+          console.warn('[AdminLayout] Failed to load admin stats for badges:', err.message)
+        })
+    }
+    return () => { isMounted = false }
+  }, [token, user])
 
   const handleLogout = async () => {
     try {
@@ -64,40 +80,58 @@ export default function AdminLayout() {
     return null
   }
 
+  const pendingArtisansCount = stats?.artisans?.pending ?? 0
+  const totalOrdersCount = stats?.orders?.total ?? 0
+  const totalClientsCount = stats?.users?.total_clients ?? 0
+  const pendingPayoutsCount = stats?.payouts?.pending_count ?? 0
+
   const navItems = [
     { path: '/go', label: 'Tableau de Bord', icon: LayoutDashboard },
-    { path: '/go/orders', label: 'Gestion Commandes', icon: ShoppingBag, badge: '128' },
-    { path: '/go/artisans', label: 'Artisans & Validation', icon: UserCheck, badge: '5 en attente', badgeColor: 'bg-amber-500 text-white' },
-    { path: '/go/users', label: 'Clients Inscrits', icon: Users, badge: '2.4k' },
+    { 
+      path: '/go/orders', 
+      label: 'Gestion Commandes', 
+      icon: ShoppingBag, 
+      badge: `${totalOrdersCount}`
+    },
+    { 
+      path: '/go/artisans', 
+      label: 'Artisans & Validation', 
+      icon: UserCheck, 
+      badge: `${pendingArtisansCount} en attente`, 
+      badgeColor: pendingArtisansCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400' 
+    },
+    { 
+      path: '/go/users', 
+      label: 'Clients Inscrits', 
+      icon: Users, 
+      badge: `${totalClientsCount}` 
+    },
     { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers },
-    { path: '/go/payments', label: 'Finances & Mobile Money', icon: CreditCard, badge: 'MTN/Moov' },
+    { 
+      path: '/go/payments', 
+      label: 'Finances & Payouts', 
+      icon: CreditCard, 
+      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount} retraits` : '15% Net' 
+    },
     { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
   ]
 
   const mockAdminNotifications = [
     {
       id: 1,
-      title: 'Nouvel artisan à valider',
-      description: 'M. Rodrigue Z. (Électricité, Porto-Novo) a soumis son dossier CNI & IFU.',
-      time: 'Il y a 10 min',
-      unread: true,
-      type: 'warning'
+      title: pendingArtisansCount > 0 ? 'Dossiers artisans en attente' : 'Plateforme à jour',
+      description: pendingArtisansCount > 0 ? `${pendingArtisansCount} nouvel(aux) artisan(s) en attente de vérification CNI/IFU.` : 'Tous les artisans ont été vérifiés.',
+      time: 'En direct',
+      unread: pendingArtisansCount > 0,
+      type: pendingArtisansCount > 0 ? 'warning' : 'success'
     },
     {
       id: 2,
-      title: 'Dépannage urgent non assigné',
-      description: 'Commande #GR-9942 (Dépannage Moto - Calavi) en attente d\'artisan.',
-      time: 'Il y a 25 min',
-      unread: true,
-      type: 'alert'
-    },
-    {
-      id: 3,
-      title: 'Retrait Mobile Money effectué',
-      description: 'Virement de 45.000 FCFA validé pour Marc Dossou via MTN MoMo.',
-      time: 'Il y a 1 heure',
+      title: 'Commandes globales',
+      description: `${totalOrdersCount} commande(s) enregistrée(s) au total sur la plateforme.`,
+      time: 'Aujourd\'hui',
       unread: false,
-      type: 'success'
+      type: 'info'
     }
   ]
 
