@@ -158,6 +158,25 @@ export default function DashboardLayout() {
             </div>
           </div>
 
+          {/* Mode Switcher Banner for Artisan Account */}
+          {(user?.role === 'artisan' || user?.role === 'admin') && (
+            <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white shadow-lg space-y-2 text-left">
+              <div>
+                <p className="text-xs font-black flex items-center gap-1.5">
+                  <Briefcase className="w-4 h-4" /> Mode Artisan Actif
+                </p>
+                <p className="text-[10px] text-orange-100 mt-0.5">Accédez à votre radar de dépannage et solde pro.</p>
+              </div>
+              <Link 
+                to="/artisans"
+                onClick={() => setSidebarOpen(false)}
+                className="w-full block text-center py-1.5 rounded-xl bg-white text-orange-600 font-extrabold text-xs hover:bg-orange-50 transition-colors shadow-sm"
+              >
+                Basculeur en Mode Pro ➔
+              </Link>
+            </div>
+          )}
+
           {/* Navigation Items */}
           <nav className="px-4 mt-6 space-y-1.5">
             <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Menu Principal</p>
@@ -246,6 +265,16 @@ export default function DashboardLayout() {
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-3">
+            {/* Mode Switcher for Artisans & Admins */}
+            {(user?.role === 'artisan' || user?.role === 'admin') && (
+              <Link to="/artisans">
+                <button className="flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs font-black transition-all shadow-md">
+                  <Briefcase className="w-4 h-4 text-white" />
+                  <span>Espace Artisan ➔</span>
+                </button>
+              </Link>
+            )}
+
             {/* Quick Action Button */}
             <Link to="/dashboard/order">
               <button className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-all shadow-sm">
