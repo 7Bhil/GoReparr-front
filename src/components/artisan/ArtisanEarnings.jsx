@@ -11,13 +11,16 @@ import {
   TrendingUp, 
   ShieldCheck
 } from 'lucide-react'
+import { api } from '@/services/api'
 
 export default function ArtisanEarnings() {
   const [withdrawalModal, setWithdrawalModal] = useState(false)
-  const [momoNumber, setMomoNumber] = useState('+229 97 12 34 56')
+  const [momoNumber, setMomoNumber] = useState('')
   const [amount, setAmount] = useState('50000')
   const [network, setNetwork] = useState('MTN')
   const [withdrawSuccess, setWithdrawSuccess] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [withdrawError, setWithdrawError] = useState('')
 
   const transactions = [
     {
@@ -26,39 +29,43 @@ export default function ArtisanEarnings() {
       type: 'Intervention',
       description: 'Dépannage Plomberie #GR-9941 (Cadjehoun)',
       amount: '+ 18 500 FCFA',
-      commission: '- 1 850 FCFA (10%)',
-      netAmount: '+ 16 650 FCFA',
+      commission: '- 2 775 FCFA (15%)',
+      netAmount: '+ 15 725 FCFA',
       status: 'Crédité'
     },
     {
       id: 'TRX-8839',
       date: '19 Août 2026, 11:20',
       type: 'Retrait MoMo',
-      description: 'Transfert vers MTN Mobile Money (+229 97 12 34 56)',
+      description: 'Demande de virement MTN Mobile Money',
       amount: '- 50 000 FCFA',
       commission: '0 FCFA',
       netAmount: '- 50 000 FCFA',
-      status: 'Effectué'
-    },
-    {
-      id: 'TRX-8830',
-      date: '18 Août 2026, 14:10',
-      type: 'Intervention',
-      description: 'Réparation Climatisation #GR-9820 (Haie Vive)',
-      amount: '+ 25 000 FCFA',
-      commission: '- 2 500 FCFA (10%)',
-      netAmount: '+ 22 500 FCFA',
-      status: 'Crédité'
+      status: 'En attente admin'
     }
   ]
 
-  const handleWithdrawSubmit = (e) => {
+  const handleWithdrawSubmit = async (e) => {
     e.preventDefault()
-    setWithdrawSuccess(true)
-    setTimeout(() => {
-      setWithdrawSuccess(false)
-      setWithdrawalModal(false)
-    }, 2000)
+    setSubmitting(true)
+    setWithdrawError('')
+
+    try {
+      await api.post('/artisan/payouts', {
+        amount: Number(amount),
+        provider: network,
+        momo_number: momoNumber || '97000000'
+      })
+      setWithdrawSuccess(true)
+      setTimeout(() => {
+        setWithdrawSuccess(false)
+        setWithdrawalModal(false)
+      }, 3000)
+    } catch (err) {
+      setWithdrawError(err.message || 'Impossible d\'envoyer la demande de retrait.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -197,8 +204,8 @@ export default function ArtisanEarnings() {
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h4 className="text-lg font-black text-slate-900">Demande de retrait envoyée !</h4>
-                <p className="text-xs text-slate-600">Le montant de {amount} FCFA sera crédité sur votre compte {network} MoMo dans moins de 5 minutes.</p>
+                <h4 className="text-lg font-black text-slate-900">Demande de retrait soumise à l'administration !</h4>
+                <p className="text-xs text-slate-600">Votre demande de {amount} FCFA vers le numéro {momoNumber || 'MoMo'} ({network}) a été transmise à l'administrateur pour validation et virement.</p>
               </div>
             ) : (
               <form onSubmit={handleWithdrawSubmit} className="space-y-4">
