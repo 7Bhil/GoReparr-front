@@ -3,22 +3,18 @@ import { Link } from 'react-router-dom'
 import { 
   ShoppingBag, 
   Search, 
-  Filter, 
   Clock, 
   CheckCircle2, 
   XCircle, 
   Wrench, 
-  FileText, 
   Star, 
   PhoneCall, 
   MapPin, 
   ChevronRight, 
   Download, 
-  ExternalLink,
   X,
-  AlertCircle,
-  Sparkles,
-  ShieldCheck
+  ShieldCheck,
+  MessageSquare
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -29,180 +25,84 @@ export default function DashboardOrders() {
   const [downloadToast, setDownloadToast] = useState(null)
   const [apiOrders, setApiOrders] = useState([])
   const [loading, setLoading] = useState(true)
-  const [fetchError, setFetchError] = useState(false)
+
+  // Review Modal state
+  const [reviewOrder, setReviewOrder] = useState(null)
+  const [ratingStars, setRatingStars] = useState(5)
+  const [commentText, setCommentText] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+  const [reviewError, setReviewError] = useState('')
+
+  const fetchOrders = async () => {
+    setLoading(true)
+    try {
+      const data = await api.get('/orders')
+      const rawList = Array.isArray(data) ? data : (data?.orders || data?.data || [])
+      if (rawList) {
+        const formatted = rawList.map(o => ({
+          rawId: o.id,
+          id: o.order_ref || `GR-${o.id}`,
+          service: o.service_name || o.domain || 'Dépannage',
+          description: o.description || 'Intervention à domicile',
+          category: o.domain || 'Général',
+          date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
+          timeSlot: o.time_slot || 'Immédiat',
+          status: o.status === 'terminee' || o.status === 'termine' ? 'termine' : o.status === 'annulee' ? 'annule' : 'en_cours',
+          statusLabel: o.status === 'terminee' || o.status === 'termine' ? 'Terminée' : o.status === 'en_cours' ? 'En cours' : o.status === 'en_route' ? 'En route' : 'En attente',
+          price: `${Number(o.financials?.price || o.price || 0).toLocaleString('fr-FR')} FCFA`,
+          address: o.location?.full_address || `${o.location?.neighborhood || o.neighborhood || ''}, ${o.location?.city || o.city || 'Bénin'}`,
+          artisan: o.artisan ? {
+            id: o.artisan.id,
+            name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
+            specialty: o.artisan.trade || 'Spécialiste Certifié',
+            phone: o.artisan.whatsapp_number || '+229 97 00 00 00',
+            rating: o.artisan.rating || 5.0,
+            avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
+          } : null,
+          review: o.review || null,
+          timeline: [
+            { title: 'Commande enregistrée', date: o.created_at ? new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Récemment', done: true },
+            { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || o.artisan.user?.name || 'Artisan'})` : 'Recherche d\'un artisan', date: 'Effectué', done: !!o.artisan },
+            { title: 'Intervention', date: o.status === 'terminee' || o.status === 'termine' ? 'Terminée' : 'En cours', done: o.status === 'terminee' || o.status === 'termine' }
+          ]
+        }))
+        setApiOrders(formatted)
+      }
+    } catch (err) {
+      console.warn('[DashboardOrders] Remote orders notice:', err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    api.get('/orders')
-      .then((data) => {
-        const rawList = Array.isArray(data) ? data : (data?.orders || data?.data || [])
-        if (rawList && rawList.length > 0) {
-          const formatted = rawList.map(o => ({
-            id: o.order_ref || `GR-${o.id}`,
-            service: o.service_name || o.title || 'Dépannage',
-            description: o.description || 'Intervention à domicile',
-            category: o.domain || 'Général',
-            date: o.scheduled_date || 'Aujourd\'hui',
-            timeSlot: o.time_slot || 'Immédiat',
-            status: o.status === 'terminee' || o.status === 'termine' ? 'termine' : o.status === 'annulee' ? 'annule' : 'en_cours',
-            statusLabel: o.status === 'terminee' ? 'Terminée' : o.status === 'en_cours' ? 'En cours' : o.status === 'en_route' ? 'En route' : 'En attente',
-            price: `${Number(o.price || 0).toLocaleString('fr-FR')} FCFA`,
-            address: o.full_address || `${o.neighborhood || ''}, ${o.city || ''}`,
-            artisan: o.artisan ? {
-              name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
-              specialty: o.artisan.trade || 'Spécialiste Certifié',
-              phone: o.artisan.whatsapp_number || '+229 97 00 00 00',
-              rating: 4.9,
-              avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
-            } : null,
-            timeline: [
-              { title: 'Commande enregistrée', date: o.created_at || 'Aujourd\'hui', done: true },
-              { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || 'Artisan'})` : 'Recherche d\'un artisan', date: o.created_at || 'Aujourd\'hui', done: !!o.artisan },
-              { title: 'Intervention', date: o.status === 'terminee' ? 'Effectuée' : 'En cours', done: o.status === 'terminee' }
-            ]
-          }))
-          setApiOrders(formatted)
-        }
-      })
-      .catch((err) => {
-        console.warn('[DashboardOrders] Remote orders notice:', err.message)
-        setFetchError(true)
-      })
-      .finally(() => setLoading(false))
+    fetchOrders()
   }, [])
 
-  const orders = [
-    {
-      id: 'GR-2024-8840',
-      service: 'Dépannage Plomberie',
-      description: 'Fuite d\'eau sous l\'évier de la cuisine et remplacement du siphon.',
-      category: 'Plomberie',
-      date: '15 Août 2026',
-      timeSlot: '14:00 - 16:00',
-      status: 'en_cours',
-      statusLabel: 'En route (~15m)',
-      price: '15.000 FCFA',
-      address: 'Lot 12, Quartier Djassin, Porto-Novo',
-      artisan: {
-        name: 'Pierre Mensah',
-        specialty: 'Master Plombier Certifié',
-        phone: '+229 97 00 11 22',
-        rating: 4.9,
-        avatar: 'PM'
-      },
-      timeline: [
-        { title: 'Commande confirmée', date: '15 Août 14:10', done: true },
-        { title: 'Artisan assigné (Pierre M.)', date: '15 Août 14:15', done: true },
-        { title: 'Artisan en route', date: '15 Août 14:25', done: true },
-        { title: 'Diagnostic & Intervention', date: 'En cours', done: false },
-        { title: 'Validation & Clôture', date: 'En attente', done: false }
-      ]
-    },
-    {
-      id: 'GR-2024-8791',
-      service: 'Rénovation Électrique',
-      description: 'Installation d\'un nouveau disjoncteur différentiel et remplacement de 4 prises.',
-      category: 'Électricité',
-      date: '10 Août 2026',
-      timeSlot: '09:00 - 12:00',
-      status: 'termine',
-      statusLabel: 'Terminée & Payée',
-      price: '25.000 FCFA',
-      address: 'Quartier Ouando, Porto-Novo',
-      artisan: {
-        name: 'Koffi Agbossou',
-        specialty: 'Électricien Bâtiment Certifié',
-        phone: '+229 96 11 22 33',
-        rating: 4.95,
-        avatar: 'KA'
-      },
-      timeline: [
-        { title: 'Commande confirmée', date: '10 Août 08:30', done: true },
-        { title: 'Artisan assigné', date: '10 Août 08:45', done: true },
-        { title: 'Intervention réalisée', date: '10 Août 11:30', done: true },
-        { title: 'Facture acquittée', date: '10 Août 11:40', done: true }
-      ]
-    },
-    {
-      id: 'GR-2024-8650',
-      service: 'Entretien Climatiseur Split',
-      description: 'Nettoyage complet filtres, recharge gaz R410A et contrôle compresseur.',
-      category: 'Climatisation',
-      date: '02 Août 2026',
-      timeSlot: '15:00 - 17:00',
-      status: 'termine',
-      statusLabel: 'Terminée',
-      price: '35.000 FCFA',
-      address: 'Lot 12, Quartier Djassin, Porto-Novo',
-      artisan: {
-        name: 'Saliou Dossou',
-        specialty: 'Technicien Frigoriste',
-        phone: '+229 95 44 55 66',
-        rating: 4.88,
-        avatar: 'SD'
-      },
-      timeline: [
-        { title: 'Commande confirmée', date: '02 Août 14:00', done: true },
-        { title: 'Intervention terminée', date: '02 Août 16:45', done: true }
-      ]
-    },
-    {
-      id: 'GR-2024-8520',
-      service: 'Ouverture de Porte Blindée',
-      description: 'Serrure bloquée suite à clé cassée à l\'intérieur.',
-      category: 'Serrurerie',
-      date: '25 Juil 2026',
-      timeSlot: '21:30 - 22:30',
-      status: 'termine',
-      statusLabel: 'Terminée',
-      price: '12.000 FCFA',
-      address: 'Tokpota, Porto-Novo',
-      artisan: {
-        name: 'Marc Quenum',
-        specialty: 'Serrurier Urgence 24/7',
-        phone: '+229 97 88 99 00',
-        rating: 4.92,
-        avatar: 'MQ'
-      },
-      timeline: [
-        { title: 'Urgence signalée', date: '25 Juil 21:15', done: true },
-        { title: 'Porte ouverte', date: '25 Juil 22:10', done: true }
-      ]
-    },
-    {
-      id: 'GR-2024-8410',
-      service: 'Peinture Salon 40m²',
-      description: 'Deux couches de peinture acrylique blanc satiné.',
-      category: 'Peinture',
-      date: '18 Juil 2026',
-      timeSlot: '08:00 - 17:00',
-      status: 'annule',
-      statusLabel: 'Annulée par le client',
-      price: '0 FCFA',
-      address: 'Godomey Togoudo',
-      artisan: null,
-      timeline: [
-        { title: 'Demande créée', date: '17 Juil 18:00', done: true },
-        { title: 'Annulation client', date: '17 Juil 19:30', done: true }
-      ]
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault()
+    if (!reviewOrder) return
+    setSubmittingReview(true)
+    setReviewError('')
+
+    try {
+      await api.post(`/orders/${reviewOrder.rawId}/review`, {
+        rating: ratingStars,
+        comment: commentText
+      })
+
+      setDownloadToast(`Merci ! Évaluation de ${ratingStars}/5 enregistrée avec succès.`)
+      setReviewOrder(null)
+      setCommentText('')
+      setRatingStars(5)
+      await fetchOrders()
+      setTimeout(() => setDownloadToast(null), 4000)
+    } catch (err) {
+      setReviewError(err.message || 'Erreur lors de l\'envoi de votre évaluation.')
+    } finally {
+      setSubmittingReview(false)
     }
-  ]
-
-  const displayOrders = fetchError ? orders : apiOrders
-
-  const filteredOrders = displayOrders.filter(order => {
-    const matchesTab = 
-      activeTab === 'toutes' ? true :
-      activeTab === 'en_cours' ? order.status === 'en_cours' :
-      activeTab === 'terminees' ? (order.status === 'termine' || order.status === 'terminee') :
-      activeTab === 'annulees' ? (order.status === 'annule' || order.status === 'annulee') : true
-
-    const matchesSearch = 
-      order.service.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.category.toLowerCase().includes(searchQuery.toLowerCase())
-
-    return matchesTab && matchesSearch
-  })
+  }
 
   const triggerDownloadInvoice = (orderId) => {
     setDownloadToast(`Facture ${orderId}.pdf téléchargée avec succès !`)
@@ -237,6 +137,21 @@ export default function DashboardOrders() {
     }
   }
 
+  const filteredOrders = apiOrders.filter(order => {
+    const matchesTab = 
+      activeTab === 'toutes' ? true :
+      activeTab === 'en_cours' ? (order.status === 'en_cours') :
+      activeTab === 'terminees' ? (order.status === 'termine') :
+      activeTab === 'annulees' ? (order.status === 'annule') : true
+
+    const matchesSearch = 
+      order.service.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      order.category.toLowerCase().includes(searchQuery.toLowerCase())
+
+    return matchesTab && matchesSearch
+  })
+
   return (
     <div className="space-y-6 text-left">
       {/* Toast Notification */}
@@ -253,11 +168,11 @@ export default function DashboardOrders() {
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-2xl font-extrabold text-slate-900">Mes Interventions</h1>
             <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 font-bold text-xs">
-              {displayOrders.length} au total
+              {apiOrders.length} au total
             </span>
           </div>
           <p className="text-xs text-slate-500">
-            Suivez en temps réel vos demandes, vos factures et l'historique de vos dépannages.
+            Suivez vos demandes en temps réel et évaluez vos artisans après chaque prestation.
           </p>
         </div>
 
@@ -271,13 +186,12 @@ export default function DashboardOrders() {
 
       {/* Search & Tabs Filter */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Tab switches */}
         <div className="flex items-center gap-1 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
           {[
-            { id: 'toutes', label: 'Toutes les commandes', count: displayOrders.length },
-            { id: 'en_cours', label: 'En cours', count: displayOrders.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length },
-            { id: 'terminees', label: 'Terminées', count: displayOrders.filter(o => o.status === 'termine' || o.status === 'terminee').length },
-            { id: 'annulees', label: 'Annulées', count: displayOrders.filter(o => o.status === 'annule' || o.status === 'annulee').length },
+            { id: 'toutes', label: 'Toutes les commandes', count: apiOrders.length },
+            { id: 'en_cours', label: 'En cours', count: apiOrders.filter(o => o.status === 'en_cours').length },
+            { id: 'terminees', label: 'Terminées', count: apiOrders.filter(o => o.status === 'termine').length },
+            { id: 'annulees', label: 'Annulées', count: apiOrders.filter(o => o.status === 'annule').length },
           ].map(tab => (
             <button
               key={tab.id}
@@ -298,7 +212,6 @@ export default function DashboardOrders() {
           ))}
         </div>
 
-        {/* Search input */}
         <div className="relative w-full md:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -313,7 +226,11 @@ export default function DashboardOrders() {
 
       {/* Orders List */}
       <div className="space-y-4">
-        {filteredOrders.length === 0 ? (
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400 animate-pulse">
+            Chargement de vos interventions...
+          </div>
+        ) : filteredOrders.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
             <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto mb-3" />
             <h3 className="font-bold text-slate-800 text-base mb-1">Aucune intervention trouvée</h3>
@@ -331,7 +248,7 @@ export default function DashboardOrders() {
           filteredOrders.map((order) => (
             <div 
               key={order.id}
-              className="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-slate-300 shadow-xs hover:shadow-md transition-all"
+              className="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-slate-300 shadow-xs hover:shadow-md transition-all space-y-4"
             >
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                 <div className="flex items-start gap-4">
@@ -362,7 +279,7 @@ export default function DashboardOrders() {
               </div>
 
               {/* Order Meta details bar */}
-              <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">
                 <div className="flex flex-wrap items-center gap-4">
                   <span className="flex items-center gap-1.5 text-slate-500">
                     <Clock className="w-4 h-4 text-slate-400" />
@@ -380,16 +297,32 @@ export default function DashboardOrders() {
                   )}
                 </div>
 
+                {/* Actions & Rating Button */}
                 <div className="flex items-center gap-2">
                   {order.status === 'termine' && (
-                    <button
-                      onClick={() => triggerDownloadInvoice(order.id)}
-                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition-colors flex items-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Facture PDF
-                    </button>
+                    <>
+                      {order.review ? (
+                        <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-extrabold text-xs flex items-center gap-1">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          Note client : {order.review.rating}/5
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setReviewOrder(order)
+                            setRatingStars(5)
+                            setCommentText('')
+                            setReviewError('')
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs transition-colors flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-white text-white" />
+                          Évaluer l'artisan
+                        </button>
+                      )}
+                    </>
                   )}
+
                   <button
                     onClick={() => setSelectedOrder(order)}
                     className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors flex items-center gap-1.5"
@@ -403,6 +336,101 @@ export default function DashboardOrders() {
           ))
         )}
       </div>
+
+      {/* Review Rating Modal */}
+      {reviewOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 text-left space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg font-black text-slate-900">Évaluer la Prestation</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Intervention #{reviewOrder.id} • {reviewOrder.artisan?.name || 'Artisan'}
+                </p>
+              </div>
+              <button 
+                onClick={() => setReviewOrder(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {reviewError && (
+              <div className="p-3 rounded-xl bg-red-50 text-red-700 text-xs font-semibold">
+                {reviewError}
+              </div>
+            )}
+
+            <form onSubmit={handleReviewSubmit} className="space-y-5">
+              {/* Star Picker */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Attribuer une note (1 à 5 étoiles)
+                </label>
+                <div className="flex items-center justify-center gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRatingStars(star)}
+                      className="p-1.5 transition-transform hover:scale-125 focus:outline-none"
+                    >
+                      <Star 
+                        className={`w-8 h-8 ${
+                          star <= ratingStars 
+                            ? 'fill-amber-400 text-amber-400' 
+                            : 'text-slate-300'
+                        }`} 
+                      />
+                    </button>
+                  ))}
+                </div>
+                <p className="text-center text-xs font-extrabold text-amber-600 mt-2">
+                  {ratingStars === 5 && '🌟 Excellent (5/5)'}
+                  {ratingStars === 4 && '👍 Très Bon (4/5)'}
+                  {ratingStars === 3 && '👌 Satisfaisant (3/5)'}
+                  {ratingStars === 2 && '😐 Moyen (2/5)'}
+                  {ratingStars === 1 && '👎 Insatisfaisant (1/5)'}
+                </p>
+              </div>
+
+              {/* Review Comment */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Avis ou Commentaire (Optionnel)
+                </label>
+                <textarea
+                  rows="3"
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder="Ex : Ponctuel, travail très propre et soigné ! Je recommande."
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                ></textarea>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReviewOrder(null)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{submittingReview ? 'Envoi...' : 'Envoyer mon avis'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Detail Drawer Modal */}
       {selectedOrder && (
@@ -427,6 +455,21 @@ export default function DashboardOrders() {
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Description</h4>
                 <p className="text-sm text-slate-700">{selectedOrder.description}</p>
               </div>
+
+              {/* Existing Review display in details modal */}
+              {selectedOrder.review && (
+                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-amber-900 flex items-center gap-1">
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> Évaluation Client : {selectedOrder.review.rating}/5
+                    </span>
+                    <span className="text-[10px] text-amber-700">{selectedOrder.review.created_at ? new Date(selectedOrder.review.created_at).toLocaleDateString('fr-FR') : ''}</span>
+                  </div>
+                  {selectedOrder.review.comment && (
+                    <p className="text-xs text-amber-800 italic">"{selectedOrder.review.comment}"</p>
+                  )}
+                </div>
+              )}
 
               {/* Status & Timeline */}
               <div>
@@ -461,7 +504,7 @@ export default function DashboardOrders() {
                       </div>
                       <div>
                         <p className="font-bold text-slate-900 text-sm">{selectedOrder.artisan.name}</p>
-                        <p className="text-xs text-slate-500">{selectedOrder.artisan.specialty}</p>
+                        <p className="text-xs text-slate-500">{selectedOrder.artisan.specialty} • ★ {selectedOrder.artisan.rating} / 5</p>
                       </div>
                     </div>
                     <a 
@@ -474,31 +517,9 @@ export default function DashboardOrders() {
                   </div>
                 </div>
               )}
-
-              {/* Location & Billing summary */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-                  <span className="text-xs text-slate-400 font-semibold block mb-1">Lieu de l'intervention</span>
-                  <p className="text-xs font-bold text-slate-800">{selectedOrder.address}</p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
-                  <span className="text-xs text-slate-400 font-semibold block mb-1">Total TTC</span>
-                  <p className="text-lg font-extrabold text-slate-900">{selectedOrder.price}</p>
-                </div>
-              </div>
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-              {selectedOrder.status === 'termine' && (
-                <button 
-                  onClick={() => triggerDownloadInvoice(selectedOrder.id)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  Télécharger Facture
-                </button>
-              )}
               <button 
                 onClick={() => setSelectedOrder(null)}
                 className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
