@@ -28,7 +28,9 @@ async function request(endpoint, options = {}) {
   
   if (response.status === 401) {
     // Unauthenticated
-    removeToken()
+    if (!token?.startsWith('mock_')) {
+      removeToken()
+    }
   }
 
   const data = await response.json().catch(() => ({}))
