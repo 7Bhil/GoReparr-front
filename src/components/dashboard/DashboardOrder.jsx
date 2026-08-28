@@ -62,6 +62,16 @@ export default function DashboardOrder() {
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [pendingOrderPayload, setPendingOrderPayload] = useState(null)
 
+  useEffect(() => {
+    let timer
+    if (saspayStatusStep === 'waiting_pin' && saspayCountdown > 0) {
+      timer = setInterval(() => {
+        setSaspayCountdown(prev => prev - 1)
+      }, 1000)
+    }
+    return () => clearInterval(timer)
+  }, [saspayStatusStep, saspayCountdown])
+
   const handlePhotoChange = (e) => {
     const file = e.target.files[0]
     if (file) {
@@ -610,39 +620,26 @@ export default function DashboardOrder() {
           </div>
 
           <div>
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Mode de paiement recommandé</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <h3 className="text-sm font-bold text-slate-900 mb-3">Mode de paiement</h3>
+            <div className="grid grid-cols-1 gap-3">
               {[
-                { id: 'saspay', label: 'SasPay (MoMo & Carte Direct)', desc: 'Clé Test Activer (Instant)', icon: Zap, highlight: true },
-                { id: 'mobile_money', label: 'Mobile Money (MTN / Moov)', desc: 'Paiement USSD direct', icon: Smartphone },
-                { id: 'card', label: 'Carte Bancaire (Visa/Mastercard)', desc: 'Sécurisé 3D Secure', icon: CreditCard },
-                { id: 'cash', label: 'Espèces (Après prestation)', desc: 'Règlement direct à l\'artisan', icon: Banknote }
+                { id: 'saspay', label: 'SasPay Bénin (Mobile Money & Carte)', desc: 'Paiement sécurisé instantané (MTN, Moov, Celtis)', icon: Zap, highlight: true }
               ].map(pay => (
                 <div
                   key={pay.id}
                   onClick={() => setPaymentMethod(pay.id)}
-                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between gap-3 ${
-                    paymentMethod === pay.id 
-                      ? pay.highlight 
-                        ? 'border-emerald-500 bg-emerald-50/60 shadow-sm' 
-                        : 'border-orange-500 bg-orange-50/40 shadow-sm'
-                      : 'border-slate-200 hover:bg-slate-50'
-                  }`}
+                  className="p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 shadow-sm cursor-pointer flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      pay.highlight ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
-                    }`}>
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
                       <pay.icon className="w-5 h-5" />
                     </div>
                     <div>
                       <span className="text-xs font-black text-slate-900 block">{pay.label}</span>
-                      <span className="text-[10px] text-slate-500 block">{pay.desc}</span>
+                      <span className="text-[11px] text-slate-600 block">{pay.desc}</span>
                     </div>
                   </div>
-                  {pay.highlight && (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Fast</span>
-                  )}
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Sécurisé</span>
                 </div>
               ))}
             </div>
