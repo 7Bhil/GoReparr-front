@@ -89,7 +89,7 @@ export default function DashboardOrder() {
   }
   const [date, setDate] = useState('2026-08-26')
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
-  const [paymentMethod, setPaymentMethod] = useState('kkiapay') // 'kkiapay', 'saspay', 'cash'
+  const [paymentMethod, setPaymentMethod] = useState('saspay') // 'saspay', 'kkiapay', 'cash'
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
@@ -171,24 +171,20 @@ export default function DashboardOrder() {
   const triggerSasPayPush = async () => {
     setSaspayStatusStep('pushing')
     setSaspayApiError('')
-    const formattedPhone = saspayPhone.startsWith('+229') ? saspayPhone : `+229 ${saspayPhone.trim()}`
 
     const res = await sendSasPayUSSDPush({
       amount: 15000,
-      phone: formattedPhone,
-      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      network: saspayNetwork
+      phone: saspayPhone,
+      network: saspayNetwork,
+      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
     })
 
-    setSaspayTxRef(res.transactionRef || '')
-
-    if (res.success && res.apiReached) {
-      // USSD Push bien envoyé par le backend
+    if (res.success) {
+      setSaspayTxRef(res.slug || res.transactionId || '')
       setSaspayStatusStep('waiting_pin')
       setSaspayCountdown(30)
     } else {
-      // Backend inaccessible ou erreur API → proposer le guichet direct
-      setSaspayApiError(res.message || "Le Push USSD n'a pas pu être initié. Utilisez le guichet direct ci-dessous.")
+      setSaspayApiError(res.message || "Le Push USSD n'a pas pu être transmis. Utilisez le guichet direct ci-dessous.")
       setSaspayStatusStep('api_error')
     }
   }
@@ -657,17 +653,17 @@ export default function DashboardOrder() {
             <div className="grid grid-cols-1 gap-3">
               {[
                 { 
-                  id: 'kkiapay', 
-                  label: 'Kkiapay Bénin (Mobile Money & Carte)', 
-                  desc: 'Paiement instantané direct (MTN MoMo, Moov Money, Celtis Cash, Carte Visa/Mastercard)', 
-                  icon: Smartphone, 
+                  id: 'saspay', 
+                  label: 'SasPay Bénin (Mobile Money Push USSD & Carte)', 
+                  desc: 'Paiement instantané direct sur téléphone (MTN MoMo, Moov Money, Celtiis Cash)', 
+                  icon: Zap, 
                   badge: 'Recommandé' 
                 },
                 { 
-                  id: 'saspay', 
-                  label: 'SasPay Bénin (Alternative Mobile Money)', 
-                  desc: 'Guichet de paiement SasPay Chrysalide', 
-                  icon: Zap, 
+                  id: 'kkiapay', 
+                  label: 'Kkiapay Bénin (Alternative Mobile Money & Carte)', 
+                  desc: 'Agrégateur de paiement Kkiapay', 
+                  icon: Smartphone, 
                   badge: 'Optionnel' 
                 }
               ].map(pay => {
