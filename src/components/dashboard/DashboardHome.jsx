@@ -33,8 +33,8 @@ export default function DashboardHome() {
   useEffect(() => {
     let isMounted = true
     Promise.all([
-      api.get('/orders').catch(() => []),
-      api.get('/orders/available-artisans').catch(() => [])
+      api.get('/orders').catch(() => ({ data: [] })),
+      api.get('/orders/available-artisans').catch(() => ({ data: [] }))
     ]).then(([ordersData, artisansData]) => {
       if (!isMounted) return
       const orderList = Array.isArray(ordersData) ? ordersData : (ordersData?.orders || ordersData?.data || [])

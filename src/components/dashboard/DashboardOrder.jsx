@@ -29,7 +29,7 @@ import {
   ArrowUpRight
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { initializeSasPayPayment, sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
+import { sendSasPayUSSDPush, openSasPayLiveGateway } from '@/services/saspay'
 
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
@@ -57,9 +57,10 @@ export default function DashboardOrder() {
   const [showSasPayModal, setShowSasPayModal] = useState(false)
   const [saspayPhone, setSaspayPhone] = useState('97 00 11 22')
   const [saspayNetwork, setSaspayNetwork] = useState('MTN') // MTN, Moov, Celtis
-  const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified'
+  const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified', 'api_error'
   const [saspayTxRef, setSaspayTxRef] = useState('')
   const [saspayCountdown, setSaspayCountdown] = useState(30)
+  const [saspayApiError, setSaspayApiError] = useState('')
   const [pendingOrderPayload, setPendingOrderPayload] = useState(null)
 
   useEffect(() => {
@@ -168,8 +169,9 @@ export default function DashboardOrder() {
 
   const triggerSasPayPush = async () => {
     setSaspayStatusStep('pushing')
+    setSaspayApiError('')
     const formattedPhone = saspayPhone.startsWith('+229') ? saspayPhone : `+229 ${saspayPhone.trim()}`
-    
+
     const res = await sendSasPayUSSDPush({
       amount: 15000,
       phone: formattedPhone,
@@ -177,9 +179,17 @@ export default function DashboardOrder() {
       network: saspayNetwork
     })
 
-    setSaspayTxRef(res.transactionRef)
-    setSaspayStatusStep('waiting_pin')
-    setSaspayCountdown(30)
+    setSaspayTxRef(res.transactionRef || '')
+
+    if (res.success && res.apiReached) {
+      // USSD Push bien envoyé par le backend
+      setSaspayStatusStep('waiting_pin')
+      setSaspayCountdown(30)
+    } else {
+      // Backend inaccessible ou erreur API → proposer le guichet direct
+      setSaspayApiError(res.message || "Le Push USSD n'a pas pu être initié. Utilisez le guichet direct ci-dessous.")
+      setSaspayStatusStep('api_error')
+    }
   }
 
   const confirmSasPayFinalPayment = async () => {
@@ -808,8 +818,39 @@ export default function DashboardOrder() {
             {saspayStatusStep === 'pushing' && (
               <div className="py-8 text-center space-y-4">
                 <Loader2 className="w-10 h-10 text-emerald-600 animate-spin mx-auto" />
-                <h4 className="font-extrabold text-slate-900 text-sm">Envoi de la requête USSD via SasPay API...</h4>
+                <h4 className="font-extrabold text-slate-900 text-sm">Envoi de la requête USSD Push...</h4>
                 <p className="text-xs text-slate-500">Connexion sécurisée avec le réseau {saspayNetwork}</p>
+              </div>
+            )}
+
+            {saspayStatusStep === 'api_error' && (
+              <div className="space-y-4 py-2 text-center">
+                <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center">
+                  <Phone className="w-7 h-7" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-slate-900 text-base">Push USSD Non Reçu</h4>
+                  <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto leading-relaxed">{saspayApiError}</p>
+                </div>
+                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs font-semibold">
+                  💡 Le guichet SasPay Live vous permet de payer directement depuis votre téléphone (MTN, Moov, Celtis ou Carte).
+                </div>
+                <a
+                  href={`https://link.saspay.me/lvo07juzncu?amount=15000`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 block text-center"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                  <span>Ouvrir le Guichet SasPay Live (15.000 FCFA)</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => { setSaspayStatusStep('input'); setSaspayApiError('') }}
+                  className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all"
+                >
+                  ← Réessayer le Push USSD
+                </button>
               </div>
             )}
 
