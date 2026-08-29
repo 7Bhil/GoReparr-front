@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush, openSasPayLiveGateway } from '@/services/saspay'
+import { openKkiapayPayment } from '@/services/kkiapay'
 
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
@@ -88,7 +89,7 @@ export default function DashboardOrder() {
   }
   const [date, setDate] = useState('2026-08-26')
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
-  const [paymentMethod, setPaymentMethod] = useState('saspay') // 'saspay', 'mobile_money', 'card', 'cash'
+  const [paymentMethod, setPaymentMethod] = useState('kkiapay') // 'kkiapay', 'saspay', 'cash'
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
@@ -253,6 +254,28 @@ export default function DashboardOrder() {
   const handleCompleteOrder = async (e) => {
     e.preventDefault()
     setApiError('')
+
+    if (paymentMethod === 'kkiapay') {
+      setIsSubmitting(true)
+      try {
+        const result = await openKkiapayPayment({
+          amount: 15000,
+          reason: `GoRéparr - ${selectedCategory}`,
+          name: 'Client GoRéparr',
+          phone: saspayPhone
+        })
+
+        if (result.success) {
+          await finalizeOrderSubmission()
+        }
+      } catch (err) {
+        console.error('Kkiapay payment error:', err)
+        setApiError(err.message || 'Le paiement Kkiapay n\'a pas pu être complété.')
+      } finally {
+        setIsSubmitting(false)
+      }
+      return
+    }
 
     if (paymentMethod === 'saspay') {
       setShowSasPayModal(true)
@@ -633,25 +656,51 @@ export default function DashboardOrder() {
             <h3 className="text-sm font-bold text-slate-900 mb-3">Mode de paiement</h3>
             <div className="grid grid-cols-1 gap-3">
               {[
-                { id: 'saspay', label: 'SasPay Bénin (Mobile Money & Carte)', desc: 'Paiement sécurisé instantané (MTN, Moov, Celtis)', icon: Zap, highlight: true }
-              ].map(pay => (
-                <div
-                  key={pay.id}
-                  onClick={() => setPaymentMethod(pay.id)}
-                  className="p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 shadow-sm cursor-pointer flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                      <pay.icon className="w-5 h-5" />
+                { 
+                  id: 'kkiapay', 
+                  label: 'Kkiapay Bénin (Mobile Money & Carte)', 
+                  desc: 'Paiement instantané direct (MTN MoMo, Moov Money, Celtis Cash, Carte Visa/Mastercard)', 
+                  icon: Smartphone, 
+                  badge: 'Recommandé' 
+                },
+                { 
+                  id: 'saspay', 
+                  label: 'SasPay Bénin (Alternative Mobile Money)', 
+                  desc: 'Guichet de paiement SasPay Chrysalide', 
+                  icon: Zap, 
+                  badge: 'Optionnel' 
+                }
+              ].map(pay => {
+                const isSelected = paymentMethod === pay.id
+                return (
+                  <div
+                    key={pay.id}
+                    onClick={() => setPaymentMethod(pay.id)}
+                    className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between gap-3 ${
+                      isSelected 
+                        ? 'border-emerald-500 bg-emerald-50/70 shadow-sm ring-2 ring-emerald-500/20' 
+                        : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
+                      }`}>
+                        <pay.icon className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-black text-slate-900 block">{pay.label}</span>
+                        <span className="text-[11px] text-slate-600 block">{pay.desc}</span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-xs font-black text-slate-900 block">{pay.label}</span>
-                      <span className="text-[11px] text-slate-600 block">{pay.desc}</span>
-                    </div>
+                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase ${
+                      isSelected ? 'bg-emerald-200 text-emerald-900' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {pay.badge}
+                    </span>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Sécurisé</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
 
