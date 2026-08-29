@@ -56,7 +56,7 @@ export default function DashboardOrder() {
 
   // Modal SasPay USSD Push states
   const [showSasPayModal, setShowSasPayModal] = useState(false)
-  const [saspayPhone, setSaspayPhone] = useState('97 00 11 22')
+  const [saspayPhone, setSaspayPhone] = useState('01 97 00 11 22')
   const [saspayNetwork, setSaspayNetwork] = useState('MTN') // MTN, Moov, Celtis
   const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified', 'api_error'
   const [saspayTxRef, setSaspayTxRef] = useState('')
@@ -830,7 +830,7 @@ export default function DashboardOrder() {
                       type="tel"
                       value={saspayPhone}
                       onChange={(e) => setSaspayPhone(e.target.value)}
-                      placeholder="97 00 11 22"
+                      placeholder="01 97 00 11 22"
                       className="w-full pl-14 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
                   </div>
