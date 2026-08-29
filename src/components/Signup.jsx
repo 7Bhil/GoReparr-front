@@ -28,18 +28,17 @@ export default function Signup() {
     let timer
     if (showSuccess) {
       timer = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer)
-            navigate('/dashboard')
-            return 0
-          }
-          return prev - 1
-        })
+        setCountdown((prev) => prev - 1)
       }, 1000)
     }
     return () => clearInterval(timer)
-  }, [showSuccess, navigate])
+  }, [showSuccess])
+
+  useEffect(() => {
+    if (showSuccess && countdown <= 0) {
+      navigate('/dashboard')
+    }
+  }, [showSuccess, countdown, navigate])
 
   const totalSteps = 4
 
@@ -149,7 +148,7 @@ export default function Signup() {
 
   const getCommunes = () => {
     const selectedDept = getSelectedDepartment()
-    return selectedDept ? selectedDept.communes : []
+    return selectedDept ? Array.from(new Set(selectedDept.communes)) : []
   }
 
   const progress = (step / totalSteps) * 100

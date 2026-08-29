@@ -119,8 +119,8 @@ export default function DashboardBecomeArtisan() {
     '24h/24 & 7j/7 (Urgences)'
   ]
 
-  // Flatten all communes for the city dropdown
-  const allBeninCities = beninData.departments.flatMap(d => d.communes).sort()
+  // Flatten all communes for the city dropdown (Deduplicated)
+  const allBeninCities = Array.from(new Set(beninData.departments.flatMap(d => d.communes))).sort()
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -555,12 +555,48 @@ export default function DashboardBecomeArtisan() {
 
                 {/* Upload CNI / IFU / Attestation */}
                 <div className="pt-2">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Pièce d'Identité (CNI / IFU / Attestation) *</label>
-                  <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center bg-slate-50 hover:bg-orange-50/20 transition-colors cursor-pointer">
-                    <Upload className="w-8 h-8 text-orange-500 mx-auto mb-2" />
-                    <p className="text-xs font-bold text-slate-700">Glissez-déposez votre CNI ou N° IFU fiscal</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">PDF, JPG ou PNG (Taille max 10 Mo)</p>
-                  </div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Pièce d'Identité ou Attestation Pro (CNI, Photo, IFU) <span className="text-orange-500">*</span>
+                  </label>
+                  
+                  {!cniFile ? (
+                    <label className="border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/30 hover:bg-orange-50/60 rounded-2xl p-6 text-center transition-colors cursor-pointer block group">
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            setCniFile(e.target.files[0])
+                          }
+                        }}
+                        className="hidden"
+                      />
+                      <Upload className="w-8 h-8 text-orange-500 mx-auto mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-slate-900">Cliquez ou glissez votre pièce d'identité / photo</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Formats acceptés : JPG, PNG, WEBP, PDF (Max 10 Mo)</p>
+                    </label>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-4 shadow-md">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-12 h-12 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold text-xs shrink-0 border border-orange-500/30">
+                          {cniFile.type.includes('pdf') ? 'PDF' : 'IMG'}
+                        </div>
+                        <div className="truncate">
+                          <p className="text-xs font-extrabold text-white truncate">{cniFile.name}</p>
+                          <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5 font-medium">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Fichier prêt à être envoyé ({(cniFile.size / 1024).toFixed(0)} KB)
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCniFile(null)}
+                        className="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white font-bold text-xs transition-colors shrink-0"
+                      >
+                        Changer
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
