@@ -180,7 +180,11 @@ export default function DashboardOrder() {
     })
 
     if (res.success) {
-      setSaspayTxRef(res.slug || res.transactionId || '')
+      setSaspayTxRef(res.transactionId || res.slug || '')
+      if (res.checkoutUrl) {
+        // Redirection vers le guichet selon la spécification officielle SasPay
+        window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer')
+      }
       setSaspayStatusStep('waiting_pin')
       setSaspayCountdown(30)
     } else {
