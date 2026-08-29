@@ -46,17 +46,80 @@ export default function DashboardLayout() {
     }
   }
 
+  const [dynamicNotifications, setDynamicNotifications] = useState([])
+
   useEffect(() => {
     if (!loading && !token) {
       navigate('/login', { replace: true })
     } else if (token) {
+      // 1. Fetch Orders for counts & notifications
       api.get('/orders')
         .then((data) => {
           const list = Array.isArray(data) ? data : (data?.orders || data?.data || [])
           const inProgress = list.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length
           setInProgressCount(inProgress)
+
+          // Build dynamic order notifications
+          const orderNotifs = list.slice(0, 3).map((o) => ({
+            id: `ord-${o.id}`,
+            title: `Intervention #${o.id} — ${o.status === 'en_cours' ? 'En cours' : o.status === 'terminee' ? 'Terminée' : 'Nouvelle commande'}`,
+            description: `${o.title || 'Dépannage GoRéparr'} à ${o.address || 'votre domicile'}.`,
+            time: 'Actif',
+            unread: o.status === 'en_cours',
+            type: o.status === 'terminee' ? 'success' : 'info'
+          }))
+
+          setDynamicNotifications(prev => {
+            const filtered = prev.filter(n => !n.id.toString().startsWith('ord-'))
+            return [...orderNotifs, ...filtered]
+          })
         })
-        .catch(() => {}) // Silent fail for sidebar
+        .catch(() => {})
+
+      // 2. Fetch Artisan Status for application notifications
+      api.get('/artisan/status')
+        .then((res) => {
+          const statusObj = res?.status || res
+          if (statusObj && statusObj.verification_status) {
+            let artNotif = null
+            if (statusObj.verification_status === 'approved') {
+              artNotif = {
+                id: 'artisan-app',
+                title: 'Candidature Artisan Validée ! 🎉',
+                description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été approuvé par l\'administration.',
+                time: 'Récemment',
+                unread: true,
+                type: 'success'
+              }
+            } else if (statusObj.verification_status === 'rejected') {
+              artNotif = {
+                id: 'artisan-rej',
+                title: 'Candidature Artisan Rejetée ❌',
+                description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez resoumettre votre dossier.`,
+                time: 'Récemment',
+                unread: true,
+                type: 'danger'
+              }
+            } else if (statusObj.verification_status === 'pending') {
+              artNotif = {
+                id: 'artisan-pend',
+                title: 'Dossier Artisan en examen ⏳',
+                description: 'Vos 11 critères et pièces d\'identité sont actuellement en cours d\'examen par l\'administration.',
+                time: 'En cours',
+                unread: false,
+                type: 'info'
+              }
+            }
+
+            if (artNotif) {
+              setDynamicNotifications(prev => {
+                const clean = prev.filter(n => !n.id.toString().startsWith('artisan-'))
+                return [artNotif, ...clean]
+              })
+            }
+          }
+        })
+        .catch(() => {})
     }
   }, [token, loading, navigate])
 
@@ -76,33 +139,6 @@ export default function DashboardLayout() {
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Pro' }
   ]
 
-  const mockNotifications = [
-    {
-      id: 1,
-      title: 'Artisan en route',
-      description: 'Pierre M. (Plomberie) arrive dans ~15 minutes.',
-      time: 'Il y a 5 min',
-      unread: true,
-      type: 'info'
-    },
-    {
-      id: 2,
-      title: 'Devis validé',
-      description: 'Votre devis #GR-8840 pour l\'électricité a été approuvé.',
-      time: 'Il y a 1 heure',
-      unread: true,
-      type: 'success'
-    },
-    {
-      id: 3,
-      title: 'Intervention terminée',
-      description: 'Merci d\'avoir évalué la prestation de Marc D.',
-      time: 'Hier, 14:30',
-      unread: false,
-      type: 'neutral'
-    }
-  ]
-
   const isActive = (path) => {
     return location.pathname === path
   }
@@ -118,120 +154,84 @@ export default function DashboardLayout() {
       )}
 
       {/* Sidebar (Desktop & Drawer Mobile) */}
-      <aside 
-        className={`
-          fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
-          transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        `}
-      >
-        <div>
-          {/* Logo Section */}
-          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
-            <Link to="/dashboard" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
-                <Wrench className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
-                  GoRéparr <span className="text-xs px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 font-semibold border border-orange-500/30">PRO</span>
-                </span>
-                <p className="text-[11px] text-slate-400 font-medium">Plateforme d'artisans certifiés</p>
-              </div>
-            </Link>
-            <button 
-              onClick={() => setSidebarOpen(false)}
-              className="md:hidden text-slate-400 hover:text-white p-1"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-
-          {/* Service Guarantee Badge */}
-          <div className="mx-4 mt-5 p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <ShieldCheck className="w-5 h-5" />
+      <aside className={`
+        fixed md:static inset-y-0 left-0 z-50
+        w-72 bg-[#0F172A] text-slate-300 flex flex-col justify-between
+        transition-transform duration-300 ease-in-out
+        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+        shadow-2xl md:shadow-none border-r border-slate-800
+      `}>
+        {/* Top Logo Header */}
+        <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
+          <Link to="/dashboard" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center text-white shadow-lg shadow-orange-500/30 group-hover:scale-105 transition-transform">
+              <Wrench className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-slate-200">Garantie Intervention</p>
-              <p className="text-[11px] text-slate-400">Artisans vérifiés & assurés</p>
+              <span className="font-black text-lg text-white tracking-wider block">GoRéparr</span>
+              <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest">Espace Client</span>
             </div>
-          </div>
+          </Link>
 
-          {/* Mode Switcher Banner for Artisan Account */}
-          {(user?.role === 'artisan' || user?.role === 'admin') && (
-            <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white shadow-lg space-y-2 text-left">
-              <div>
-                <p className="text-xs font-black flex items-center gap-1.5">
-                  <Briefcase className="w-4 h-4" /> Mode Artisan Actif
-                </p>
-                <p className="text-[10px] text-orange-100 mt-0.5">Accédez à votre radar de dépannage et solde pro.</p>
-              </div>
-              <Link 
-                to="/artisans"
-                onClick={() => setSidebarOpen(false)}
-                className="w-full block text-center py-1.5 rounded-xl bg-white text-orange-600 font-extrabold text-xs hover:bg-orange-50 transition-colors shadow-sm"
-              >
-                Basculeur en Mode Pro ➔
-              </Link>
-            </div>
-          )}
-
-          {/* Navigation Items */}
-          <nav className="px-4 mt-6 space-y-1.5">
-            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Menu Principal</p>
-            {navItems.map((item) => {
-              const active = isActive(item.path)
-              const Icon = item.icon
-
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`
-                    flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all
-                    ${active
-                      ? 'bg-slate-800 text-orange-400 font-semibold border-l-4 border-orange-500 pl-3 shadow-inner'
-                      : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'
-                    }
-                  `}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 ${active ? 'text-orange-400' : 'text-slate-400'}`} />
-                    <span>{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      active ? 'bg-orange-500/20 text-orange-400' : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              )
-            })}
-          </nav>
+          <button 
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* Sidebar Footer */}
-        <div className="p-4 border-t border-slate-800/80 bg-slate-900/50 shrink-0 mt-auto">
-          <div className="flex items-center justify-between p-2 rounded-xl bg-slate-800/40">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-slate-700 to-slate-600 flex items-center justify-center font-bold text-white text-sm shadow">
+        {/* Navigation items */}
+        <div className="px-4 py-6 space-y-1 flex-1 overflow-y-auto">
+          <p className="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Menu Principal</p>
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = isActive(item.path)
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => setSidebarOpen(false)}
+                className={`
+                  flex items-center justify-between px-4 py-3 rounded-2xl font-semibold text-xs transition-all duration-200 group
+                  ${active 
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-500/25' 
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+                  }
+                `}
+              >
+                <div className="flex items-center gap-3">
+                  <Icon className={`w-4 h-4 transition-transform group-hover:scale-110 ${active ? 'text-white' : 'text-slate-400'}`} />
+                  <span>{item.label}</span>
+                </div>
+                {item.badge && (
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                    active ? 'bg-white/20 text-white' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                  }`}>
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            )
+          })}
+        </div>
+
+        {/* User Card Footer */}
+        <div className="p-4 border-t border-slate-800/80 bg-slate-900/40">
+          <div className="p-3 rounded-2xl bg-slate-800/50 border border-slate-700/50 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <div className="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 font-bold text-xs flex items-center justify-center border border-orange-500/30 shrink-0">
                 {userInitials}
               </div>
-              <div className="text-left">
-                <p className="text-xs font-semibold text-slate-100">{userName}</p>
-                <p className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Client Particulier
-                </p>
+              <div className="truncate">
+                <p className="text-xs font-bold text-white truncate">{userName}</p>
+                <p className="text-[10px] text-slate-400 truncate">{userEmail}</p>
               </div>
             </div>
             <button 
-              onClick={() => navigate('/login')}
-              title="Déconnexion"
-              className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+              onClick={handleLogout}
+              title="Se déconnecter"
+              className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-xl transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -239,42 +239,25 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
-      {/* Main Content Wrapper */}
-      <div className="flex-1 md:ml-72 flex flex-col min-w-0 min-h-screen">
-        {/* Top Header */}
-        <header className="h-20 bg-white border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-          <div className="flex items-center gap-4">
-            <button
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        
+        {/* Top Navbar */}
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 px-4 sm:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button 
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none"
+              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100"
             >
               <Menu className="w-6 h-6" />
             </button>
-
-            {/* Search Bar */}
-            <div className="hidden sm:flex items-center relative w-72 md:w-96">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5" />
-              <input
-                type="text"
-                placeholder="Rechercher un service, artisan, commande..."
-                className="w-full pl-10 pr-12 py-2 text-sm bg-slate-100/70 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
-              />
-              <span className="absolute right-3 text-[10px] font-mono font-semibold text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded shadow-2xs">⌘K</span>
+            <div>
+              <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">Espace Membre GoRéparr</h2>
+              <p className="text-[11px] text-slate-500 hidden sm:block">Trouvez rapidement un artisan certifié au Bénin</p>
             </div>
           </div>
 
-          {/* Right Header Controls */}
           <div className="flex items-center gap-3">
-            {/* Mode Switcher for Artisans & Admins */}
-            {(user?.role === 'artisan' || user?.role === 'admin') && (
-              <Link to="/artisans">
-                <button className="flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl text-xs font-black transition-all shadow-md">
-                  <Briefcase className="w-4 h-4 text-white" />
-                  <span>Espace Artisan ➔</span>
-                </button>
-              </Link>
-            )}
-
             {/* Quick Action Button */}
             <Link to="/dashboard/order">
               <button className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-all shadow-sm">
@@ -294,7 +277,9 @@ export default function DashboardLayout() {
                 }`}
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-orange-500 rounded-full ring-2 ring-white"></span>
+                {dynamicNotifications.length > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-orange-500 rounded-full ring-2 ring-white"></span>
+                )}
               </button>
 
               {/* Notification Popover */}
@@ -303,28 +288,34 @@ export default function DashboardLayout() {
                   <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <h3 className="font-semibold text-slate-900 text-sm">Notifications</h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">2 nouvelles</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                        {dynamicNotifications.length}
+                      </span>
                     </div>
-                    <button className="text-[11px] text-orange-600 hover:underline font-medium">Tout marquer comme lu</button>
+                    <button onClick={() => setNotificationsOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-600 font-medium">Fermer</button>
                   </div>
-                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                    {mockNotifications.map((notif) => (
-                      <div key={notif.id} className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${notif.unread ? 'bg-orange-50/30' : ''}`}>
-                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                          notif.type === 'info' ? 'bg-blue-100 text-blue-600' :
-                          notif.type === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          {notif.type === 'info' ? <Clock className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-                        </div>
-                        <div className="flex-1 text-left">
-                          <div className="flex items-center justify-between">
-                            <p className="text-xs font-semibold text-slate-900">{notif.title}</p>
-                            <span className="text-[10px] text-slate-400">{notif.time}</span>
+                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto text-left">
+                    {dynamicNotifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-400">Aucune notification récents.</div>
+                    ) : (
+                      dynamicNotifications.map((notif) => (
+                        <div key={notif.id} className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${notif.unread ? 'bg-orange-50/30' : ''}`}>
+                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                            notif.type === 'danger' ? 'bg-red-100 text-red-600' :
+                            notif.type === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'
+                          }`}>
+                            {notif.type === 'danger' ? <AlertTriangle className="w-4 h-4" /> : notif.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
                           </div>
-                          <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                          <div className="flex-1 text-left">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-bold text-slate-900">{notif.title}</p>
+                              <span className="text-[10px] text-slate-400">{notif.time}</span>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                   <div className="pt-2 px-4 border-t border-slate-100 text-center">
                     <Link to="/dashboard/orders" onClick={() => setNotificationsOpen(false)} className="text-xs text-slate-600 hover:text-slate-900 font-medium">
