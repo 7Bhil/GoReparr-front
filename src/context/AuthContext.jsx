@@ -53,7 +53,12 @@ export function AuthProvider({ children }) {
       }
       return data
     } catch (err) {
-      if ((loginInput === 'admin' || loginInput === 'admin@goreparr.bj') && password === 'admin123') {
+      // Only use mock fallback if the backend is completely unreachable (network error)
+      // NOT if the API returns a real 401/422 (wrong credentials)
+      const isNetworkError = !err.status // no HTTP status = network-level failure
+      const isAdminCredentials = (loginInput === 'admin' || loginInput === 'admin@goreparr.bj') && password === 'admin123'
+
+      if (isNetworkError && isAdminCredentials) {
         const mockAdminUser = {
           id: 1,
           name: 'Super Administrateur',
@@ -62,6 +67,7 @@ export function AuthProvider({ children }) {
         }
         setToken('mock_admin_sanctum_token')
         setUser(mockAdminUser)
+        console.warn('[AuthContext] Backend inaccessible — mode démo admin activé.')
         return { success: true, user: mockAdminUser, access_token: 'mock_admin_sanctum_token' }
       }
       throw err
