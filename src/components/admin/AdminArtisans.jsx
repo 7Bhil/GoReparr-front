@@ -6,7 +6,9 @@ import {
   FileText, 
   MapPin, 
   Search, 
-  UserCheck
+  UserCheck,
+  ExternalLink,
+  UserX
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -52,7 +54,17 @@ export default function AdminArtisans() {
       setShowRejectForm(false)
       fetchArtisans()
     } catch (err) {
-      console.error('Error approving artisan:', err)
+      alert(err.message || "Erreur lors de l'approbation du dossier.")
+    }
+  }
+
+  const handleDemoteArtisan = async (artisanId) => {
+    if (!window.confirm("Êtes-vous sûr de vouloir rétrograder cet artisan au statut Client ?")) return
+    try {
+      await api.post(`/admin/artisans/${artisanId}/demote`)
+      fetchArtisans()
+    } catch (err) {
+      alert(err.message || "Erreur lors de la rétrogradation.")
     }
   }
 
@@ -216,6 +228,7 @@ export default function AdminArtisans() {
                     <th className="p-4">Note & Avis</th>
                     <th className="p-4">Interventions réalisées</th>
                     <th className="p-4">Statut</th>
+                    <th className="p-4 text-right">Actions Moderation</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -240,6 +253,16 @@ export default function AdminArtisans() {
                         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1 w-fit">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Certifié & Actif
                         </span>
+                      </td>
+                      <td className="p-4 text-right">
+                        <button
+                          onClick={() => handleDemoteArtisan(artisan.id)}
+                          className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl font-bold text-[11px] transition-all flex items-center gap-1.5 ml-auto"
+                          title="Rétrograder cet artisan au rôle client"
+                        >
+                          <UserX className="w-3.5 h-3.5" />
+                          <span>Rétrograder en Client</span>
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -343,8 +366,9 @@ export default function AdminArtisans() {
                       <p className="text-[11px] text-orange-700 mt-0.5">Cliquer pour consulter la pièce jointe originale</p>
                     </div>
                   </div>
-                  <span className="px-3 py-1 bg-orange-500 text-white font-bold text-[10px] rounded-lg shadow-xs">
-                    Ouvrir ↗
+                  <span className="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs rounded-xl shadow-sm flex items-center gap-1.5">
+                    <span>Ouvrir</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </span>
                 </a>
               ) : (

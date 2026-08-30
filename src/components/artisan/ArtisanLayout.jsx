@@ -57,13 +57,25 @@ export default function ArtisanLayout() {
   }
 
   useEffect(() => {
-    if (!loading) {
-      if (!token) {
-        navigate('/login', { replace: true })
-      } else if (user && user.role !== 'artisan' && user.role !== 'admin') {
-        // Non-artisan clients navigating to artisan space get safely redirected to /dashboard
-        navigate('/dashboard', { replace: true })
-      }
+    if (!loading && token) {
+      api.get('/artisan/status')
+        .then((res) => {
+          const statusObj = res.status || res
+          if (res.artisan) {
+            setArtisan(res.artisan)
+            setIsOnline(Boolean(res.artisan.is_available))
+          }
+          if (user && user.role !== 'artisan' && user.role !== 'admin' && statusObj?.verification_status !== 'approved') {
+            navigate('/dashboard', { replace: true })
+          }
+        })
+        .catch(() => {
+          if (user && user.role !== 'artisan' && user.role !== 'admin') {
+            navigate('/dashboard', { replace: true })
+          }
+        })
+    } else if (!loading && !token) {
+      navigate('/login', { replace: true })
     }
   }, [token, user, loading, navigate])
 
@@ -115,7 +127,7 @@ export default function ArtisanLayout() {
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <aside 
         className={`
-          fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
+          fixed md:sticky top-0 h-screen z-50 shrink-0 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
           transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}

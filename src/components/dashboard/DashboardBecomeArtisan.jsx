@@ -23,10 +23,13 @@ import {
 } from 'lucide-react'
 import { beninData } from '@/data/benin'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
 
 export default function DashboardBecomeArtisan() {
+  const { user } = useAuth()
   const [currentStep, setCurrentStep] = useState(1)
   const [applicationSubmitted, setApplicationSubmitted] = useState(false)
+  const [artisanStatus, setArtisanStatus] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [cniFile, setCniFile] = useState(null)
@@ -50,11 +53,25 @@ export default function DashboardBecomeArtisan() {
   const [errors, setErrors] = useState({})
 
   useEffect(() => {
-    // Check if artisan status already submitted
+    // 1. Auto-fill phone into WhatsApp and MoMo if available
+    if (user?.phone) {
+      const formattedPhone = user.phone.replace('+229', '').trim()
+      setFormData(prev => ({
+        ...prev,
+        whatsapp: prev.whatsapp || formattedPhone,
+        momoNumber: prev.momoNumber || formattedPhone
+      }))
+    }
+
+    // 2. Check if artisan status already submitted
     api.get('/artisan/status')
       .then((res) => {
-        if (res.has_artisan_profile) {
-          setApplicationSubmitted(true)
+        const statusObj = res.status || res
+        setArtisanStatus(statusObj)
+        if (res.has_artisan_profile || statusObj?.verification_status) {
+          if (statusObj.verification_status !== 'rejected') {
+            setApplicationSubmitted(true)
+          }
           if (res.artisan) {
             setFormData(prev => ({
               ...prev,
@@ -77,7 +94,7 @@ export default function DashboardBecomeArtisan() {
       .catch(() => {
         // Ignored error if user not logged in or not an artisan yet
       })
-  }, [])
+  }, [user])
 
   const officialDomains = [
     {
@@ -147,6 +164,12 @@ export default function DashboardBecomeArtisan() {
       }
       if (!formData.momoNumber.trim()) {
         newErrors.momoNumber = 'Numéro Mobile Money obligatoire pour recevoir vos paiements'
+      }
+    }
+
+    if (currentStep === 3) {
+      if (!cniFile) {
+        newErrors.cniFile = "La pièce d'identité (CNI / Photo / Attestation) est obligatoire pour valider votre dossier."
       }
     }
 
@@ -597,6 +620,11 @@ export default function DashboardBecomeArtisan() {
                       </button>
                     </div>
                   )}
+                  {errors.cniFile && (
+                    <p className="text-red-500 text-[11px] mt-2 font-extrabold flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-500" /> {errors.cniFile}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -629,21 +657,49 @@ export default function DashboardBecomeArtisan() {
 
         </div>
       ) : (
-        /* SUCCESS CONFIRMATION RECAP CARD (Displaying all 11 fields) */
+        /* SUCCESS / STATUS CARD (Approved or Pending) */
         <div className="bg-white p-8 sm:p-10 rounded-3xl border border-slate-200/80 shadow-xl space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <div className="w-20 h-20 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center ring-8 ring-amber-50">
-            <Clock className="w-10 h-10 animate-pulse" />
-          </div>
+          {(artisanStatus?.verification_status === 'approved' || user?.role === 'artisan') ? (
+            <div className="text-center space-y-4">
+              <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
 
-          <div className="text-center">
-            <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-              Dossier #ART-2026- Benin-489
-            </span>
-            <h2 className="text-2xl font-black text-slate-900 mt-3">Dossier Artisan Transmis avec Succès !</h2>
-            <p className="text-xs text-slate-600 max-w-md mx-auto mt-1 leading-relaxed">
-              L'administration GoRéparr étudie actuellement vos 11 critères professionnels. Vous recevrez un SMS de confirmation dès validation de votre compte MoMo.
-            </p>
-          </div>
+              <div>
+                <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                  Compte Artisan Approuvé & Certifié
+                </span>
+                <h2 className="text-2xl font-black text-slate-900 mt-3">Votre compte Artisan est Actif !</h2>
+                <p className="text-xs text-slate-600 max-w-md mx-auto mt-1 leading-relaxed">
+                  Félicitations, l'administration a validé votre dossier d'artisan certifié GoRéparr. Vous pouvez dès à présent accéder à votre tableau de bord Pro pour recevoir des demandes d'intervention et gérer vos gains.
+                </p>
+              </div>
+
+              <a 
+                href="/artisans" 
+                className="inline-flex items-center gap-2 px-8 py-3.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-orange-500/25 transition-all"
+              >
+                <span>Accéder à mon Espace Pro (Artisan)</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            </div>
+          ) : (
+            <div className="text-center space-y-2">
+              <div className="w-20 h-20 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center ring-8 ring-amber-50">
+                <Clock className="w-10 h-10 animate-pulse" />
+              </div>
+
+              <div>
+                <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                  Dossier en cours d'examen par l'Admin
+                </span>
+                <h2 className="text-2xl font-black text-slate-900 mt-3">Dossier Artisan Transmis avec Succès !</h2>
+                <p className="text-xs text-slate-600 max-w-md mx-auto mt-1 leading-relaxed">
+                  L'administration GoRéparr étudie actuellement vos 11 critères professionnels. Dès validation, vous recevrez une notification sur votre espace et votre compte sera promu.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Detailed 11-field recap card */}
           <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">

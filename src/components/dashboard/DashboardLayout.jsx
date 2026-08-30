@@ -126,6 +126,7 @@ export default function DashboardLayout() {
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount} en cours` : null },
+    { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
     { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: null },
     { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan', badge: 'Pro' }
@@ -134,9 +135,9 @@ export default function DashboardLayout() {
   const mobileNavItems = [
     { path: '/dashboard', icon: Home, label: 'Accueil' },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Commandes' },
+    { path: '/dashboard/directory', icon: Search, label: 'Annuaire' },
     { path: '/dashboard/order', icon: Wrench, label: 'Commander' },
     { path: '/dashboard/profile', icon: User, label: 'Profil' },
-    { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Pro' }
   ]
 
   const isActive = (path) => {
@@ -155,7 +156,7 @@ export default function DashboardLayout() {
 
       {/* Sidebar (Desktop & Drawer Mobile) */}
       <aside className={`
-        fixed md:static inset-y-0 left-0 z-50
+        fixed md:sticky top-0 h-screen z-50 shrink-0
         w-72 bg-[#0F172A] text-slate-300 flex flex-col justify-between
         transition-transform duration-300 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
@@ -183,6 +184,22 @@ export default function DashboardLayout() {
 
         {/* Navigation items */}
         <div className="px-4 py-6 space-y-1 flex-1 overflow-y-auto">
+          {(user?.role === 'artisan' || user?.role === 'admin') && (
+            <div className="mb-4 p-3 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg space-y-2 text-left">
+              <p className="text-xs font-black flex items-center gap-1.5">
+                <Briefcase className="w-4 h-4" /> Mode Artisan Actif
+              </p>
+              <p className="text-[10px] text-emerald-100">Votre compte artisan est validé par l'administration.</p>
+              <Link 
+                to="/artisans"
+                onClick={() => setSidebarOpen(false)}
+                className="w-full block text-center py-1.5 rounded-xl bg-white text-teal-800 font-extrabold text-xs hover:bg-emerald-50 transition-colors shadow-sm"
+              >
+                Accéder à l'Espace Pro ➔
+              </Link>
+            </div>
+          )}
+
           <p className="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Menu Principal</p>
           {navItems.map((item) => {
             const Icon = item.icon
@@ -258,6 +275,15 @@ export default function DashboardLayout() {
           </div>
 
           <div className="flex items-center gap-3">
+            {(user?.role === 'artisan' || user?.role === 'admin') && (
+              <Link to="/artisans">
+                <button className="flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-black transition-all shadow-md">
+                  <Briefcase className="w-4 h-4 text-white" />
+                  <span className="hidden sm:inline">Espace Artisan ➔</span>
+                </button>
+              </Link>
+            )}
+
             {/* Quick Action Button */}
             <Link to="/dashboard/order">
               <button className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-all shadow-sm">

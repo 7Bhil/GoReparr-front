@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { 
   Wrench, 
@@ -12,52 +12,123 @@ import {
   Bell, 
   Settings, 
   TrendingUp, 
-  TrendingDown, 
   MapPin, 
   Search, 
   LogOut,
-  ChevronRight,
-  AlertTriangle,
   CheckCircle2,
-  Clock
+  XCircle,
+  Clock,
+  Loader2,
+  ArrowUpRight,
+  ArrowDownLeft,
+  FileText,
+  ShieldAlert,
+  X
 } from 'lucide-react'
+import { api } from '@/services/api'
 
 export default function AdminDashboard() {
   const [activeMenu, setActiveMenu] = useState('dashboard')
+  const [stats, setStats] = useState(null)
+  const [payouts, setPayouts] = useState([])
+  const [transactions, setTransactions] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [actionLoading, setActionLoading] = useState(null)
+  const [rejectModal, setRejectModal] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   const sidebarItems = [
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-    { id: 'orders', label: 'Commandes', icon: ShoppingBag },
-    { id: 'artisans', label: 'Artisans', icon: UserCheck },
-    { id: 'users', label: 'Utilisateurs', icon: Users },
-    { id: 'services', label: 'Services', icon: Layers },
-    { id: 'payments', label: 'Paiements', icon: CreditCard },
-    { id: 'reviews', label: 'Avis', icon: Star },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'settings', label: 'Paramètres', icon: Settings },
+    { id: 'payments', label: 'Demandes de Virement (MoMo)', icon: CreditCard },
+    { id: 'transactions', label: 'Journal des Transactions', icon: FileText },
+    { id: 'artisans', label: 'Candidatures Artisans', icon: UserCheck },
+    { id: 'users', label: 'Utilisateurs & Clients', icon: Users },
   ]
 
-  const kpis = [
-    { label: 'Commandes aujourd\'hui', value: '128', change: '+12% vs hier', isUp: true, color: 'text-blue-600', bgColor: 'bg-blue-50 border-blue-100' },
-    { label: 'Artisans actifs', value: '356', change: '+8% vs hier', isUp: true, color: 'text-emerald-600', bgColor: 'bg-emerald-50 border-emerald-100' },
-    { label: 'Utilisateurs', value: '2 458', change: '+15% vs hier', isUp: true, color: 'text-purple-600', bgColor: 'bg-purple-50 border-purple-100' },
-    { label: 'Revenus aujourd\'hui', value: '487 500 FCFA', change: '+10% vs hier', isUp: true, color: 'text-orange-600', bgColor: 'bg-orange-50 border-orange-100' }
-  ]
+  useEffect(() => {
+    fetchDashboardStats()
+  }, [])
 
-  const recentActivity = [
-    { title: 'Nouvelle commande', desc: 'Dépannage Moto - Akpakpa', time: '10:30', type: 'order' },
-    { title: 'Artisan connecté', desc: 'Koffi A. Marius', time: '10:25', type: 'user' },
-    { title: 'Paiement reçu', desc: 'Commande #GR4578', time: '10:20', type: 'payment' },
-    { title: 'Nouvel utilisateur inscrit', desc: 'Paul Hounkpatin', time: '10:15', type: 'user' },
-    { title: 'Avis ajouté', desc: 'Dépannage Auto ★★★★★', time: '10:10', type: 'review' }
-  ]
+  useEffect(() => {
+    if (activeMenu === 'payments') {
+      fetchPayouts()
+    } else if (activeMenu === 'transactions') {
+      fetchTransactions()
+    }
+  }, [activeMenu])
 
-  const notifications = [
-    { title: 'Nouvelle commande reçue', time: 'Il y a 2 min', type: 'info' },
-    { title: 'Artisan en retard', desc: 'Vérifier la commande #GR4567', time: 'Il y a 15 min', type: 'alert' },
-    { title: 'Paiement échoué', desc: 'Commande #GR4566', time: 'Il y a 30 min', type: 'warning' },
-    { title: 'Nouveau message', desc: 'De Koffi A. Marius', time: 'Il y a 45 min', type: 'info' }
-  ]
+  const fetchDashboardStats = async () => {
+    try {
+      const res = await api.get('/admin/stats')
+      if (res && res.data) {
+        setStats(res.data)
+      } else if (res && res.financials) {
+        setStats(res)
+      }
+    } catch (err) {
+      console.error('Error fetching admin stats:', err)
+    }
+  }
+
+  const fetchPayouts = async () => {
+    setLoading(true)
+    try {
+      const res = await api.get('/admin/payouts')
+      const list = Array.isArray(res) ? res : (res?.data || [])
+      setPayouts(list)
+    } catch (err) {
+      console.error('Error fetching payouts:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchTransactions = async () => {
+    setLoading(true)
+    try {
+      const res = await api.get('/admin/transactions')
+      const list = Array.isArray(res) ? res : (res?.data || [])
+      setTransactions(list)
+    } catch (err) {
+      console.error('Error fetching transactions:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleApprovePayout = async (payoutId) => {
+    setActionLoading(payoutId)
+    try {
+      const res = await api.post(`/admin/payouts/${payoutId}/approve`)
+      alert(res.message || 'Demande de virement approuvée avec succès !')
+      fetchPayouts()
+      fetchDashboardStats()
+    } catch (err) {
+      alert(err.message || 'Erreur lors de la validation du virement.')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const handleRejectPayout = async (e) => {
+    e.preventDefault()
+    if (!rejectModal) return
+    setActionLoading(rejectModal.id)
+    try {
+      const res = await api.post(`/admin/payouts/${rejectModal.id}/reject`, {
+        reason: rejectReason || 'Solde ou coordonnées invalides.'
+      })
+      alert(res.message || 'Demande de virement refusée.')
+      setRejectModal(null)
+      setRejectReason('')
+      fetchPayouts()
+      fetchDashboardStats()
+    } catch (err) {
+      alert(err.message || 'Erreur lors du refus.')
+    } finally {
+      setActionLoading(null)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 text-left font-sans antialiased">
@@ -97,13 +168,6 @@ export default function AdminDashboard() {
                     <Icon className={`w-4 h-4 ${active ? 'text-orange-400' : 'text-slate-400'}`} />
                     <span>{item.label}</span>
                   </div>
-                  {item.badge && (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      active ? 'bg-orange-500/20 text-orange-400' : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {item.badge}
-                    </span>
-                  )}
                 </button>
               )
             })}
@@ -124,18 +188,11 @@ export default function AdminDashboard() {
         
         {/* Top Navbar */}
         <header className="h-20 bg-white border-b border-slate-200/80 px-8 flex items-center justify-between sticky top-0 z-30">
-          <h1 className="text-xl font-extrabold text-slate-900">TABLEAU DE BORD ADMINISTRATEUR</h1>
+          <h1 className="text-xl font-extrabold text-slate-900 uppercase">
+            SUPERVISION ADMINISTRATEUR & VOLET FINANCIER
+          </h1>
           
           <div className="flex items-center gap-4">
-            <div className="relative w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-              <input
-                type="text"
-                placeholder="Rechercher..."
-                className="w-full pl-9 pr-4 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none"
-              />
-            </div>
-
             <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
               <div className="w-9 h-9 rounded-xl bg-orange-500 text-white font-bold text-xs flex items-center justify-center">
                 AD
@@ -151,140 +208,304 @@ export default function AdminDashboard() {
         {/* Page Content */}
         <main className="p-8 space-y-8 max-w-7xl w-full mx-auto">
           
-          {/* Top KPI Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {kpis.map((kpi, idx) => (
-              <div key={idx} className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                <span className="text-xs font-semibold text-slate-500">{kpi.label}</span>
-                <p className="text-2xl font-extrabold text-slate-900 mt-2">{kpi.value}</p>
-                <p className="text-xs font-semibold text-emerald-600 mt-1 flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>{kpi.change}</span>
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* Charts & Map Grid Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            {/* Evolution des commandes (Line Chart simulation) */}
-            <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900 text-sm">Évolution des commandes</h3>
-                <span className="text-xs text-slate-400 font-semibold border px-2 py-1 rounded-lg">7 jours ▼</span>
-              </div>
-              
-              <div className="h-40 flex items-end justify-between pt-6 px-2 border-b border-slate-100">
-                {[
-                  { day: 'Lun', val: '40%' },
-                  { day: 'Mar', val: '65%' },
-                  { day: 'Mer', val: '35%' },
-                  { day: 'Jeu', val: '80%' },
-                  { day: 'Ven', val: '50%' },
-                  { day: 'Sam', val: '95%' },
-                  { day: 'Dim', val: '75%' }
-                ].map((item, idx) => (
-                  <div key={idx} className="flex flex-col items-center gap-2 flex-1">
-                    <div className="w-full max-w-[20px] bg-gradient-to-t from-orange-500 to-amber-400 rounded-t-lg transition-all" style={{ height: item.val }}></div>
-                    <span className="text-[10px] text-slate-400 font-bold">{item.day}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Répartition par service (Donut Chart simulation) */}
-            <div className="lg:col-span-3 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <h3 className="font-bold text-slate-900 text-sm">Répartition par service</h3>
-              
-              <div className="space-y-2 text-xs">
-                {[
-                  { name: 'Dépannage Moto', pct: '35%', color: 'bg-orange-500' },
-                  { name: 'Dépannage Auto', pct: '20%', color: 'bg-blue-500' },
-                  { name: 'Électricien', pct: '15%', color: 'bg-amber-500' },
-                  { name: 'Plomberie', pct: '10%', color: 'bg-cyan-500' },
-                  { name: 'Ménage', pct: '10%', color: 'bg-purple-500' },
-                  { name: 'Autres', pct: '10%', color: 'bg-slate-400' }
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2.5 h-2.5 rounded-full ${item.color}`}></span>
-                      <span className="text-slate-600 font-medium">{item.name}</span>
-                    </div>
-                    <span className="font-bold text-slate-900">{item.pct}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Carte des interventions (Porto-Novo Cluster Map Simulation) */}
-            <div className="lg:col-span-4 bg-slate-900 rounded-3xl p-6 border border-slate-800 shadow-lg text-white space-y-4 relative overflow-hidden flex flex-col justify-between">
-              <h3 className="font-bold text-white text-sm">Carte des interventions</h3>
-              
-              <div className="relative h-40 bg-slate-800/80 rounded-2xl border border-slate-700 flex items-center justify-center p-4">
-                <span className="text-xs font-bold text-orange-400 absolute top-3 left-3 flex items-center gap-1">
-                  <MapPin className="w-4 h-4" /> Porto-Novo
-                </span>
-                
-                {/* Cluster pins */}
-                <div className="absolute top-8 left-12 w-8 h-8 rounded-full bg-orange-500/80 text-white font-bold text-xs flex items-center justify-center ring-4 ring-orange-500/30">
-                  18
+          {/* TAB 1: DASHBOARD OVERVIEW */}
+          {activeMenu === 'dashboard' && (
+            <div className="space-y-8">
+              {/* Top KPI Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <span className="text-xs font-semibold text-slate-500">Volume Total des Ventes (GMV)</span>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-2">
+                    {stats ? `${stats.financials.gmv_total.toLocaleString()} FCFA` : '...'}
+                  </p>
+                  <p className="text-xs font-semibold text-emerald-600 mt-1 flex items-center gap-1">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>Commandes validées</span>
+                  </p>
                 </div>
-                <div className="absolute bottom-6 right-16 w-10 h-10 rounded-full bg-amber-500/80 text-white font-bold text-xs flex items-center justify-center ring-4 ring-amber-500/30">
-                  31
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <span className="text-xs font-semibold text-slate-500">Commissions Net (15% GoRéparr)</span>
+                  <p className="text-2xl font-extrabold text-orange-600 mt-2">
+                    {stats ? `${stats.financials.net_commission_goreparr.toLocaleString()} FCFA` : '...'}
+                  </p>
+                  <p className="text-xs font-semibold text-orange-600 mt-1">
+                    Revenu plateforme sécurisé
+                  </p>
                 </div>
-                <div className="absolute top-14 right-10 w-8 h-8 rounded-full bg-orange-500/80 text-white font-bold text-xs flex items-center justify-center ring-4 ring-orange-500/30">
-                  27
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <span className="text-xs font-semibold text-slate-500">Artisans Certifiés & Libres</span>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-2">
+                    {stats ? stats.artisans.approved : '...'}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-400 mt-1">
+                    {stats ? `${stats.artisans.pending} dossiers en attente` : ''}
+                  </p>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                  <span className="text-xs font-semibold text-slate-500">Virements MoMo à traiter</span>
+                  <p className="text-2xl font-extrabold text-amber-600 mt-2">
+                    {stats ? stats.payouts.pending_count : '...'}
+                  </p>
+                  <p className="text-xs font-semibold text-amber-600 mt-1">
+                    {stats ? `${stats.payouts.pending_amount.toLocaleString()} FCFA en attente` : ''}
+                  </p>
                 </div>
               </div>
+
+              {/* Action Banner */}
+              <div className="p-6 rounded-3xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+                <div className="space-y-1">
+                  <h3 className="text-base font-black text-white flex items-center gap-2">
+                    <CreditCard className="w-5 h-5 text-orange-400" /> Gestion des Demandes de Retrait Artisans
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    Validez ou refusez les demandes de virement Mobile Money avec vérification du solde net.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setActiveMenu('payments')}
+                  className="px-6 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all shrink-0"
+                >
+                  Gérer les virements MoMo
+                </button>
+              </div>
             </div>
+          )}
 
-          </div>
-
-          {/* Bottom Feed: Activité récente & Notifications */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            
-            {/* Activité récente */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <h3 className="font-bold text-slate-900 text-sm">Activité récente</h3>
-              <div className="divide-y divide-slate-100">
-                {recentActivity.map((act, idx) => (
-                  <div key={idx} className="py-3 flex items-center justify-between text-xs">
-                    <div>
-                      <p className="font-bold text-slate-900">{act.title}</p>
-                      <p className="text-slate-500">{act.desc}</p>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-mono">{act.time}</span>
+          {/* TAB 2: PAYOUTS MODERATION */}
+          {activeMenu === 'payments' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-lg font-black text-slate-900">Demandes de Virement Mobile Money (MoMo)</h2>
+                    <p className="text-xs text-slate-500">
+                      Validez ou refusez les retraits soumis par les artisans après vérification du solde disponible.
+                    </p>
                   </div>
-                ))}
-              </div>
-            </div>
+                  <button
+                    onClick={fetchPayouts}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs"
+                  >
+                    Rafraîchir
+                  </button>
+                </div>
 
-            {/* Notifications */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-slate-900 text-sm">Notifications</h3>
-                <span className="text-[10px] font-bold text-orange-600 hover:underline cursor-pointer">Tout marquer comme lu</span>
-              </div>
-              <div className="divide-y divide-slate-100">
-                {notifications.map((notif, idx) => (
-                  <div key={idx} className="py-3 flex items-start gap-3 text-xs">
-                    <Bell className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
-                    <div className="flex-1">
-                      <p className="font-bold text-slate-900">{notif.title}</p>
-                      {notif.desc && <p className="text-slate-500">{notif.desc}</p>}
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-mono">{notif.time}</span>
+                {loading ? (
+                  <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
+                    Chargement des demandes de retrait...
                   </div>
-                ))}
+                ) : payouts.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-slate-400">
+                    Aucune demande de virement enregistrée pour le moment.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px]">
+                          <th className="py-3 px-2">Référence</th>
+                          <th className="py-3 px-2">Artisan</th>
+                          <th className="py-3 px-2">Numéro MoMo</th>
+                          <th className="py-3 px-2">Opérateur</th>
+                          <th className="py-3 px-2">Montant</th>
+                          <th className="py-3 px-2">Statut</th>
+                          <th className="py-3 px-2 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 font-semibold">
+                        {payouts.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-50/50">
+                            <td className="py-3.5 px-2 font-mono text-slate-500">{p.payout_ref || `PAY-${p.id}`}</td>
+                            <td className="py-3.5 px-2 font-bold text-slate-900">
+                              {p.artisan?.user?.name || p.artisan?.workshop_name || 'Artisan Partner'}
+                            </td>
+                            <td className="py-3.5 px-2 font-mono text-slate-800">{p.momo_number}</td>
+                            <td className="py-3.5 px-2">
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">
+                                {p.provider || 'MTN / Moov'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-2 font-black text-orange-600">
+                              {Number(p.amount).toLocaleString()} FCFA
+                            </td>
+                            <td className="py-3.5 px-2">
+                              <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
+                                p.status === 'approved' 
+                                  ? 'bg-emerald-100 text-emerald-800' 
+                                  : p.status === 'failed' 
+                                  ? 'bg-red-100 text-red-800' 
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {p.status === 'approved' ? 'Validé' : p.status === 'failed' ? 'Refusé' : 'En attente'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-2 text-right">
+                              {p.status === 'pending' ? (
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={() => handleApprovePayout(p.id)}
+                                    disabled={actionLoading === p.id}
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm flex items-center gap-1"
+                                  >
+                                    {actionLoading === p.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+                                    <span>Valider</span>
+                                  </button>
+                                  <button
+                                    onClick={() => setRejectModal(p)}
+                                    className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-[11px] border border-red-200 flex items-center gap-1"
+                                  >
+                                    <XCircle className="w-3 h-3" />
+                                    <span>Refuser</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 font-mono">Traité</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
+          )}
 
-          </div>
+          {/* TAB 3: TRANSACTIONS AUDIT LOG */}
+          {activeMenu === 'transactions' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-6">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div>
+                  <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-orange-500" /> Journal d'Audit & Traçabilité des Transactions
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Historique chronologique complet des encaissements de prestations et des retraits Mobile Money.
+                  </p>
+                </div>
+                <button
+                  onClick={fetchTransactions}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs"
+                >
+                  Rafraîchir
+                </button>
+              </div>
+
+              {loading ? (
+                <div className="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+                  Chargement du journal d'audit...
+                </div>
+              ) : transactions.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  Aucune transaction enregistrée dans le système.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {transactions.map((trx, idx) => (
+                    <div key={trx.id || idx} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                          trx.type === 'Paiement Client' ? 'bg-emerald-100 text-emerald-600' : 'bg-orange-100 text-orange-600'
+                        }`}>
+                          {trx.type === 'Paiement Client' ? <ArrowDownLeft className="w-5 h-5" /> : <ArrowUpRight className="w-5 h-5" />}
+                        </div>
+
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-slate-400">{trx.reference}</span>
+                            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                              trx.type === 'Paiement Client' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'
+                            }`}>
+                              {trx.type}
+                            </span>
+                          </div>
+                          <p className="text-xs font-extrabold text-slate-900">{trx.description}</p>
+                          <p className="text-[11px] text-slate-500">
+                            Client : <span className="font-bold text-slate-700">{trx.client}</span> • Artisan : <span className="font-bold text-slate-700">{trx.artisan}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right sm:text-right space-y-0.5">
+                        <p className={`text-sm font-black ${trx.type === 'Paiement Client' ? 'text-emerald-600' : 'text-orange-600'}`}>
+                          {trx.gross_amount}
+                        </p>
+                        <p className="text-[10px] font-bold text-slate-400">
+                          Commission : <span className="text-orange-600">{trx.commission}</span> • Statut : <span className="text-slate-700">{trx.status}</span>
+                        </p>
+                        <p className="text-[10px] text-slate-400 font-mono">{trx.date}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
         </main>
 
       </div>
+
+      {/* Modal Rejet Payout */}
+      {rejectModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleRejectPayout} className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-200 text-left space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-red-500" /> Refuser la Demande de Virement
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectModal(null)}
+                className="p-2 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 rounded-2xl bg-red-50 border border-red-100 text-red-800 font-semibold">
+                Vous vous prêtez à refuser la demande de {Number(rejectModal.amount).toLocaleString()} FCFA pour {rejectModal.artisan?.user?.name || 'l\'artisan'}.
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Motif de Rejet</label>
+                <textarea
+                  rows={3}
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Ex: Solde insuffisant, numéro Mobile Money invalide..."
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setRejectModal(null)}
+                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={actionLoading === rejectModal.id}
+                className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-md"
+              >
+                {actionLoading === rejectModal.id ? 'Refus en cours...' : 'Confirmer le Refus'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
     </div>
   )
