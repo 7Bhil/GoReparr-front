@@ -111,6 +111,7 @@ function App() {
           <Route path="services" element={<AdminServices />} />
           <Route path="payments" element={<AdminPayments />} />
           <Route path="complaints" element={<AdminComplaints />} />
+          <Route path="notifications" element={<DashboardNotifications />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
 
