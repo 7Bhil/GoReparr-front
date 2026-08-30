@@ -25,7 +25,7 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { api, getToken } from '@/services/api'
 import logoImg from '@/assets/logo sans bg.png'
-import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
+import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function AdminLayout() {
   const location = useLocation()
@@ -359,7 +359,10 @@ export default function AdminLayout() {
                         <Link 
                           key={notif.id} 
                           to={notif.link || '/go'}
-                          onClick={() => setNotificationsOpen(false)}
+                          onClick={() => {
+                            markNotificationsAsRead([notif.id])
+                            setNotificationsOpen(false)
+                          }}
                           className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 block ${notif.unread ? 'bg-orange-50/20' : ''}`}
                         >
                           <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${

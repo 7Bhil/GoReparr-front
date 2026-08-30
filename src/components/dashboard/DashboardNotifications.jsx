@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api } from '@/services/api'
+import { getReadNotificationIds, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardNotifications() {
   const [activeTab, setActiveTab] = useState('all') // 'all', 'unread', 'orders', 'complaints', 'artisan'
@@ -24,6 +25,7 @@ export default function DashboardNotifications() {
   const fetchNotifications = async () => {
     setLoading(true)
     const list = []
+    const readIds = getReadNotificationIds()
 
     try {
       // 1. Fetch Orders for notifications
@@ -31,13 +33,15 @@ export default function DashboardNotifications() {
       const orders = Array.isArray(ordersRes) ? ordersRes : (ordersRes?.orders || ordersRes?.data || [])
 
       orders.forEach(o => {
+        const id = `order-${o.id}`
+        const defaultUnread = o.status === 'en_cours' || o.status === 'en_attente'
         list.push({
-          id: `ord-${o.id}`,
+          id,
           category: 'orders',
           title: `Commande #${o.order_ref || o.id} — ${o.status === 'en_cours' ? 'En cours d\'intervention' : o.status === 'terminee' ? 'Intervention terminée' : 'Nouvelle commande'}`,
           description: `${o.title || 'Dépannage'} — Statut actuel: ${o.status}.`,
           date: o.created_at || new Date().toISOString(),
-          unread: o.status === 'en_cours' || o.status === 'en_attente',
+          unread: readIds.includes(id) || readIds.includes(`ord-${o.id}`) ? false : defaultUnread,
           type: o.status === 'terminee' ? 'success' : o.status === 'annulee' ? 'danger' : 'info',
           link: `/dashboard/orders`
         })
@@ -48,30 +52,33 @@ export default function DashboardNotifications() {
       const statusObj = artisanRes?.status || artisanRes
       if (statusObj && statusObj.verification_status) {
         if (statusObj.verification_status === 'approved') {
+          const id = 'artisan-app'
           list.push({
-            id: 'artisan-app',
+            id,
             category: 'artisan',
             title: 'Candidature Artisan Approuvée ! 🎉',
             description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été validé par l\'administration.',
             date: statusObj.updated_at || new Date().toISOString(),
-            unread: true,
+            unread: readIds.includes(id) ? false : true,
             type: 'success',
             link: '/artisan'
           })
         } else if (statusObj.verification_status === 'rejected') {
+          const id = 'artisan-rej'
           list.push({
-            id: 'artisan-rej',
+            id,
             category: 'artisan',
             title: 'Candidature Artisan Rejetée ❌',
             description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez mettre à jour vos pièces.`,
             date: statusObj.updated_at || new Date().toISOString(),
-            unread: true,
+            unread: readIds.includes(id) ? false : true,
             type: 'danger',
             link: '/dashboard/become-artisan'
           })
         } else if (statusObj.verification_status === 'pending') {
+          const id = 'artisan-pend'
           list.push({
-            id: 'artisan-pend',
+            id,
             category: 'artisan',
             title: 'Dossier Artisan en cours d\'examen ⏳',
             description: 'Vos pièces et informations professionnelles sont en cours de modération.',
@@ -88,20 +95,22 @@ export default function DashboardNotifications() {
       const complaints = Array.isArray(complaintsRes) ? complaintsRes : (complaintsRes?.data || [])
 
       complaints.forEach(c => {
+        const id = `complaint-${c.id}`
         if (c.admin_response) {
+          const defaultUnread = c.status === 'en_cours' || c.status === 'resolue'
           list.push({
-            id: `cmp-resp-${c.id}`,
+            id,
             category: 'complaints',
             title: `Réponse de l'Administration : "${c.subject}"`,
             description: `Admin : "${c.admin_response}" (Statut: ${c.status})`,
             date: c.responded_at || c.updated_at,
-            unread: c.status === 'en_cours' || c.status === 'resolue',
+            unread: readIds.includes(id) || readIds.includes(`cmp-resp-${c.id}`) ? false : defaultUnread,
             type: c.status === 'resolue' ? 'success' : 'info',
             link: '/dashboard/support'
           })
         } else {
           list.push({
-            id: `cmp-${c.id}`,
+            id,
             category: 'complaints',
             title: `Réclamation transmise — ${c.subject}`,
             description: `Votre réclamation "${c.subject}" est enregistrée. L'équipe GoRéparr vous répondra sous peu.`,
@@ -128,6 +137,8 @@ export default function DashboardNotifications() {
   }, [])
 
   const markAllAsRead = () => {
+    const ids = notifications.map(n => n.id)
+    markNotificationsAsRead(ids)
     setNotifications(prev => prev.map(n => ({ ...n, unread: false })))
   }
 
@@ -282,6 +293,7 @@ export default function DashboardNotifications() {
                   {notif.link && (
                     <Link
                       to={notif.link}
+                      onClick={() => markNotificationsAsRead([notif.id])}
                       className="inline-flex items-center gap-1 mt-2.5 text-xs font-bold text-orange-600 hover:text-orange-700 hover:underline"
                     >
                       Voir les détails <ArrowRight className="w-3.5 h-3.5" />
