@@ -21,6 +21,9 @@ import DashboardOrder from '@/components/dashboard/DashboardOrder'
 import DashboardProfile from '@/components/dashboard/DashboardProfile'
 import DashboardBecomeArtisan from '@/components/dashboard/DashboardBecomeArtisan'
 import ArtisanDirectory from '@/components/dashboard/ArtisanDirectory'
+import DashboardNotifications from '@/components/dashboard/DashboardNotifications'
+import DashboardSupport from '@/components/dashboard/DashboardSupport'
+import AdminComplaints from '@/components/admin/AdminComplaints'
 
 // Artisan Pro Space
 import ArtisanLayout from '@/components/artisan/ArtisanLayout'
@@ -74,6 +77,8 @@ function App() {
           <Route path="order" element={<DashboardOrder />} />
           <Route path="profile" element={<DashboardProfile />} />
           <Route path="become-artisan" element={<DashboardBecomeArtisan />} />
+          <Route path="notifications" element={<DashboardNotifications />} />
+          <Route path="support" element={<DashboardSupport />} />
         </Route>
 
         {/* Artisan Pro Space */}
@@ -82,6 +87,8 @@ function App() {
           <Route path="requests" element={<ArtisanRequests />} />
           <Route path="earnings" element={<ArtisanEarnings />} />
           <Route path="profile" element={<ArtisanProfile />} />
+          <Route path="notifications" element={<DashboardNotifications />} />
+          <Route path="support" element={<DashboardSupport />} />
         </Route>
 
         <Route path="/artisan-dashboard" element={<ArtisanLayout />}>
@@ -89,6 +96,8 @@ function App() {
           <Route path="requests" element={<ArtisanRequests />} />
           <Route path="earnings" element={<ArtisanEarnings />} />
           <Route path="profile" element={<ArtisanProfile />} />
+          <Route path="notifications" element={<DashboardNotifications />} />
+          <Route path="support" element={<DashboardSupport />} />
         </Route>
 
         {/* Admin Portal Space */}
@@ -99,6 +108,7 @@ function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="services" element={<AdminServices />} />
           <Route path="payments" element={<AdminPayments />} />
+          <Route path="complaints" element={<AdminComplaints />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
 
