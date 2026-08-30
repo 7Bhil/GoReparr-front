@@ -43,6 +43,7 @@ import AdminPayments from '@/components/admin/AdminPayments'
 import AdminSettings from '@/components/admin/AdminSettings'
 
 import { AuthProvider } from '@/context/AuthContext'
+import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 
 function LandingPage() {
   return (
@@ -61,6 +62,7 @@ function App() {
   return (
     <AuthProvider>
       <Router>
+        <InstallPWAPrompt />
         <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/services" element={<ServicesPage />} />

@@ -22,11 +22,14 @@ import {
 
 import { useAuth } from '@/context/AuthContext'
 import { getToken } from '@/services/api'
+import logoImg from '@/assets/logo sans bg.png'
+import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
+  const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
   const userName = user?.name || 'Client GoRéparr'
   const userEmail = user?.email || user?.phone || 'client@goreparr.bj'
   const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'CL'
@@ -46,82 +49,16 @@ export default function DashboardLayout() {
     }
   }
 
-  const [dynamicNotifications, setDynamicNotifications] = useState([])
-
   useEffect(() => {
     if (!loading && (!token || !user)) {
       navigate('/login', { replace: true })
     } else if (token && user) {
-      // 1. Fetch Orders for counts & notifications
+      // Fetch Orders for in-progress count
       api.get('/orders')
         .then((data) => {
           const list = Array.isArray(data) ? data : (data?.orders || data?.data || [])
           const inProgress = list.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length
           setInProgressCount(inProgress)
-
-          // Build dynamic order notifications
-          const orderNotifs = list.slice(0, 3).map((o) => ({
-            id: `ord-${o.id}`,
-            title: `Intervention #${o.id} — ${o.status === 'en_cours' ? 'En cours' : o.status === 'terminee' ? 'Terminée' : 'Nouvelle commande'}`,
-            description: `${o.title || 'Dépannage GoRéparr'} à ${o.address || 'votre domicile'}.`,
-            time: 'Actif',
-            unread: o.status === 'en_cours',
-            type: o.status === 'terminee' ? 'success' : 'info',
-            link: '/dashboard/orders'
-          }))
-
-          setDynamicNotifications(prev => {
-            const filtered = prev.filter(n => !n.id.toString().startsWith('ord-'))
-            return [...orderNotifs, ...filtered]
-          })
-        })
-        .catch(() => {})
-
-      // 2. Fetch Artisan Status for application notifications
-      api.get('/artisan/status')
-        .then((res) => {
-          const statusObj = res?.status || res
-          if (statusObj && statusObj.verification_status) {
-            let artNotif = null
-            if (statusObj.verification_status === 'approved') {
-              artNotif = {
-                id: 'artisan-app',
-                title: 'Candidature Artisan Validée ! 🎉',
-                description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été approuvé par l\'administration.',
-                time: 'Récemment',
-                unread: true,
-                type: 'success',
-                link: '/artisan'
-              }
-            } else if (statusObj.verification_status === 'rejected') {
-              artNotif = {
-                id: 'artisan-rej',
-                title: 'Candidature Artisan Rejetée ❌',
-                description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez resoumettre votre dossier.`,
-                time: 'Récemment',
-                unread: true,
-                type: 'danger',
-                link: '/dashboard/become-artisan'
-              }
-            } else if (statusObj.verification_status === 'pending') {
-              artNotif = {
-                id: 'artisan-pend',
-                title: 'Dossier Artisan en examen ⏳',
-                description: 'Vos 11 critères et pièces d\'identité sont actuellement en cours d\'examen par l\'administration.',
-                time: 'En cours',
-                unread: false,
-                type: 'info',
-                link: '/dashboard/become-artisan'
-              }
-            }
-
-            if (artNotif) {
-              setDynamicNotifications(prev => {
-                const clean = prev.filter(n => !n.id.toString().startsWith('artisan-'))
-                return [artNotif, ...clean]
-              })
-            }
-          }
         })
         .catch(() => {})
     }
@@ -183,9 +120,7 @@ export default function DashboardLayout() {
         {/* Top Logo Header */}
         <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center text-white shadow-lg shadow-orange-500/30 group-hover:scale-105 transition-transform">
-              <Wrench className="w-5 h-5" />
-            </div>
+            <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
             <div>
               <span className="font-black text-lg text-white tracking-wider block">GoRéparr</span>
               <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest">Espace Client</span>
@@ -321,8 +256,10 @@ export default function DashboardLayout() {
                 }`}
               >
                 <Bell className="w-5 h-5" />
-                {dynamicNotifications.length > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-orange-500 rounded-full ring-2 ring-white"></span>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-orange-600 text-white text-[10px] font-extrabold w-4 h-4 rounded-full ring-2 ring-white flex items-center justify-center animate-pulse">
+                    {unreadCount}
+                  </span>
                 )}
               </button>
 

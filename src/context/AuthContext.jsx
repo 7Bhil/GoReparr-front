@@ -13,6 +13,15 @@ export function AuthProvider({ children }) {
     }
   })
   const [loading, setLoading] = useState(true)
+  const [isServerWaking, setIsServerWaking] = useState(false)
+
+  useEffect(() => {
+    const handleWaking = (e) => {
+      setIsServerWaking(Boolean(e.detail?.isWaking))
+    }
+    window.addEventListener('goreparr:server-waking', handleWaking)
+    return () => window.removeEventListener('goreparr:server-waking', handleWaking)
+  }, [])
 
   const updateUserState = (userData) => {
     setUser(userData)
@@ -40,10 +49,13 @@ export function AuthProvider({ children }) {
       const currentUser = data?.user || data
       updateUserState(currentUser)
     } catch (err) {
-      console.warn('Vérification de la session échouée (serveur indisponible ou session expirée):', err.message)
-      // When backend is stopped/offline OR token is invalid (401), disconnect session
-      removeToken()
-      updateUserState(null)
+      console.warn('Session verification notice:', err.message)
+      // Only wipe session if server explicitly returned 401 or 403
+      if (err.status === 401 || err.status === 403) {
+        removeToken()
+        updateUserState(null)
+      }
+      // If network error (Render sleep), keep cached user state so page doesn't crash or force-logout prematurely
     } finally {
       setLoading(false)
     }
@@ -102,6 +114,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        isServerWaking,
         login,
         register,
         logout,
@@ -112,6 +125,13 @@ export function AuthProvider({ children }) {
         isClient: user?.role === 'client'
       }}
     >
+      {/* Top Banner when Render server is waking up */}
+      {isServerWaking && (
+        <div className="bg-amber-600 text-white text-xs py-2 px-4 text-center flex items-center justify-center gap-2 font-medium z-[9999] relative animate-pulse shadow-md">
+          <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+          <span>⚡ Connexion au serveur GoRéparr en cours... (Le serveur est en train de sortir de veille, merci de patienter quelques secondes)</span>
+        </div>
+      )}
       {children}
     </AuthContext.Provider>
   )

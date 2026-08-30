@@ -1,15 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GoRéparr Bénin - Dépannage & Artisans à Porto-Novo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    
+    <!-- PWA Primary Meta Tags -->
+    <title>GoRéparr Bénin - Dépannage & Artisans Certifiés</title>
+    <meta name="description" content="Plateforme béninoise de dépannage rapide et services d'artisans à domicile en moins de 15 minutes." />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0F172A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="GoRéparr" />
+    <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+
     <!-- Kkiapay Mobile Money & Card Payment Widget -->
     <script src="https://cdn.kkiapay.me/k.js"></script>
   </head>
-  <body>
+  <body className="bg-slate-50 text-slate-800 antialiased selection:bg-amber-500 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

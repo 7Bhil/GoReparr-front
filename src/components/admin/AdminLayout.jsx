@@ -24,11 +24,14 @@ import {
 
 import { useAuth } from '@/context/AuthContext'
 import { api, getToken } from '@/services/api'
+import logoImg from '@/assets/logo sans bg.png'
+import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function AdminLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
+  const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
   const token = getToken()
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -186,9 +189,7 @@ export default function AdminLayout() {
           {/* Logo & Admin Badge */}
           <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
             <Link to="/go" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
-                <Wrench className="w-5 h-5 text-white" />
-              </div>
+              <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
               <div>
                 <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
                   GoRéparr <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">ADMIN</span>
@@ -325,7 +326,11 @@ export default function AdminLayout() {
                 }`}
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-white"></span>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-extrabold w-4 h-4 rounded-full ring-2 ring-white flex items-center justify-center animate-pulse">
+                    {unreadCount}
+                  </span>
+                )}
               </button>
 
               {notificationsOpen && (

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Mail, Lock, ArrowRight, User, Eye, EyeOff } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import logoImg from '@/assets/logo sans bg.png'
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -66,9 +67,7 @@ export default function Login() {
           <div className="relative z-10">
             {/* Header */}
             <div className="text-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-br from-[#F97316] to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-orange-500/30">
-                <User className="w-8 h-8 text-white" />
-              </div>
+              <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain mx-auto mb-4" />
               <h1 className="text-3xl font-bold text-[#1E3A5F] mb-2">Connexion</h1>
               <p className="text-gray-600">Connectez-vous à votre compte GoRéparr</p>
             </div>
