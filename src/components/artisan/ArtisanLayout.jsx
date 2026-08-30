@@ -14,7 +14,8 @@ import {
   Star, 
   Power, 
   Home,
-  User
+  User,
+  HelpCircle
 } from 'lucide-react'
 import { api, getToken } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
@@ -98,13 +99,16 @@ export default function ArtisanLayout() {
     { path: '/artisans', icon: LayoutDashboard, label: 'Tableau de bord', badge: null },
     { path: '/artisans/requests', icon: Radio, label: 'Missions en direct', badge: 'Radar Active', isPrimary: true },
     { path: '/artisans/earnings', icon: Wallet, label: 'Portefeuille & Gains', badge: null },
+    { path: '/artisans/notifications', icon: Bell, label: 'Notifications', badge: null },
+    { path: '/artisans/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/artisans/profile', icon: UserCheck, label: 'Profil Pro & CNI', badge: artisan?.verification_status === 'approved' ? 'Certifié' : 'En attente' }
   ]
 
   const mobileNavItems = [
     { path: '/artisans', icon: LayoutDashboard, label: 'Accueil' },
     { path: '/artisans/requests', icon: Radio, label: 'Missions' },
-    { path: '/artisans/earnings', icon: Wallet, label: 'Gains' },
+    { path: '/artisans/notifications', icon: Bell, label: 'Notifs' },
+    { path: '/artisans/support', icon: HelpCircle, label: 'Support' },
     { path: '/artisans/profile', icon: UserCheck, label: 'Profil' }
   ]
 

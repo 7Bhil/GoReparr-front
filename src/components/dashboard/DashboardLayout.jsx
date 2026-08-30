@@ -130,6 +130,8 @@ export default function DashboardLayout() {
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount} en cours` : null },
+    { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
+    { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
     { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: null },
     { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
@@ -139,8 +141,8 @@ export default function DashboardLayout() {
   const mobileNavItems = [
     { path: '/dashboard', icon: Home, label: 'Accueil' },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Commandes' },
-    { path: '/dashboard/directory', icon: Search, label: 'Annuaire' },
-    { path: '/dashboard/order', icon: Wrench, label: 'Commander' },
+    { path: '/dashboard/notifications', icon: Bell, label: 'Notifs' },
+    { path: '/dashboard/support', icon: HelpCircle, label: 'Support' },
     { path: '/dashboard/profile', icon: User, label: 'Profil' },
   ]
 
@@ -353,11 +355,8 @@ export default function DashboardLayout() {
                     )}
                   </div>
                   <div className="pt-2 px-4 border-t border-slate-100 text-center flex justify-between items-center text-xs">
-                    <Link to="/dashboard/become-artisan" onClick={() => setNotificationsOpen(false)} className="text-slate-600 hover:text-slate-900 font-medium">
-                      Statut Artisan
-                    </Link>
-                    <Link to="/dashboard/orders" onClick={() => setNotificationsOpen(false)} className="text-orange-600 hover:text-orange-700 font-bold">
-                      Historique Commandes →
+                    <Link to="/dashboard/notifications" onClick={() => setNotificationsOpen(false)} className="text-orange-600 hover:text-orange-700 font-bold">
+                      Voir toutes les notifications →
                     </Link>
                   </div>
                 </div>
@@ -389,9 +388,9 @@ export default function DashboardLayout() {
                     <Link to="/dashboard/orders" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <ShoppingBag className="w-4 h-4 text-slate-400" /> Mes factures & commandes
                     </Link>
-                    <a href="#help" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <HelpCircle className="w-4 h-4 text-slate-400" /> Assistance GoRéparr 24/7
-                    </a>
+                    <Link to="/dashboard/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <HelpCircle className="w-4 h-4 text-slate-400" /> Support & Plaintes GoRéparr
+                    </Link>
                   </div>
                   <div className="border-t border-slate-100 pt-1">
                     <button 

@@ -18,7 +18,8 @@ import {
   ChevronDown,
   Activity,
   AlertTriangle,
-  Clock
+  Clock,
+  HelpCircle
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -134,6 +135,7 @@ export default function AdminLayout() {
       icon: CreditCard, 
       badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount} retraits` : '15% Net' 
     },
+    { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets' },
     { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
   ]
 
