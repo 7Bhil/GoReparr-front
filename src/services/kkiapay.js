@@ -79,14 +79,22 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
       if (isResolved) return
       isResolved = true
 
-      console.error('[Kkiapay Widget Error]', error)
-      reject(new Error(error?.message || 'Le paiement Kkiapay a été annulé ou a échoué.'))
+      console.error('[Kkiapay Widget Error Details]', error)
+      const detailReason = typeof error?.reason === 'object' 
+        ? (error.reason?.message || error.reason?.description || JSON.stringify(error.reason))
+        : (error?.reason || error?.message)
+
+      const finalMsg = detailReason || 'Le paiement Kkiapay a été annulé ou a échoué.'
+      reject(new Error(finalMsg))
     }
 
     if (window.addKkiapayListener) {
       window.addKkiapayListener('success', handleSuccess)
       window.addKkiapayListener('failed', handleFailed)
     }
+
+    // Nettoyer le téléphone (chiffres uniquement, sans espaces)
+    const cleanPhone = phone ? String(phone).replace(/\D/g, '') : ''
 
     try {
       window.openKkiapayWidget({
@@ -97,9 +105,9 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
         theme: '#059669', // Couleur émeraude GoRéparr
         key: KKIAPAY_PUBLIC_KEY,
         sandbox: KKIAPAY_SANDBOX,
-        name: name,
-        email: email,
-        phone: phone
+        name: name || 'Client GoRéparr',
+        email: email || '',
+        phone: cleanPhone
       })
     } catch (err) {
       isResolved = true

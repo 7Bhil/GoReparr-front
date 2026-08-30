@@ -23,10 +23,13 @@ import {
 } from 'lucide-react'
 import { beninData } from '@/data/benin'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
 
 export default function DashboardBecomeArtisan() {
+  const { user } = useAuth()
   const [currentStep, setCurrentStep] = useState(1)
   const [applicationSubmitted, setApplicationSubmitted] = useState(false)
+  const [artisanStatus, setArtisanStatus] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [cniFile, setCniFile] = useState(null)
@@ -50,11 +53,25 @@ export default function DashboardBecomeArtisan() {
   const [errors, setErrors] = useState({})
 
   useEffect(() => {
-    // Check if artisan status already submitted
+    // 1. Auto-fill phone into WhatsApp and MoMo if available
+    if (user?.phone) {
+      const formattedPhone = user.phone.replace('+229', '').trim()
+      setFormData(prev => ({
+        ...prev,
+        whatsapp: prev.whatsapp || formattedPhone,
+        momoNumber: prev.momoNumber || formattedPhone
+      }))
+    }
+
+    // 2. Check if artisan status already submitted
     api.get('/artisan/status')
       .then((res) => {
-        if (res.has_artisan_profile) {
-          setApplicationSubmitted(true)
+        const statusObj = res.status || res
+        setArtisanStatus(statusObj)
+        if (res.has_artisan_profile || statusObj?.verification_status) {
+          if (statusObj.verification_status !== 'rejected') {
+            setApplicationSubmitted(true)
+          }
           if (res.artisan) {
             setFormData(prev => ({
               ...prev,
@@ -77,7 +94,7 @@ export default function DashboardBecomeArtisan() {
       .catch(() => {
         // Ignored error if user not logged in or not an artisan yet
       })
-  }, [])
+  }, [user])
 
   const officialDomains = [
     {
@@ -119,8 +136,8 @@ export default function DashboardBecomeArtisan() {
     '24h/24 & 7j/7 (Urgences)'
   ]
 
-  // Flatten all communes for the city dropdown
-  const allBeninCities = beninData.departments.flatMap(d => d.communes).sort()
+  // Flatten all communes for the city dropdown (Deduplicated)
+  const allBeninCities = Array.from(new Set(beninData.departments.flatMap(d => d.communes))).sort()
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -147,6 +164,12 @@ export default function DashboardBecomeArtisan() {
       }
       if (!formData.momoNumber.trim()) {
         newErrors.momoNumber = 'Numéro Mobile Money obligatoire pour recevoir vos paiements'
+      }
+    }
+
+    if (currentStep === 3) {
+      if (!cniFile) {
+        newErrors.cniFile = "La pièce d'identité (CNI / Photo / Attestation) est obligatoire pour valider votre dossier."
       }
     }
 
@@ -555,12 +578,53 @@ export default function DashboardBecomeArtisan() {
 
                 {/* Upload CNI / IFU / Attestation */}
                 <div className="pt-2">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Pièce d'Identité (CNI / IFU / Attestation) *</label>
-                  <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center bg-slate-50 hover:bg-orange-50/20 transition-colors cursor-pointer">
-                    <Upload className="w-8 h-8 text-orange-500 mx-auto mb-2" />
-                    <p className="text-xs font-bold text-slate-700">Glissez-déposez votre CNI ou N° IFU fiscal</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">PDF, JPG ou PNG (Taille max 10 Mo)</p>
-                  </div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Pièce d'Identité ou Attestation Pro (CNI, Photo, IFU) <span className="text-orange-500">*</span>
+                  </label>
+                  
+                  {!cniFile ? (
+                    <label className="border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/30 hover:bg-orange-50/60 rounded-2xl p-6 text-center transition-colors cursor-pointer block group">
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            setCniFile(e.target.files[0])
+                          }
+                        }}
+                        className="hidden"
+                      />
+                      <Upload className="w-8 h-8 text-orange-500 mx-auto mb-2 group-hover:scale-110 transition-transform" />
+                      <p className="text-xs font-extrabold text-slate-900">Cliquez ou glissez votre pièce d'identité / photo</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Formats acceptés : JPG, PNG, WEBP, PDF (Max 10 Mo)</p>
+                    </label>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-4 shadow-md">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-12 h-12 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold text-xs shrink-0 border border-orange-500/30">
+                          {cniFile.type.includes('pdf') ? 'PDF' : 'IMG'}
+                        </div>
+                        <div className="truncate">
+                          <p className="text-xs font-extrabold text-white truncate">{cniFile.name}</p>
+                          <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5 font-medium">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Fichier prêt à être envoyé ({(cniFile.size / 1024).toFixed(0)} KB)
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCniFile(null)}
+                        className="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 hover:text-white font-bold text-xs transition-colors shrink-0"
+                      >
+                        Changer
+                      </button>
+                    </div>
+                  )}
+                  {errors.cniFile && (
+                    <p className="text-red-500 text-[11px] mt-2 font-extrabold flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-500" /> {errors.cniFile}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -593,21 +657,49 @@ export default function DashboardBecomeArtisan() {
 
         </div>
       ) : (
-        /* SUCCESS CONFIRMATION RECAP CARD (Displaying all 11 fields) */
+        /* SUCCESS / STATUS CARD (Approved or Pending) */
         <div className="bg-white p-8 sm:p-10 rounded-3xl border border-slate-200/80 shadow-xl space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          <div className="w-20 h-20 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center ring-8 ring-amber-50">
-            <Clock className="w-10 h-10 animate-pulse" />
-          </div>
+          {(artisanStatus?.verification_status === 'approved' || user?.role === 'artisan') ? (
+            <div className="text-center space-y-4">
+              <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
 
-          <div className="text-center">
-            <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-              Dossier #ART-2026- Benin-489
-            </span>
-            <h2 className="text-2xl font-black text-slate-900 mt-3">Dossier Artisan Transmis avec Succès !</h2>
-            <p className="text-xs text-slate-600 max-w-md mx-auto mt-1 leading-relaxed">
-              L'administration GoRéparr étudie actuellement vos 11 critères professionnels. Vous recevrez un SMS de confirmation dès validation de votre compte MoMo.
-            </p>
-          </div>
+              <div>
+                <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                  Compte Artisan Approuvé & Certifié
+                </span>
+                <h2 className="text-2xl font-black text-slate-900 mt-3">Votre compte Artisan est Actif !</h2>
+                <p className="text-xs text-slate-600 max-w-md mx-auto mt-1 leading-relaxed">
+                  Félicitations, l'administration a validé votre dossier d'artisan certifié GoRéparr. Vous pouvez dès à présent accéder à votre tableau de bord Pro pour recevoir des demandes d'intervention et gérer vos gains.
+                </p>
+              </div>
+
+              <a 
+                href="/artisans" 
+                className="inline-flex items-center gap-2 px-8 py-3.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-orange-500/25 transition-all"
+              >
+                <span>Accéder à mon Espace Pro (Artisan)</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            </div>
+          ) : (
+            <div className="text-center space-y-2">
+              <div className="w-20 h-20 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center ring-8 ring-amber-50">
+                <Clock className="w-10 h-10 animate-pulse" />
+              </div>
+
+              <div>
+                <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                  Dossier en cours d'examen par l'Admin
+                </span>
+                <h2 className="text-2xl font-black text-slate-900 mt-3">Dossier Artisan Transmis avec Succès !</h2>
+                <p className="text-xs text-slate-600 max-w-md mx-auto mt-1 leading-relaxed">
+                  L'administration GoRéparr étudie actuellement vos 11 critères professionnels. Dès validation, vous recevrez une notification sur votre espace et votre compte sera promu.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Detailed 11-field recap card */}
           <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">

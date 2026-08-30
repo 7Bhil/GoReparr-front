@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { 
   Wrench, 
@@ -9,13 +9,75 @@ import {
   Clock, 
   CheckCircle2, 
   Zap, 
-  BadgeCheck
+  BadgeCheck,
+  ChevronDown,
+  Scissors,
+  Sparkles,
+  Car,
+  Tv,
+  ShoppingBag,
+  Check
 } from 'lucide-react'
 
 export default function Hero() {
   const [selectedCategory, setSelectedCategory] = useState('batiment')
   const [location, setLocation] = useState('Porto-Novo')
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const dropdownRef = useRef(null)
   const navigate = useNavigate()
+
+  const categories = [
+    { 
+      id: 'batiment', 
+      label: 'Bâtiment & Maintenance', 
+      subtitle: 'Électricité, plomberie, clim, maçonnerie', 
+      icon: Wrench 
+    },
+    { 
+      id: 'beaute', 
+      label: 'Mode, Beauté & Bien-être', 
+      subtitle: 'Coiffure, esthétique, couture, stylisme', 
+      icon: Scissors 
+    },
+    { 
+      id: 'entretien', 
+      label: 'Entretien & Confort', 
+      subtitle: 'Ménage, blanchisserie, lavage auto', 
+      icon: Sparkles 
+    },
+    { 
+      id: 'mecanique', 
+      label: 'Mécanique & Mobilité', 
+      subtitle: 'Mécanique auto/moto, remorquage', 
+      icon: Car 
+    },
+    { 
+      id: 'electronique', 
+      label: 'Électronique & Numérique', 
+      subtitle: 'Dépannage TV/PC, installation réseau', 
+      icon: Tv 
+    },
+    { 
+      id: 'courses', 
+      label: 'Courses & Livraison', 
+      subtitle: 'Médicaments, gaz, petites courses', 
+      icon: ShoppingBag 
+    },
+  ]
+
+  const activeCategoryObj = categories.find(c => c.id === selectedCategory) || categories[0]
+  const ActiveIcon = activeCategoryObj.icon
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   const handleQuickDispatch = (e) => {
     e.preventDefault()
@@ -23,29 +85,20 @@ export default function Hero() {
   }
 
   return (
-    <section className="relative bg-[#0F172A] text-white min-h-[calc(100vh-80px)] flex flex-col justify-center py-12 lg:py-16 overflow-hidden border-b border-slate-800 text-left">
+    <section className="relative bg-[#0F172A] text-white min-h-[calc(100vh-80px)] flex flex-col justify-center py-12 lg:py-16 border-b border-slate-800 text-left overflow-visible z-10">
       
-      {/* Glow Ambient Lights */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-orange-500/15 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-10 right-10 w-96 h-96 bg-amber-500/10 rounded-full blur-[120px] pointer-events-none"></div>
+      {/* Glow Ambient Lights & Subtle Grid (Clipped background only) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-orange-500/15 rounded-full blur-[120px]"></div>
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-amber-500/10 rounded-full blur-[120px]"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px] opacity-30"></div>
+      </div>
 
-      {/* Subtle Grid Background */}
-      <div className="absolute inset-0 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px] opacity-30 pointer-events-none"></div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-20 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
           
           {/* Left Column (7 cols): Content & Search Console */}
-          <div className="lg:col-span-7 space-y-7">
-            
-            {/* Live Status Pill */}
-            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-slate-800/90 border border-slate-700/80 text-slate-200 text-xs font-semibold backdrop-blur-xl shadow-lg shadow-black/20">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span>120+ artisans disponibles immédiatement à Porto-Novo</span>
-            </div>
+          <div className="lg:col-span-7 space-y-7 relative z-30">
 
             {/* Headline */}
             <div className="space-y-4">
@@ -64,27 +117,74 @@ export default function Hero() {
             {/* Premium Glassmorphic Search Console */}
             <form 
               onSubmit={handleQuickDispatch}
-              className="bg-slate-900/90 border border-slate-700/90 p-3 sm:p-3.5 rounded-2xl sm:rounded-3xl shadow-2xl shadow-black/50 backdrop-blur-2xl flex flex-col sm:flex-row items-center gap-3 max-w-2xl"
+              className="bg-slate-900/90 border border-slate-700/90 p-3 sm:p-3.5 rounded-2xl sm:rounded-3xl shadow-2xl shadow-black/50 backdrop-blur-2xl flex flex-col sm:flex-row items-center gap-3 max-w-2xl relative z-40"
             >
-              {/* Service Selection */}
-              <div className="flex-1 w-full flex items-center gap-3 px-3.5 py-3 bg-slate-800/90 border border-slate-700/70 rounded-xl sm:rounded-2xl">
-                <Wrench className="w-4 h-4 text-orange-400 shrink-0" />
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
+              {/* Custom Glassmorphic Service Selection Dropdown */}
+              <div className="flex-1 w-full relative z-50" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setDropdownOpen(!dropdownOpen)}
+                  className={`w-full flex items-center justify-between gap-3 px-4 py-3 bg-slate-800/95 hover:bg-slate-800 border transition-all cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-orange-500/40 rounded-xl sm:rounded-2xl ${
+                    dropdownOpen ? 'border-orange-500/70 shadow-lg shadow-orange-500/10' : 'border-slate-700/80'
+                  }`}
                 >
-                  <option value="batiment" className="bg-slate-900 text-white">🏗️ Bâtiment, Dépannage & Maintenance</option>
-                  <option value="beaute" className="bg-slate-900 text-white">💇 Mode, Beauté & Bien-être</option>
-                  <option value="entretien" className="bg-slate-900 text-white">🧹 Entretien, Nettoyage & Confort</option>
-                  <option value="mecanique" className="bg-slate-900 text-white">🛠️ Mécanique & Mobilité</option>
-                  <option value="electronique" className="bg-slate-900 text-white">⚡ Services Électroniques & Numériques</option>
-                  <option value="courses" className="bg-slate-900 text-white">📦 Courses & Autres Services</option>
-                </select>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                      <ActiveIcon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-white truncate">{activeCategoryObj.label}</p>
+                      <p className="text-[11px] text-slate-300 truncate font-medium">{activeCategoryObj.subtitle}</p>
+                    </div>
+                  </div>
+                  <ChevronDown className={`w-4 h-4 text-orange-400 shrink-0 transition-transform duration-200 ${dropdownOpen ? 'rotate-180 text-amber-400' : ''}`} />
+                </button>
+
+                {/* Floating Dropdown Panel */}
+                {dropdownOpen && (
+                  <div className="absolute left-0 right-0 mt-2 bg-[#0F172A] border border-slate-700 rounded-2xl p-2.5 shadow-2xl shadow-black z-[999] animate-in fade-in slide-in-from-top-2 duration-150 space-y-1 ring-1 ring-white/10">
+                    <div className="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-orange-400 border-b border-slate-800/80 mb-1 flex items-center justify-between">
+                      <span>Domaines d'intervention</span>
+                      <span className="text-slate-500 text-[9px] font-mono">6 catégories</span>
+                    </div>
+                    {categories.map((cat) => {
+                      const Icon = cat.icon
+                      const isSelected = cat.id === selectedCategory
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategory(cat.id)
+                            setDropdownOpen(false)
+                          }}
+                          className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl transition-all text-left ${
+                            isSelected 
+                              ? 'bg-orange-500/20 text-white border border-orange-500/50 font-extrabold' 
+                              : 'text-slate-200 hover:bg-slate-800 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                              isSelected ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-sm' : 'bg-slate-800 text-slate-300 border border-slate-700/80'
+                            }`}>
+                              <Icon className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold leading-tight">{cat.label}</p>
+                              <p className="text-[10px] text-slate-400 truncate font-medium">{cat.subtitle}</p>
+                            </div>
+                          </div>
+                          {isSelected && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Location Input */}
-              <div className="flex-1 w-full flex items-center gap-3 px-3.5 py-3 bg-slate-800/90 border border-slate-700/70 rounded-xl sm:rounded-2xl">
+              <div className="flex-1 w-full flex items-center gap-3 px-4 py-3 bg-slate-800/90 border border-slate-700/80 rounded-xl sm:rounded-2xl">
                 <MapPin className="w-4 h-4 text-orange-400 shrink-0" />
                 <input
                   type="text"

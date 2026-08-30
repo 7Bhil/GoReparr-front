@@ -11,13 +11,9 @@ import {
   Clock, 
   MapPin, 
   Calendar, 
-  Upload, 
   ShieldCheck, 
   ChevronRight, 
   ChevronLeft,
-  CreditCard,
-  Smartphone,
-  Banknote,
   Navigation,
   Camera,
   Image as ImageIcon,
@@ -26,15 +22,19 @@ import {
   Loader2,
   X,
   Phone,
-  ArrowUpRight
+  ArrowUpRight,
+  AlertCircle,
+  Lock
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush, openSasPayLiveGateway } from '@/services/saspay'
-import { openKkiapayPayment } from '@/services/kkiapay'
+import { sendSasPayUSSDPush } from '@/services/saspay'
+import { useAuth } from '@/context/AuthContext'
 
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const authContext = useAuth ? useAuth() : {}
+  const user = authContext?.user || null
 
   // Step state: 1 (Category & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
   const [currentStep, setCurrentStep] = useState(1)
@@ -51,18 +51,30 @@ export default function DashboardOrder() {
   const [coords, setCoords] = useState({ lat: null, lng: null })
   const [isLocating, setIsLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
+  const [validationError, setValidationError] = useState('')
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
 
   // Modal SasPay USSD Push states
   const [showSasPayModal, setShowSasPayModal] = useState(false)
-  const [saspayPhone, setSaspayPhone] = useState('97 00 11 22')
+  const [saspayPhone, setSaspayPhone] = useState('01 97 00 11 22')
   const [saspayNetwork, setSaspayNetwork] = useState('MTN') // MTN, Moov, Celtis
   const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified', 'api_error'
   const [saspayTxRef, setSaspayTxRef] = useState('')
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
-  const [pendingOrderPayload, setPendingOrderPayload] = useState(null)
+  
+  const [date, setDate] = useState('2026-08-29')
+  const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
+  const [submittedOrderId, setSubmittedOrderId] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Pre-fill user phone number if available
+  useEffect(() => {
+    if (user?.phone || user?.telephone) {
+      setSaspayPhone(user.phone || user.telephone)
+    }
+  }, [user])
 
   useEffect(() => {
     let timer
@@ -73,6 +85,71 @@ export default function DashboardOrder() {
     }
     return () => clearInterval(timer)
   }, [saspayStatusStep, saspayCountdown])
+
+  const officialCategories = [
+    { 
+      id: 'batiment', 
+      name: 'Bâtiment, Dépannage & Maintenance', 
+      desc: 'Électricité, plomberie, maçonnerie, peinture, clim...', 
+      icon: Wrench, 
+      price: '3.000 FCFA', 
+      numericPrice: 3000,
+      estTime: '15-30 min' 
+    },
+    { 
+      id: 'beaute', 
+      name: 'Mode, Beauté & Bien-être', 
+      desc: 'Coiffure, esthétique, couture, stylisme, cordonnerie...', 
+      icon: Scissors, 
+      price: '2.000 FCFA', 
+      numericPrice: 2000,
+      estTime: '30-45 min' 
+    },
+    { 
+      id: 'entretien', 
+      name: 'Entretien, Nettoyage & Confort', 
+      desc: 'Ménage, blanchisserie, jardinage, lavage auto/moto...', 
+      icon: Sparkles, 
+      price: '2.500 FCFA', 
+      numericPrice: 2500,
+      estTime: '20-40 min' 
+    },
+    { 
+      id: 'mecanique', 
+      name: 'Mécanique & Mobilité', 
+      desc: 'Mécanique auto/moto, vulcanisation, assistance...', 
+      icon: Car, 
+      price: '2.000 FCFA', 
+      numericPrice: 2000,
+      estTime: '15-20 min' 
+    },
+    { 
+      id: 'electronique', 
+      name: 'Services Électroniques & Numériques', 
+      desc: 'Réparation électronique, installation d’équipements...', 
+      icon: Tv, 
+      price: '4.000 FCFA', 
+      numericPrice: 4000,
+      estTime: '30 min' 
+    },
+    { 
+      id: 'courses', 
+      name: 'Courses & Autres Services', 
+      desc: 'Achat de médicaments, livraison de gaz, courses...', 
+      icon: ShoppingBag, 
+      price: '1.500 FCFA', 
+      numericPrice: 1500,
+      estTime: '15-25 min' 
+    }
+  ]
+
+  const getSelectedCatObject = () => {
+    return officialCategories.find(c => c.name === selectedCategory || c.id === selectedCategory) || officialCategories[0]
+  }
+
+  const getCategoryNumericPrice = () => {
+    return getSelectedCatObject().numericPrice
+  }
 
   const handlePhotoChange = (e) => {
     const file = e.target.files[0]
@@ -87,12 +164,6 @@ export default function DashboardOrder() {
     setPhotoFile(null)
     setPhotoPreview(null)
   }
-  const [date, setDate] = useState('2026-08-26')
-  const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
-  const [paymentMethod, setPaymentMethod] = useState('kkiapay') // 'kkiapay', 'saspay', 'cash'
-  const [submittedOrderId, setSubmittedOrderId] = useState(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [apiError, setApiError] = useState('')
 
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
@@ -117,78 +188,70 @@ export default function DashboardOrder() {
     )
   }
 
-  const officialCategories = [
-    { 
-      id: 'batiment', 
-      name: 'Bâtiment, Dépannage & Maintenance', 
-      desc: 'Électricité, plomberie, maçonnerie, peinture, clim...', 
-      icon: Wrench, 
-      price: '3.000 FCFA', 
-      estTime: '15-30 min' 
-    },
-    { 
-      id: 'beaute', 
-      name: 'Mode, Beauté & Bien-être', 
-      desc: 'Coiffure, esthétique, couture, stylisme, cordonnerie...', 
-      icon: Scissors, 
-      price: '2.000 FCFA', 
-      estTime: '30-45 min' 
-    },
-    { 
-      id: 'entretien', 
-      name: 'Entretien, Nettoyage & Confort', 
-      desc: 'Ménage, blanchisserie, jardinage, lavage auto/moto...', 
-      icon: Sparkles, 
-      price: '2.500 FCFA', 
-      estTime: '20-40 min' 
-    },
-    { 
-      id: 'mecanique', 
-      name: 'Mécanique & Mobilité', 
-      desc: 'Mécanique auto/moto, vulcanisation, assistance...', 
-      icon: Car, 
-      price: '2.000 FCFA', 
-      estTime: '15-20 min' 
-    },
-    { 
-      id: 'electronique', 
-      name: 'Services Électroniques & Numériques', 
-      desc: 'Réparation électronique, installation d’équipements...', 
-      icon: Tv, 
-      price: '4.000 FCFA', 
-      estTime: '30 min' 
-    },
-    { 
-      id: 'courses', 
-      name: 'Courses & Autres Services', 
-      desc: 'Achat de médicaments, livraison de gaz, courses...', 
-      icon: ShoppingBag, 
-      price: '1.500 FCFA', 
-      estTime: '15-25 min' 
+  // Navigation handlers with mandatory validation checks
+  const handleGoToStep2 = () => {
+    if (!selectedCategory) {
+      setValidationError("Veuillez choisir un domaine d'intervention.")
+      return
     }
-  ]
+    setValidationError('')
+    setCurrentStep(2)
+  }
+
+  const handleGoToStep3 = () => {
+    if (!title.trim()) {
+      setValidationError("L'intitulé du besoin est obligatoire.")
+      return
+    }
+    if (!description.trim()) {
+      setValidationError("La description détaillée de votre demande est obligatoire.")
+      return
+    }
+    if (!address.trim()) {
+      setValidationError("L'adresse de l'intervention est obligatoire.")
+      return
+    }
+    setValidationError('')
+    setCurrentStep(3)
+  }
+
+  const handleGoToStep4 = () => {
+    if (!date) {
+      setValidationError("Veuillez choisir une date d'intervention.")
+      return
+    }
+    if (!timeSlot) {
+      setValidationError("Veuillez choisir un créneau horaire.")
+      return
+    }
+    setValidationError('')
+    setCurrentStep(4)
+  }
 
   const triggerSasPayPush = async () => {
     setSaspayStatusStep('pushing')
     setSaspayApiError('')
-    const formattedPhone = saspayPhone.startsWith('+229') ? saspayPhone : `+229 ${saspayPhone.trim()}`
+
+    const realAmount = getCategoryNumericPrice()
 
     const res = await sendSasPayUSSDPush({
-      amount: 15000,
-      phone: formattedPhone,
-      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      network: saspayNetwork
+      amount: realAmount,
+      phone: saspayPhone,
+      network: saspayNetwork,
+      name: user?.name || 'Client GoRéparr',
+      email: user?.email || 'client@goreparr.bj',
+      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
     })
 
-    setSaspayTxRef(res.transactionRef || '')
-
-    if (res.success && res.apiReached) {
-      // USSD Push bien envoyé par le backend
+    if (res.success) {
+      setSaspayTxRef(res.transactionId || res.slug || '')
+      if (res.checkoutUrl) {
+        window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer')
+      }
       setSaspayStatusStep('waiting_pin')
       setSaspayCountdown(30)
     } else {
-      // Backend inaccessible ou erreur API → proposer le guichet direct
-      setSaspayApiError(res.message || "Le Push USSD n'a pas pu être initié. Utilisez le guichet direct ci-dessous.")
+      setSaspayApiError(res.message || "Le Push USSD n'a pas pu être transmis. Utilisez le guichet direct ci-dessous.")
       setSaspayStatusStep('api_error')
     }
   }
@@ -204,7 +267,8 @@ export default function DashboardOrder() {
   const finalizeOrderSubmission = async () => {
     setIsSubmitting(true)
     let orderRef = `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    const catObj = officialCategories.find(c => c.name === selectedCategory) || officialCategories[0]
+    const catObj = getSelectedCatObject()
+    const realAmount = getCategoryNumericPrice()
 
     try {
       let payload
@@ -212,13 +276,13 @@ export default function DashboardOrder() {
         payload = new FormData()
         payload.append('domain', catObj.id)
         payload.append('service_name', title.trim() || selectedCategory)
-        payload.append('description', description.trim() || 'Intervention rapide demandée via GoRéparr')
+        payload.append('description', description.trim())
         payload.append('city', 'Porto-Novo')
         payload.append('neighborhood', 'Djassin')
-        payload.append('full_address', address)
+        payload.append('full_address', address.trim())
         if (coords.lat) payload.append('latitude', coords.lat)
         if (coords.lng) payload.append('longitude', coords.lng)
-        payload.append('price', 15000)
+        payload.append('price', realAmount)
         payload.append('urgency', urgency === 'urgente' ? 'urgent' : 'normal')
         payload.append('scheduled_date', date)
         payload.append('time_slot', timeSlot)
@@ -227,13 +291,13 @@ export default function DashboardOrder() {
         payload = {
           domain: catObj.id,
           service_name: title.trim() || selectedCategory,
-          description: description.trim() || 'Intervention rapide demandée via GoRéparr',
+          description: description.trim(),
           city: 'Porto-Novo',
           neighborhood: 'Djassin',
-          full_address: address,
+          full_address: address.trim(),
           latitude: coords.lat,
           longitude: coords.lng,
-          price: 15000,
+          price: realAmount,
           urgency: urgency === 'urgente' ? 'urgent' : 'normal',
           scheduled_date: date,
           time_slot: timeSlot
@@ -253,42 +317,14 @@ export default function DashboardOrder() {
 
   const handleCompleteOrder = async (e) => {
     e.preventDefault()
-    setApiError('')
-
-    if (paymentMethod === 'kkiapay') {
-      setIsSubmitting(true)
-      try {
-        const result = await openKkiapayPayment({
-          amount: 15000,
-          reason: `GoRéparr - ${selectedCategory}`,
-          name: 'Client GoRéparr',
-          phone: saspayPhone
-        })
-
-        if (result.success) {
-          await finalizeOrderSubmission()
-        }
-      } catch (err) {
-        console.error('Kkiapay payment error:', err)
-        setApiError(err.message || 'Le paiement Kkiapay n\'a pas pu être complété.')
-      } finally {
-        setIsSubmitting(false)
-      }
-      return
-    }
-
-    if (paymentMethod === 'saspay') {
-      setShowSasPayModal(true)
-      setSaspayStatusStep('input')
-      return
-    }
-
-    finalizeOrderSubmission()
+    setValidationError('')
+    setShowSasPayModal(true)
+    setSaspayStatusStep('input')
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 text-left">
-      {/* Step Indicator Header */}
+      {/* Header Banner */}
       <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
         <div className="flex items-center justify-between mb-6">
           <div>
@@ -309,7 +345,7 @@ export default function DashboardOrder() {
               { num: 1, title: '1. Domaine' },
               { num: 2, title: '2. Détails' },
               { num: 3, title: '3. Planning' },
-              { num: 4, title: '4. Confirmation' }
+              { num: 4, title: '4. Validation SasPay' }
             ].map(step => (
               <div key={step.num} className="relative">
                 <div className={`h-2 rounded-full mb-2 transition-all ${
@@ -323,6 +359,14 @@ export default function DashboardOrder() {
           </div>
         )}
       </div>
+
+      {/* Global Validation Error Banner */}
+      {validationError && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2.5 animate-in fade-in duration-200">
+          <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
+          <span>{validationError}</span>
+        </div>
+      )}
 
       {/* STEP 1: CATEGORY & URGENCY */}
       {currentStep === 1 && (
@@ -339,7 +383,7 @@ export default function DashboardOrder() {
               return (
                 <div
                   key={cat.id}
-                  onClick={() => setSelectedCategory(cat.name)}
+                  onClick={() => { setSelectedCategory(cat.name); setValidationError(''); }}
                   className={`p-5 rounded-3xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                     isSelected
                       ? 'border-orange-500 bg-orange-50/40 shadow-sm'
@@ -359,7 +403,7 @@ export default function DashboardOrder() {
                     <p className="text-xs text-slate-500 mt-1">{cat.desc}</p>
                   </div>
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-slate-600">Base: {cat.price}</span>
+                    <span className="font-extrabold text-orange-600">Tarif: {cat.price}</span>
                     <span className="text-slate-400">ETA {cat.estTime}</span>
                   </div>
                 </div>
@@ -405,7 +449,7 @@ export default function DashboardOrder() {
 
           <div className="pt-4 flex justify-end">
             <button
-              onClick={() => setCurrentStep(2)}
+              onClick={handleGoToStep2}
               className="px-6 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
             >
               <span>Continuer (Détails)</span>
@@ -420,35 +464,41 @@ export default function DashboardOrder() {
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
           <div>
             <h2 className="text-lg font-black text-slate-900 mb-1">Détails de la prestation & Adresse</h2>
-            <p className="text-xs text-slate-500">Fournissez des explications claires pour l'artisan intervenant</p>
+            <p className="text-xs text-slate-500">Tous les champs ci-dessous sont obligatoires pour valider l'intervention</p>
           </div>
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Intitulé du besoin</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Intitulé du besoin <span className="text-red-500">*</span>
+              </label>
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => { setTitle(e.target.value); setValidationError(''); }}
                 placeholder="Ex: Réparation fuite évier, coiffure homme, vidange moto..."
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Description détaillée</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Description détaillée <span className="text-red-500">*</span>
+              </label>
               <textarea
                 rows={4}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Précisez la nature de la demande, les spécificités du matériel ou les instructions d'accès..."
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                onChange={(e) => { setDescription(e.target.value); setValidationError(''); }}
+                placeholder="Précisez la nature de la panne, les spécificités du matériel ou vos exigences..."
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Adresse de l'intervention</label>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Adresse de l'intervention <span className="text-red-500">*</span>
+                </label>
                 <button
                   type="button"
                   onClick={handleDetectLocation}
@@ -464,7 +514,7 @@ export default function DashboardOrder() {
                 <input
                   type="text"
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => { setAddress(e.target.value); setValidationError(''); }}
                   className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold text-slate-800"
                 />
               </div>
@@ -489,7 +539,6 @@ export default function DashboardOrder() {
               
               {!photoPreview ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Option 1: Appareil photo / Caméra */}
                   <label className="border-2 border-dashed border-orange-200 hover:border-orange-400 bg-orange-50/40 hover:bg-orange-50 p-4 rounded-2xl cursor-pointer transition-all flex flex-col items-center justify-center text-center group">
                     <input
                       type="file"
@@ -505,7 +554,6 @@ export default function DashboardOrder() {
                     <span className="text-[10px] text-slate-500 mt-0.5">Ouvre l'appareil photo du téléphone</span>
                   </label>
 
-                  {/* Option 2: Galerie photo / Fichiers */}
                   <label className="border-2 border-dashed border-slate-200 hover:border-slate-400 bg-slate-50 hover:bg-slate-100 p-4 rounded-2xl cursor-pointer transition-all flex flex-col items-center justify-center text-center group">
                     <input
                       type="file"
@@ -521,7 +569,6 @@ export default function DashboardOrder() {
                   </label>
                 </div>
               ) : (
-                /* Live Photo Preview Card */
                 <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-4 shadow-md">
                   <div className="flex items-center gap-3 overflow-hidden">
                     <img 
@@ -551,14 +598,14 @@ export default function DashboardOrder() {
 
           <div className="pt-4 flex items-center justify-between">
             <button
-              onClick={() => setCurrentStep(1)}
+              onClick={() => { setValidationError(''); setCurrentStep(1); }}
               className="px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
             >
               <ChevronLeft className="w-4 h-4" />
               Retour
             </button>
             <button
-              onClick={() => setCurrentStep(3)}
+              onClick={handleGoToStep3}
               className="px-6 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
             >
               <span>Continuer (Planning)</span>
@@ -578,23 +625,27 @@ export default function DashboardOrder() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Date d'intervention</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                Date d'intervention <span className="text-red-500">*</span>
+              </label>
               <input
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => { setDate(e.target.value); setValidationError(''); }}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-bold text-slate-800"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Créneau horaire</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                Créneau horaire <span className="text-red-500">*</span>
+              </label>
               <div className="grid grid-cols-2 gap-2">
                 {['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'].map(slot => (
                   <button
                     key={slot}
                     type="button"
-                    onClick={() => setTimeSlot(slot)}
+                    onClick={() => { setTimeSlot(slot); setValidationError(''); }}
                     className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${
                       timeSlot === slot ? 'bg-orange-500 text-white border-orange-500 shadow' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
@@ -608,111 +659,81 @@ export default function DashboardOrder() {
 
           <div className="pt-4 flex items-center justify-between border-t border-slate-100">
             <button
-              onClick={() => setCurrentStep(2)}
+              onClick={() => { setValidationError(''); setCurrentStep(2); }}
               className="px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
             >
               <ChevronLeft className="w-4 h-4" />
               Retour
             </button>
             <button
-              onClick={() => setCurrentStep(4)}
+              onClick={handleGoToStep4}
               className="px-6 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
             >
-              <span>Continuer (Paiement)</span>
+              <span>Continuer vers la Confirmation SasPay</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 4: SUMMARY & PAYMENT */}
+      {/* STEP 4: SUMMARY & SASPAY CONFIRMATION */}
       {currentStep === 4 && (
         <form onSubmit={handleCompleteOrder} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
           <div>
-            <h2 className="text-lg font-black text-slate-900 mb-1">Récapitulatif & Mode de Paiement</h2>
-            <p className="text-xs text-slate-500">Validez votre commande. Aucun frais n'est prélevé avant l'arrivée de l'artisan.</p>
+            <h2 className="text-lg font-black text-slate-900 mb-1">Récapitulatif de votre demande</h2>
+            <p className="text-xs text-slate-500">Vérifiez les détails avant le paiement officiel via la passerelle SasPay Bénin.</p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
             <div className="flex justify-between text-xs">
-              <span className="text-slate-500">Domaine sélectionné:</span>
+              <span className="text-slate-500">Intitulé de l'intervention :</span>
+              <span className="font-bold text-slate-900">{title}</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-slate-500">Domaine d'activité :</span>
               <span className="font-bold text-slate-900">{selectedCategory}</span>
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-slate-500">Lieu d'intervention:</span>
+              <span className="text-slate-500">Adresse de passage :</span>
               <span className="font-bold text-slate-900">{address}</span>
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-slate-500">Date & Heure:</span>
+              <span className="text-slate-500">Date & Créneau :</span>
               <span className="font-bold text-slate-900">{date} à {timeSlot}</span>
             </div>
-            <div className="pt-3 border-t border-slate-200 flex justify-between text-sm">
-              <span className="font-bold text-slate-700">Estimation tarifaire:</span>
-              <span className="font-black text-orange-600 text-base">À partir de 3.000 FCFA</span>
+            <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
+              <span className="font-bold text-slate-700">Montant exact de la prestation :</span>
+              <span className="font-black text-emerald-600 text-lg">
+                {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA
+              </span>
             </div>
           </div>
 
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Mode de paiement</h3>
-            <div className="grid grid-cols-1 gap-3">
-              {[
-                { 
-                  id: 'kkiapay', 
-                  label: 'Kkiapay Bénin (Mobile Money & Carte)', 
-                  desc: 'Paiement instantané direct (MTN MoMo, Moov Money, Celtis Cash, Carte Visa/Mastercard)', 
-                  icon: Smartphone, 
-                  badge: 'Recommandé' 
-                },
-                { 
-                  id: 'saspay', 
-                  label: 'SasPay Bénin (Alternative Mobile Money)', 
-                  desc: 'Guichet de paiement SasPay Chrysalide', 
-                  icon: Zap, 
-                  badge: 'Optionnel' 
-                }
-              ].map(pay => {
-                const isSelected = paymentMethod === pay.id
-                return (
-                  <div
-                    key={pay.id}
-                    onClick={() => setPaymentMethod(pay.id)}
-                    className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center justify-between gap-3 ${
-                      isSelected 
-                        ? 'border-emerald-500 bg-emerald-50/70 shadow-sm ring-2 ring-emerald-500/20' 
-                        : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/80'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        <pay.icon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black text-slate-900 block">{pay.label}</span>
-                        <span className="text-[11px] text-slate-600 block">{pay.desc}</span>
-                      </div>
-                    </div>
-                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase ${
-                      isSelected ? 'bg-emerald-200 text-emerald-900' : 'bg-slate-200 text-slate-600'
-                    }`}>
-                      {pay.badge}
-                    </span>
-                  </div>
-                )
-              })}
+          {/* Official SasPay Integration Info Banner (No alternative method dropdown) */}
+          <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Zap className="w-5 h-5" />
+              </div>
+              <div>
+                <h4 className="text-xs font-black text-slate-900">Passerelle Officielle SasPay Bénin</h4>
+                <p className="text-[11px] text-slate-600 mt-0.5">Paiement Mobile Money USSD Push (MTN, Moov, Celtiis) ou Carte Bancaire</p>
+              </div>
             </div>
+            <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-emerald-200 text-emerald-900">
+              Paiement Exclusif
+            </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-emerald-800 text-xs font-semibold">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3 text-slate-700 text-xs font-medium">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Garantie 100% Satisfait: Votre prestation est garantie et assurée par la plateforme GoRéparr.</span>
+            <span>Garantie 100% Satisfait : Votre paiement est sécurisé et conservé en séquestre jusqu'à la réalisation de la prestation.</span>
           </div>
 
           <div className="pt-4 flex items-center justify-between border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setCurrentStep(3)}
+              onClick={() => { setValidationError(''); setCurrentStep(3); }}
               className="px-5 py-2.5 rounded-2xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 flex items-center gap-1.5"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -720,10 +741,10 @@ export default function DashboardOrder() {
             </button>
             <button
               type="submit"
-              className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs shadow-lg shadow-orange-500/25 transition-all flex items-center gap-2"
+              className="px-8 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center gap-2"
             >
-              <Wrench className="w-4 h-4" />
-              <span>Valider la commande</span>
+              <Zap className="w-4 h-4" />
+              <span>Valider et Payer avec SasPay ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
             </button>
           </div>
         </form>
@@ -754,8 +775,8 @@ export default function DashboardOrder() {
               <span className="font-bold">{address}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Arrivée estimée:</span>
-              <span className="font-bold text-emerald-600">~15 à 20 minutes</span>
+              <span className="text-slate-400">Montant réglé:</span>
+              <span className="font-bold text-emerald-600">{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</span>
             </div>
           </div>
 
@@ -793,7 +814,7 @@ export default function DashboardOrder() {
               <div>
                 <h3 className="font-extrabold text-slate-900 text-base">Guichet de Paiement SasPay</h3>
                 <span className="text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                  SasPay Live (Compte Chrysalide)
+                  Paiement Réel SasPay Bénin
                 </span>
               </div>
             </div>
@@ -801,7 +822,7 @@ export default function DashboardOrder() {
             {saspayStatusStep === 'input' && (
               <div className="space-y-4">
                 <p className="text-xs text-slate-600">
-                  Saisissez votre numéro Mobile Money pour recevoir l'invite de confirmation USSD Push ou accédez au guichet en direct.
+                  Confirmez votre numéro de téléphone pour recevoir le Push USSD ou accédez au guichet sécurisé.
                 </p>
 
                 <div>
@@ -822,23 +843,32 @@ export default function DashboardOrder() {
                   </div>
                 </div>
 
+                {/* Editable Phone Number (Pre-filled with user number) */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Numéro de Téléphone Bénin</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Numéro de Téléphone Bénin (Modifiable)
+                  </label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-3 text-xs font-bold text-slate-400">+229</span>
                     <input
                       type="tel"
                       value={saspayPhone}
                       onChange={(e) => setSaspayPhone(e.target.value)}
-                      placeholder="97 00 11 22"
+                      placeholder="01 97 00 11 22"
                       className="w-full pl-14 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex justify-between">
-                  <span className="text-slate-500">Montant prestation :</span>
-                  <span className="font-black text-slate-900">15.000 FCFA</span>
+                {/* REAL UNEDITABLE AMOUNT */}
+                <div className="p-3.5 bg-slate-900 text-white rounded-xl border border-slate-800 text-xs flex justify-between items-center">
+                  <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    Montant de la prestation :
+                  </span>
+                  <span className="font-black text-amber-400 text-base">
+                    {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA
+                  </span>
                 </div>
 
                 <div className="space-y-2">
@@ -848,17 +878,17 @@ export default function DashboardOrder() {
                     className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
                   >
                     <Phone className="w-4 h-4" />
-                    <span>Envoyer l'Invite USSD Push sur mon Téléphone</span>
+                    <span>Envoyer l'Invite USSD Push ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                   </button>
 
                   <a
-                    href="https://link.saspay.me/lvo07juzncu?amount=15000"
+                    href={`https://link.saspay.me/lvo07juzncu?amount=${getCategoryNumericPrice()}`}
                     target="_blank"
                     rel="noreferrer"
                     className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 block text-center"
                   >
                     <ArrowUpRight className="w-4 h-4 text-emerald-400" />
-                    <span>Ouvrir le Guichet Direct Live (15.000 FCFA)</span>
+                    <span>Ouvrir le Guichet Direct Live ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                   </a>
                 </div>
               </div>
@@ -885,13 +915,13 @@ export default function DashboardOrder() {
                   💡 Le guichet SasPay Live vous permet de payer directement depuis votre téléphone (MTN, Moov, Celtis ou Carte).
                 </div>
                 <a
-                  href={`https://link.saspay.me/lvo07juzncu?amount=15000`}
+                  href={`https://link.saspay.me/lvo07juzncu?amount=${getCategoryNumericPrice()}`}
                   target="_blank"
                   rel="noreferrer"
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 block text-center"
                 >
                   <ArrowUpRight className="w-4 h-4" />
-                  <span>Ouvrir le Guichet SasPay Live (15.000 FCFA)</span>
+                  <span>Ouvrir le Guichet SasPay Live ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                 </a>
                 <button
                   type="button"
@@ -913,7 +943,7 @@ export default function DashboardOrder() {
                   <span className="text-[11px] font-mono font-bold text-slate-400 block">Réf: {saspayTxRef}</span>
                   <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD envoyée sur votre Téléphone !</h4>
                   <p className="text-xs text-slate-600 max-w-xs mx-auto mt-2 leading-relaxed">
-                    Une demande de confirmation vient de s'afficher sur votre téléphone <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
+                    Une demande de confirmation de <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> vient de s'afficher sur votre téléphone <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
                     Saisissez votre <strong>Code Secret MoMo</strong> pour valider le montant.
                   </p>
                 </div>

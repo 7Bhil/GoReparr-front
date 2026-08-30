@@ -20,6 +20,7 @@ import DashboardOrders from '@/components/dashboard/DashboardOrders'
 import DashboardOrder from '@/components/dashboard/DashboardOrder'
 import DashboardProfile from '@/components/dashboard/DashboardProfile'
 import DashboardBecomeArtisan from '@/components/dashboard/DashboardBecomeArtisan'
+import ArtisanDirectory from '@/components/dashboard/ArtisanDirectory'
 
 // Artisan Pro Space
 import ArtisanLayout from '@/components/artisan/ArtisanLayout'
@@ -69,6 +70,7 @@ function App() {
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<DashboardHome />} />
           <Route path="orders" element={<DashboardOrders />} />
+          <Route path="directory" element={<ArtisanDirectory />} />
           <Route path="order" element={<DashboardOrder />} />
           <Route path="profile" element={<DashboardProfile />} />
           <Route path="become-artisan" element={<DashboardBecomeArtisan />} />

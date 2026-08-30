@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   Wallet, 
   ArrowUpRight, 
@@ -9,41 +9,50 @@ import {
   CreditCard, 
   Download, 
   TrendingUp, 
-  ShieldCheck
+  ShieldCheck,
+  Loader2
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
 
 export default function ArtisanEarnings() {
+  const { user } = useAuth ? useAuth() : { user: null }
   const [withdrawalModal, setWithdrawalModal] = useState(false)
   const [momoNumber, setMomoNumber] = useState('')
-  const [amount, setAmount] = useState('50000')
-  const [network, setNetwork] = useState('MTN')
+  const [amount, setAmount] = useState('5000')
+  const [network, setNetwork] = useState('MTN Mobile Money')
   const [withdrawSuccess, setWithdrawSuccess] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [withdrawError, setWithdrawError] = useState('')
+  const [loading, setLoading] = useState(true)
 
-  const transactions = [
-    {
-      id: 'TRX-8841',
-      date: '20 Août 2026, 16:45',
-      type: 'Intervention',
-      description: 'Dépannage Plomberie #GR-9941 (Cadjehoun)',
-      amount: '+ 18 500 FCFA',
-      commission: '- 2 775 FCFA (15%)',
-      netAmount: '+ 15 725 FCFA',
-      status: 'Crédité'
-    },
-    {
-      id: 'TRX-8839',
-      date: '19 Août 2026, 11:20',
-      type: 'Retrait MoMo',
-      description: 'Demande de virement MTN Mobile Money',
-      amount: '- 50 000 FCFA',
-      commission: '0 FCFA',
-      netAmount: '- 50 000 FCFA',
-      status: 'En attente admin'
+  const [stats, setStats] = useState({
+    available_balance: 0,
+    monthly_earnings: 0,
+    total_withdrawn: 0,
+    transactions: []
+  })
+
+  const fetchEarnings = async () => {
+    try {
+      setLoading(true)
+      const res = await api.get('/artisan/earnings')
+      if (res && res.data) {
+        setStats(res.data)
+      }
+    } catch (err) {
+      console.warn('Error loading earnings:', err)
+    } finally {
+      setLoading(false)
     }
-  ]
+  }
+
+  useEffect(() => {
+    fetchEarnings()
+    if (user?.phone) {
+      setMomoNumber(user.phone)
+    }
+  }, [user])
 
   const handleWithdrawSubmit = async (e) => {
     e.preventDefault()
@@ -54,13 +63,14 @@ export default function ArtisanEarnings() {
       await api.post('/artisan/payouts', {
         amount: Number(amount),
         provider: network,
-        momo_number: momoNumber || '97000000'
+        momo_number: momoNumber || user?.phone || '97000000'
       })
       setWithdrawSuccess(true)
+      fetchEarnings()
       setTimeout(() => {
         setWithdrawSuccess(false)
         setWithdrawalModal(false)
-      }, 3000)
+      }, 2500)
     } catch (err) {
       setWithdrawError(err.message || 'Impossible d\'envoyer la demande de retrait.')
     } finally {
@@ -104,7 +114,9 @@ export default function ArtisanEarnings() {
             </span>
           </div>
           <div>
-            <p className="text-3xl font-black text-white">145 000 FCFA</p>
+            <p className="text-3xl font-black text-white">
+              {loading ? '...' : (stats.available_balance || 0).toLocaleString('fr-FR')} FCFA
+            </p>
             <p className="text-xs text-slate-300 mt-1">Directement transférable sur votre numéro MoMo</p>
           </div>
           <div className="pt-2 flex items-center gap-2">
@@ -125,7 +137,9 @@ export default function ArtisanEarnings() {
               <TrendingUp className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-3xl font-black text-slate-900">210 500 FCFA</p>
+          <p className="text-3xl font-black text-slate-900">
+            {loading ? '...' : (stats.monthly_earnings || 0).toLocaleString('fr-FR')} FCFA
+          </p>
           <p className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" /> 100% des paiements sécurisés
           </p>
@@ -139,7 +153,9 @@ export default function ArtisanEarnings() {
               <ArrowUpRight className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-3xl font-black text-slate-900">65 500 FCFA</p>
+          <p className="text-3xl font-black text-slate-900">
+            {loading ? '...' : (stats.total_withdrawn || 0).toLocaleString('fr-FR')} FCFA
+          </p>
           <p className="text-xs text-slate-500 font-medium">MTN MoMo & Moov Money</p>
         </div>
 
@@ -149,41 +165,51 @@ export default function ArtisanEarnings() {
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black text-slate-900">Historique des Transactions</h2>
-          <button className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1">
-            <Download className="w-4 h-4" /> Exporter PDF
-          </button>
+          <span className="text-xs font-bold text-slate-400">
+            {stats.transactions?.length || 0} transaction(s)
+          </span>
         </div>
 
-        <div className="divide-y divide-slate-100">
-          {transactions.map((trx) => (
-            <div key={trx.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                  trx.type === 'Retrait MoMo' ? 'bg-orange-100 text-orange-600' : 'bg-emerald-100 text-emerald-600'
-                }`}>
-                  {trx.type === 'Retrait MoMo' ? <ArrowUpRight className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-xs font-mono font-bold text-slate-400">{trx.id}</p>
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      {trx.type}
-                    </span>
+        {loading ? (
+          <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
+            Chargement des transactions...
+          </div>
+        ) : stats.transactions && stats.transactions.length > 0 ? (
+          <div className="divide-y divide-slate-100">
+            {stats.transactions.map((trx, idx) => (
+              <div key={trx.id || idx} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                    trx.type === 'Retrait MoMo' ? 'bg-orange-100 text-orange-600' : 'bg-emerald-100 text-emerald-600'
+                  }`}>
+                    {trx.type === 'Retrait MoMo' ? <ArrowUpRight className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />}
                   </div>
-                  <p className="text-sm font-extrabold text-slate-900">{trx.description}</p>
-                  <p className="text-xs text-slate-400">{trx.date}</p>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-mono font-bold text-slate-400">{trx.id}</p>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        {trx.type}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-900 mt-0.5">{trx.description}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{trx.date}</p>
+                  </div>
+                </div>
+
+                <div className="text-right sm:text-right">
+                  <p className={`text-sm font-black ${trx.type === 'Retrait MoMo' ? 'text-orange-600' : 'text-emerald-600'}`}>
+                    {trx.netAmount}
+                  </p>
                 </div>
               </div>
-
-              <div className="sm:text-right">
-                <p className={`text-base font-black ${trx.type === 'Retrait MoMo' ? 'text-slate-900' : 'text-emerald-600'}`}>
-                  {trx.netAmount}
-                </p>
-                <p className="text-[11px] text-slate-400">Commission GoRéparr : {trx.commission}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-10 text-center text-xs text-slate-400">
+            Aucune transaction ni virement enregistré pour le moment.
+          </div>
+        )}
       </div>
 
       {/* Withdrawal Modal */}
