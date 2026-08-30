@@ -171,6 +171,34 @@ export default function Login() {
                 S'inscrire
               </Link>
             </p>
+
+            {/* Quick Demo Fill Buttons */}
+            <div className="mt-6 pt-4 border-t border-gray-100">
+              <p className="text-xs text-center font-semibold text-gray-400 uppercase tracking-wider mb-2">Comptes de démonstration (1 clic)</p>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFormData({ email: 'admin@goreparr.bj', password: 'admin123' })}
+                  className="py-1.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition-colors text-center"
+                >
+                  👑 Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ email: 'client.adjovi@gmail.com', password: 'password123' })}
+                  className="py-1.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition-colors text-center"
+                >
+                  👤 Client
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ email: 'sossa.elec@goreparr.bj', password: 'password123' })}
+                  className="py-1.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition-colors text-center"
+                >
+                  🛠️ Artisan
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 

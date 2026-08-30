@@ -43,7 +43,7 @@ export async function initializeSasPayPayment({
     status: res.status === 'PENDING' ? 'PENDING_USER_PIN' : (res.status || 'SUCCESS'),
     amount: Number(amount),
     currency: 'XOF',
-    transactionRef: res.transactionId || `SAS-${Math.floor(100000 + Math.random() * 900000)}`,
+    transactionRef: res.transactionId ? (String(res.transactionId).startsWith('SAS-') ? res.transactionId : `SAS-${res.transactionId}`) : `SAS-${Math.floor(100000 + Math.random() * 900000)}`,
     paymentUrl: res.checkoutUrl || `${SASPAY_CONFIG.livePaymentLink}?amount=${amount}`
   }
 }
