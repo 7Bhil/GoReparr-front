@@ -4,24 +4,47 @@ import { api, setToken, getToken, removeToken } from '../services/api'
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
+  const [user, setUser] = useState(() => {
+    try {
+      const cached = localStorage.getItem('goreparr_user')
+      return cached ? JSON.parse(cached) : null
+    } catch {
+      return null
+    }
+  })
   const [loading, setLoading] = useState(true)
+
+  const updateUserState = (userData) => {
+    setUser(userData)
+    if (userData) {
+      try {
+        localStorage.setItem('goreparr_user', JSON.stringify(userData))
+      } catch (e) {
+        console.warn('Unable to cache user in localStorage:', e)
+      }
+    } else {
+      localStorage.removeItem('goreparr_user')
+    }
+  }
 
   const fetchCurrentUser = async () => {
     const token = getToken()
     if (!token) {
+      updateUserState(null)
       setLoading(false)
       return
     }
 
     if (token.startsWith('mock_')) {
+      let mockUser
       if (token.includes('admin')) {
-        setUser({ id: 1, name: 'Super Administrateur', email: 'admin@goreparr.bj', role: 'admin' })
+        mockUser = { id: 1, name: 'Super Administrateur', email: 'admin@goreparr.bj', role: 'admin' }
       } else if (token.includes('artisan')) {
-        setUser({ id: 2, name: 'Koffi Marius', email: 'artisan@goreparr.bj', role: 'artisan' })
+        mockUser = { id: 2, name: 'Koffi Marius', email: 'artisan@goreparr.bj', role: 'artisan' }
       } else {
-        setUser({ id: 3, name: 'Jean Dupont', email: 'jean.dupont@example.com', role: 'client' })
+        mockUser = { id: 3, name: 'Jean Dupont', email: 'jean.dupont@example.com', role: 'client' }
       }
+      updateUserState(mockUser)
       setLoading(false)
       return
     }
@@ -29,9 +52,13 @@ export function AuthProvider({ children }) {
     try {
       const data = await api.get('/auth/me')
       const currentUser = data?.user || data
-      setUser(currentUser)
+      updateUserState(currentUser)
     } catch (err) {
       console.warn('Session expiration or error fetching current user:', err)
+      if (err.status === 401) {
+        removeToken()
+        updateUserState(null)
+      }
     } finally {
       setLoading(false)
     }
@@ -48,9 +75,10 @@ export function AuthProvider({ children }) {
         password
       })
       const token = data.access_token || data.token
+      const currentUser = data.user || data
       if (token) {
         setToken(token)
-        setUser(data.user)
+        updateUserState(currentUser)
       }
       return data
     } catch (err) {
@@ -67,7 +95,7 @@ export function AuthProvider({ children }) {
           role: 'admin'
         }
         setToken('mock_admin_sanctum_token')
-        setUser(mockAdminUser)
+        updateUserState(mockAdminUser)
         console.warn('[AuthContext] Backend inaccessible — mode démo admin activé.')
         return { success: true, user: mockAdminUser, access_token: 'mock_admin_sanctum_token' }
       }
@@ -79,13 +107,20 @@ export function AuthProvider({ children }) {
     try {
       const data = await api.post('/auth/register', payload)
       const token = data.access_token || data.token
+      const currentUser = data.user || data
       if (token) {
         setToken(token)
-        setUser(data.user)
+        updateUserState(currentUser)
       }
       return data
     } catch (err) {
-      console.warn('[AuthContext] API register fallback:', err.message)
+      // If server returned an HTTP response (422, 400, etc.), throw the real server error
+      const isNetworkError = !err.status
+      if (!isNetworkError) {
+        throw err
+      }
+
+      console.warn('[AuthContext] API register offline fallback:', err.message)
       const mockUser = {
         id: Date.now(),
         name: payload.name,
@@ -94,7 +129,7 @@ export function AuthProvider({ children }) {
         role: payload.role || 'client'
       }
       setToken('mock_client_token')
-      setUser(mockUser)
+      updateUserState(mockUser)
       return { success: true, user: mockUser, access_token: 'mock_client_token' }
     }
   }
@@ -106,7 +141,7 @@ export function AuthProvider({ children }) {
       // Ignored error on logout
     } finally {
       removeToken()
-      setUser(null)
+      updateUserState(null)
     }
   }
 

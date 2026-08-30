@@ -150,8 +150,11 @@ export default function DashboardBecomeArtisan() {
     const newErrors = {}
 
     if (currentStep === 1) {
-      if (!formData.workshopName.trim()) {
-        newErrors.workshopName = "Le nom de l'atelier est requis"
+      const name = formData.workshopName.trim()
+      if (!name) {
+        newErrors.workshopName = "Le nom de l'atelier ou de l'entreprise est requis"
+      } else if (/^\d+$/.test(name)) {
+        newErrors.workshopName = "Le nom de l'entreprise ne peut pas être uniquement composé de chiffres"
       }
     }
 
