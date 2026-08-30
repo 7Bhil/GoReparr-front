@@ -861,7 +861,7 @@ export default function DashboardOrder() {
                     <input
                       type="tel"
                       value={saspayPhone}
-                      onChange={(e) => setSaspayPhone(e.target.value)}
+                      onChange={(e) => setSaspayPhone(e.target.value.replace(/[^0-9\s]/g, ''))}
                       placeholder="01 97 00 11 22"
                       className="w-full pl-14 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />

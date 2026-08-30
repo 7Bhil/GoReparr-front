@@ -15,110 +15,126 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api } from '@/services/api'
-import { getReadNotificationIds, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
+import { useAuth } from '@/context/AuthContext'
+import { getReadNotificationIds, markNotificationsAsRead, getClearedNotificationIds, clearNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardNotifications() {
+  const { user } = useAuth ? useAuth() : { user: null }
   const [activeTab, setActiveTab] = useState('all') // 'all', 'unread', 'orders', 'complaints', 'artisan'
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
+
+  const getOrderLink = (role) => {
+    if (role === 'admin') return '/go/orders'
+    if (role === 'artisan') return '/artisans/requests'
+    return '/dashboard/orders'
+  }
+
+  const getComplaintLink = (role) => {
+    if (role === 'admin') return '/go/complaints'
+    if (role === 'artisan') return '/artisans/support'
+    return '/dashboard/support'
+  }
 
   const fetchNotifications = async () => {
     setLoading(true)
     const list = []
     const readIds = getReadNotificationIds()
+    const clearedIds = getClearedNotificationIds()
+    const userRole = user?.role || 'client'
 
     try {
-      // 1. Fetch Orders for notifications
-      const ordersRes = await api.get('/orders').catch(() => [])
-      const orders = Array.isArray(ordersRes) ? ordersRes : (ordersRes?.orders || ordersRes?.data || [])
+      // 1. Fetch Orders / Requests for notifications
+      const ordersEndpoint = userRole === 'artisan' ? '/artisan/requests' : '/orders'
+      const ordersRes = await api.get(ordersEndpoint).catch(() => [])
+      const orders = Array.isArray(ordersRes) ? ordersRes : (ordersRes?.orders || ordersRes?.requests || ordersRes?.data || [])
 
       orders.forEach(o => {
         const id = `order-${o.id}`
-        const defaultUnread = o.status === 'en_cours' || o.status === 'en_attente'
-        list.push({
-          id,
-          category: 'orders',
-          title: `Commande #${o.order_ref || o.id} — ${o.status === 'en_cours' ? 'En cours d\'intervention' : o.status === 'terminee' ? 'Intervention terminée' : 'Nouvelle commande'}`,
-          description: `${o.title || 'Dépannage'} — Statut actuel: ${o.status}.`,
-          date: o.created_at || new Date().toISOString(),
-          unread: readIds.includes(id) || readIds.includes(`ord-${o.id}`) ? false : defaultUnread,
-          type: o.status === 'terminee' ? 'success' : o.status === 'annulee' ? 'danger' : 'info',
-          link: `/dashboard/orders`
-        })
+        if (!clearedIds.includes(id) && !clearedIds.includes(`ord-${o.id}`)) {
+          const defaultUnread = o.status === 'en_cours' || o.status === 'en_attente' || o.status === 'pending'
+          list.push({
+            id,
+            category: 'orders',
+            title: `Intervention #${o.order_ref || o.id} — ${o.status === 'en_cours' ? 'En cours' : o.status === 'terminee' ? 'Terminée' : 'Nouvelle commande'}`,
+            description: `${o.title || o.service_name || 'Dépannage'} — Statut actuel: ${o.status}.`,
+            date: o.created_at || new Date().toISOString(),
+            unread: readIds.includes(id) || readIds.includes(`ord-${o.id}`) ? false : defaultUnread,
+            type: o.status === 'terminee' ? 'success' : o.status === 'annulee' ? 'danger' : 'info',
+            link: getOrderLink(userRole)
+          })
+        }
       })
 
       // 2. Fetch Artisan Status for application notifications
-      const artisanRes = await api.get('/artisan/status').catch(() => null)
-      const statusObj = artisanRes?.status || artisanRes
-      if (statusObj && statusObj.verification_status) {
-        if (statusObj.verification_status === 'approved') {
-          const id = 'artisan-app'
-          list.push({
-            id,
-            category: 'artisan',
-            title: 'Candidature Artisan Approuvée ! 🎉',
-            description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été validé par l\'administration.',
-            date: statusObj.updated_at || new Date().toISOString(),
-            unread: readIds.includes(id) ? false : true,
-            type: 'success',
-            link: '/artisan'
-          })
-        } else if (statusObj.verification_status === 'rejected') {
-          const id = 'artisan-rej'
-          list.push({
-            id,
-            category: 'artisan',
-            title: 'Candidature Artisan Rejetée ❌',
-            description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez mettre à jour vos pièces.`,
-            date: statusObj.updated_at || new Date().toISOString(),
-            unread: readIds.includes(id) ? false : true,
-            type: 'danger',
-            link: '/dashboard/become-artisan'
-          })
-        } else if (statusObj.verification_status === 'pending') {
-          const id = 'artisan-pend'
-          list.push({
-            id,
-            category: 'artisan',
-            title: 'Dossier Artisan en cours d\'examen ⏳',
-            description: 'Vos pièces et informations professionnelles sont en cours de modération.',
-            date: statusObj.updated_at || new Date().toISOString(),
-            unread: false,
-            type: 'info',
-            link: '/dashboard/become-artisan'
-          })
+      if (userRole === 'client' || userRole === 'artisan') {
+        const artisanRes = await api.get('/artisan/status').catch(() => null)
+        const statusObj = artisanRes?.status || artisanRes
+        if (statusObj && statusObj.verification_status) {
+          if (statusObj.verification_status === 'approved') {
+            const id = 'artisan-app'
+            if (!clearedIds.includes(id)) {
+              list.push({
+                id,
+                category: 'artisan',
+                title: 'Candidature Artisan Approuvée ! 🎉',
+                description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été validé par l\'administration.',
+                date: statusObj.updated_at || new Date().toISOString(),
+                unread: readIds.includes(id) ? false : true,
+                type: 'success',
+                link: '/artisans'
+              })
+            }
+          } else if (statusObj.verification_status === 'rejected') {
+            const id = 'artisan-rej'
+            if (!clearedIds.includes(id)) {
+              list.push({
+                id,
+                category: 'artisan',
+                title: 'Candidature Artisan Rejetée ❌',
+                description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez mettre à jour vos pièces.`,
+                date: statusObj.updated_at || new Date().toISOString(),
+                unread: readIds.includes(id) ? false : true,
+                type: 'danger',
+                link: '/dashboard/become-artisan'
+              })
+            }
+          }
         }
       }
 
       // 3. Fetch Support Complaints for response notifications
-      const complaintsRes = await api.get('/support/complaints').catch(() => null)
-      const complaints = Array.isArray(complaintsRes) ? complaintsRes : (complaintsRes?.data || [])
+      const complaintsEndpoint = userRole === 'admin' ? '/admin/complaints' : '/support/complaints'
+      const complaintsRes = await api.get(complaintsEndpoint).catch(() => null)
+      const complaints = Array.isArray(complaintsRes) ? complaintsRes : (complaintsRes?.complaints || complaintsRes?.data || [])
 
       complaints.forEach(c => {
         const id = `complaint-${c.id}`
-        if (c.admin_response) {
-          const defaultUnread = c.status === 'en_cours' || c.status === 'resolue'
-          list.push({
-            id,
-            category: 'complaints',
-            title: `Réponse de l'Administration : "${c.subject}"`,
-            description: `Admin : "${c.admin_response}" (Statut: ${c.status})`,
-            date: c.responded_at || c.updated_at,
-            unread: readIds.includes(id) || readIds.includes(`cmp-resp-${c.id}`) ? false : defaultUnread,
-            type: c.status === 'resolue' ? 'success' : 'info',
-            link: '/dashboard/support'
-          })
-        } else {
-          list.push({
-            id,
-            category: 'complaints',
-            title: `Réclamation transmise — ${c.subject}`,
-            description: `Votre réclamation "${c.subject}" est enregistrée. L'équipe GoRéparr vous répondra sous peu.`,
-            date: c.created_at,
-            unread: false,
-            type: 'info',
-            link: '/dashboard/support'
-          })
+        if (!clearedIds.includes(id) && !clearedIds.includes(`cmp-resp-${c.id}`) && !clearedIds.includes(`cmp-${c.id}`)) {
+          if (c.admin_response) {
+            const defaultUnread = c.status === 'en_cours' || c.status === 'resolue'
+            list.push({
+              id,
+              category: 'complaints',
+              title: `Réponse de l'Administration : "${c.subject}"`,
+              description: `Admin : "${c.admin_response}" (Statut: ${c.status})`,
+              date: c.responded_at || c.updated_at,
+              unread: readIds.includes(id) || readIds.includes(`cmp-resp-${c.id}`) ? false : defaultUnread,
+              type: c.status === 'resolue' ? 'success' : 'info',
+              link: getComplaintLink(userRole)
+            })
+          } else {
+            list.push({
+              id,
+              category: 'complaints',
+              title: `Réclamation transmise — ${c.subject}`,
+              description: `Votre réclamation "${c.subject}" est enregistrée. L'équipe GoRéparr vous répondra sous peu.`,
+              date: c.created_at,
+              unread: false,
+              type: 'info',
+              link: getComplaintLink(userRole)
+            })
+          }
         }
       })
 
@@ -134,7 +150,7 @@ export default function DashboardNotifications() {
 
   useEffect(() => {
     fetchNotifications()
-  }, [])
+  }, [user])
 
   const markAllAsRead = () => {
     const ids = notifications.map(n => n.id)
@@ -143,6 +159,8 @@ export default function DashboardNotifications() {
   }
 
   const clearAll = () => {
+    const ids = notifications.map(n => n.id)
+    clearNotifications(ids)
     setNotifications([])
   }
 
