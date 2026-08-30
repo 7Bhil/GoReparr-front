@@ -84,7 +84,7 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (!loading) {
-      if (!token || (user && user.role !== 'admin')) {
+      if (!token || !user || user.role !== 'admin') {
         navigate('/login', { replace: true })
       }
     }
@@ -98,7 +98,7 @@ export default function AdminLayout() {
     )
   }
 
-  if (!token || (user && user.role !== 'admin')) {
+  if (!token || !user || user.role !== 'admin') {
     return null
   }
 

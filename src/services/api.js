@@ -2,7 +2,10 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api
 
 export const getToken = () => localStorage.getItem('goreparr_token')
 export const setToken = (token) => localStorage.setItem('goreparr_token', token)
-export const removeToken = () => localStorage.removeItem('goreparr_token')
+export const removeToken = () => {
+  localStorage.removeItem('goreparr_token')
+  localStorage.removeItem('goreparr_user')
+}
 
 async function request(endpoint, options = {}) {
   const token = getToken()
@@ -24,46 +27,39 @@ async function request(endpoint, options = {}) {
     headers
   }
 
-  const response = await fetch(`${BASE_URL}${endpoint}`, config)
-  
-  if (response.status === 401) {
-    // Unauthenticated
-    if (!token?.startsWith('mock_')) {
+  try {
+    const response = await fetch(`${BASE_URL}${endpoint}`, config)
+    
+    if (response.status === 401 || response.status === 403) {
       removeToken()
     }
+
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      const error = new Error(data.message || 'Une erreur est survenue lors de la requête.')
+      error.status = response.status
+      error.errors = data.errors || {}
+      throw error
+    }
+
+    return data
+  } catch (err) {
+    if (!err.status) {
+      err.isNetworkError = true
+      err.message = 'Impossible de contacter le serveur backend GoRéparr (serveur hors ligne ou indisponible).'
+    }
+    throw err
   }
-
-  const data = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    const error = new Error(data.message || 'Une erreur est survenue lors de la requête.')
-    error.status = response.status
-    error.errors = data.errors || {}
-    throw error
-  }
-
-  return data
 }
 
 export const api = {
   get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }),
   post: (endpoint, body, options = {}) => 
-    request(endpoint, { 
-      ...options, 
-      method: 'POST', 
-      body: body instanceof FormData ? body : JSON.stringify(body) 
-    }),
-  put: (endpoint, body, options = {}) => 
-    request(endpoint, { 
-      ...options, 
-      method: 'PUT', 
-      body: body instanceof FormData ? body : JSON.stringify(body) 
-    }),
+    request(endpoint, { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }),
   patch: (endpoint, body, options = {}) => 
-    request(endpoint, { 
-      ...options, 
-      method: 'PATCH', 
-      body: body instanceof FormData ? body : JSON.stringify(body) 
-    }),
-  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: 'DELETE' }),
+    request(endpoint, { ...options, method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body) }),
+  put: (endpoint, body, options = {}) => 
+    request(endpoint, { ...options, method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body) }),
+  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: 'DELETE' })
 }

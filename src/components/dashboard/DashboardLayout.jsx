@@ -49,9 +49,9 @@ export default function DashboardLayout() {
   const [dynamicNotifications, setDynamicNotifications] = useState([])
 
   useEffect(() => {
-    if (!loading && !token) {
+    if (!loading && (!token || !user)) {
       navigate('/login', { replace: true })
-    } else if (token) {
+    } else if (token && user) {
       // 1. Fetch Orders for counts & notifications
       api.get('/orders')
         .then((data) => {
@@ -125,7 +125,19 @@ export default function DashboardLayout() {
         })
         .catch(() => {})
     }
-  }, [token, loading, navigate])
+  }, [token, user, loading, navigate])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <div className="animate-pulse text-xs font-bold text-slate-500">Chargement de votre espace GoRéparr...</div>
+      </div>
+    )
+  }
+
+  if (!token || !user) {
+    return null
+  }
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },

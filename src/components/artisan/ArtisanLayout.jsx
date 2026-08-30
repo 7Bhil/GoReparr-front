@@ -58,27 +58,41 @@ export default function ArtisanLayout() {
   }
 
   useEffect(() => {
-    if (!loading && token) {
-      api.get('/artisan/status')
-        .then((res) => {
-          const statusObj = res.status || res
-          if (res.artisan) {
-            setArtisan(res.artisan)
-            setIsOnline(Boolean(res.artisan.is_available))
-          }
-          if (user && user.role !== 'artisan' && user.role !== 'admin' && statusObj?.verification_status !== 'approved') {
-            navigate('/dashboard', { replace: true })
-          }
-        })
-        .catch(() => {
-          if (user && user.role !== 'artisan' && user.role !== 'admin') {
-            navigate('/dashboard', { replace: true })
-          }
-        })
-    } else if (!loading && !token) {
-      navigate('/login', { replace: true })
+    if (!loading) {
+      if (!token || !user) {
+        navigate('/login', { replace: true })
+      } else {
+        api.get('/artisan/status')
+          .then((res) => {
+            const statusObj = res.status || res
+            if (res.artisan) {
+              setArtisan(res.artisan)
+              setIsOnline(Boolean(res.artisan.is_available))
+            }
+            if (user.role !== 'artisan' && user.role !== 'admin' && statusObj?.verification_status !== 'approved') {
+              navigate('/dashboard', { replace: true })
+            }
+          })
+          .catch(() => {
+            if (user.role !== 'artisan' && user.role !== 'admin') {
+              navigate('/dashboard', { replace: true })
+            }
+          })
+      }
     }
   }, [token, user, loading, navigate])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <div className="animate-pulse text-xs font-bold text-slate-500">Vérification de l'espace artisan...</div>
+      </div>
+    )
+  }
+
+  if (!token || !user) {
+    return null
+  }
 
   const handleToggleOnline = async () => {
     const nextState = !isOnline

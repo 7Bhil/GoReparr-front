@@ -35,30 +35,15 @@ export function AuthProvider({ children }) {
       return
     }
 
-    if (token.startsWith('mock_')) {
-      let mockUser
-      if (token.includes('admin')) {
-        mockUser = { id: 1, name: 'Super Administrateur', email: 'admin@goreparr.bj', role: 'admin' }
-      } else if (token.includes('artisan')) {
-        mockUser = { id: 2, name: 'Koffi Marius', email: 'artisan@goreparr.bj', role: 'artisan' }
-      } else {
-        mockUser = { id: 3, name: 'Jean Dupont', email: 'jean.dupont@example.com', role: 'client' }
-      }
-      updateUserState(mockUser)
-      setLoading(false)
-      return
-    }
-
     try {
       const data = await api.get('/auth/me')
       const currentUser = data?.user || data
       updateUserState(currentUser)
     } catch (err) {
-      console.warn('Session expiration or error fetching current user:', err)
-      if (err.status === 401) {
-        removeToken()
-        updateUserState(null)
-      }
+      console.warn('Vérification de la session échouée (serveur indisponible ou session expirée):', err.message)
+      // When backend is stopped/offline OR token is invalid (401), disconnect session
+      removeToken()
+      updateUserState(null)
     } finally {
       setLoading(false)
     }
@@ -82,23 +67,6 @@ export function AuthProvider({ children }) {
       }
       return data
     } catch (err) {
-      // Only use mock fallback if the backend is completely unreachable (network error)
-      // NOT if the API returns a real 401/422 (wrong credentials)
-      const isNetworkError = !err.status // no HTTP status = network-level failure
-      const isAdminCredentials = (loginInput === 'admin' || loginInput === 'admin@goreparr.bj') && password === 'admin123'
-
-      if (isNetworkError && isAdminCredentials) {
-        const mockAdminUser = {
-          id: 1,
-          name: 'Super Administrateur',
-          email: 'admin@goreparr.bj',
-          role: 'admin'
-        }
-        setToken('mock_admin_sanctum_token')
-        updateUserState(mockAdminUser)
-        console.warn('[AuthContext] Backend inaccessible — mode démo admin activé.')
-        return { success: true, user: mockAdminUser, access_token: 'mock_admin_sanctum_token' }
-      }
       throw err
     }
   }
@@ -114,23 +82,7 @@ export function AuthProvider({ children }) {
       }
       return data
     } catch (err) {
-      // If server returned an HTTP response (422, 400, etc.), throw the real server error
-      const isNetworkError = !err.status
-      if (!isNetworkError) {
-        throw err
-      }
-
-      console.warn('[AuthContext] API register offline fallback:', err.message)
-      const mockUser = {
-        id: Date.now(),
-        name: payload.name,
-        email: payload.email,
-        phone: payload.phone,
-        role: payload.role || 'client'
-      }
-      setToken('mock_client_token')
-      updateUserState(mockUser)
-      return { success: true, user: mockUser, access_token: 'mock_client_token' }
+      throw err
     }
   }
 
