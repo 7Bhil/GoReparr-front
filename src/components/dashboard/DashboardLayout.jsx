@@ -66,7 +66,8 @@ export default function DashboardLayout() {
             description: `${o.title || 'Dépannage GoRéparr'} à ${o.address || 'votre domicile'}.`,
             time: 'Actif',
             unread: o.status === 'en_cours',
-            type: o.status === 'terminee' ? 'success' : 'info'
+            type: o.status === 'terminee' ? 'success' : 'info',
+            link: '/dashboard/orders'
           }))
 
           setDynamicNotifications(prev => {
@@ -89,7 +90,8 @@ export default function DashboardLayout() {
                 description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été approuvé par l\'administration.',
                 time: 'Récemment',
                 unread: true,
-                type: 'success'
+                type: 'success',
+                link: '/artisan'
               }
             } else if (statusObj.verification_status === 'rejected') {
               artNotif = {
@@ -98,7 +100,8 @@ export default function DashboardLayout() {
                 description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez resoumettre votre dossier.`,
                 time: 'Récemment',
                 unread: true,
-                type: 'danger'
+                type: 'danger',
+                link: '/dashboard/become-artisan'
               }
             } else if (statusObj.verification_status === 'pending') {
               artNotif = {
@@ -107,7 +110,8 @@ export default function DashboardLayout() {
                 description: 'Vos 11 critères et pièces d\'identité sont actuellement en cours d\'examen par l\'administration.',
                 time: 'En cours',
                 unread: false,
-                type: 'info'
+                type: 'info',
+                link: '/dashboard/become-artisan'
               }
             }
 
@@ -322,10 +326,15 @@ export default function DashboardLayout() {
                   </div>
                   <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto text-left">
                     {dynamicNotifications.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-400">Aucune notification récents.</div>
+                      <div className="p-6 text-center text-xs text-slate-400">Aucune notification récente.</div>
                     ) : (
                       dynamicNotifications.map((notif) => (
-                        <div key={notif.id} className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${notif.unread ? 'bg-orange-50/30' : ''}`}>
+                        <Link 
+                          key={notif.id} 
+                          to={notif.link || '/dashboard'}
+                          onClick={() => setNotificationsOpen(false)}
+                          className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 block ${notif.unread ? 'bg-orange-50/30' : ''}`}
+                        >
                           <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                             notif.type === 'danger' ? 'bg-red-100 text-red-600' :
                             notif.type === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'
@@ -339,13 +348,16 @@ export default function DashboardLayout() {
                             </div>
                             <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
                           </div>
-                        </div>
+                        </Link>
                       ))
                     )}
                   </div>
-                  <div className="pt-2 px-4 border-t border-slate-100 text-center">
-                    <Link to="/dashboard/orders" onClick={() => setNotificationsOpen(false)} className="text-xs text-slate-600 hover:text-slate-900 font-medium">
-                      Voir l'historique complet
+                  <div className="pt-2 px-4 border-t border-slate-100 text-center flex justify-between items-center text-xs">
+                    <Link to="/dashboard/become-artisan" onClick={() => setNotificationsOpen(false)} className="text-slate-600 hover:text-slate-900 font-medium">
+                      Statut Artisan
+                    </Link>
+                    <Link to="/dashboard/orders" onClick={() => setNotificationsOpen(false)} className="text-orange-600 hover:text-orange-700 font-bold">
+                      Historique Commandes →
                     </Link>
                   </div>
                 </div>

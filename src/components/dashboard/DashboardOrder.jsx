@@ -216,8 +216,13 @@ export default function DashboardOrder() {
   }
 
   const handleGoToStep4 = () => {
+    const todayStr = new Date().toISOString().split('T')[0]
     if (!date) {
       setValidationError("Veuillez choisir une date d'intervention.")
+      return
+    }
+    if (date < todayStr) {
+      setValidationError("La date d'intervention ne peut pas être dans le passé. Veuillez choisir une date valide.")
       return
     }
     if (!timeSlot) {
@@ -630,6 +635,7 @@ export default function DashboardOrder() {
               </label>
               <input
                 type="date"
+                min={new Date().toISOString().split('T')[0]}
                 value={date}
                 onChange={(e) => { setDate(e.target.value); setValidationError(''); }}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-bold text-slate-800"
@@ -826,15 +832,17 @@ export default function DashboardOrder() {
                 </p>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Réseau Mobile Money</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Réseau Mobile Money Bénin</label>
                   <div className="grid grid-cols-3 gap-2">
-                    {['MTN', 'Moov', 'Celtis'].map(net => (
+                    {['MTN', 'Moov', 'Celtiis'].map(net => (
                       <button
                         type="button"
                         key={net}
                         onClick={() => setSaspayNetwork(net)}
-                        className={`py-2 rounded-xl text-xs font-black transition-all border ${
-                          saspayNetwork === net ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        className={`py-2 px-3 rounded-xl text-xs font-black transition-all border cursor-pointer ${
+                          saspayNetwork.toLowerCase().includes(net.toLowerCase().substring(0, 4)) 
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-500/30' 
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                         }`}
                       >
                         {net}
@@ -878,17 +886,17 @@ export default function DashboardOrder() {
                     className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
                   >
                     <Phone className="w-4 h-4" />
-                    <span>Envoyer l'Invite USSD Push ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                    <span>Envoyer l'Invite USSD Push ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                   </button>
 
                   <a
-                    href={`https://link.saspay.me/lvo07juzncu?amount=${getCategoryNumericPrice()}`}
+                    href={`https://link.saspay.me/lvo07juzncu?amount=${getCategoryNumericPrice()}&network=${encodeURIComponent(saspayNetwork)}&phone=${encodeURIComponent(saspayPhone)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 block text-center"
                   >
                     <ArrowUpRight className="w-4 h-4 text-emerald-400" />
-                    <span>Ouvrir le Guichet Direct Live ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                    <span>Ouvrir le Guichet Direct Live ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                   </a>
                 </div>
               </div>
