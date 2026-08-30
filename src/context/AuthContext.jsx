@@ -13,6 +13,15 @@ export function AuthProvider({ children }) {
     }
   })
   const [loading, setLoading] = useState(true)
+  const [isServerWaking, setIsServerWaking] = useState(false)
+
+  useEffect(() => {
+    const handleWaking = (e) => {
+      setIsServerWaking(Boolean(e.detail?.isWaking))
+    }
+    window.addEventListener('goreparr:server-waking', handleWaking)
+    return () => window.removeEventListener('goreparr:server-waking', handleWaking)
+  }, [])
 
   const updateUserState = (userData) => {
     setUser(userData)
@@ -35,30 +44,18 @@ export function AuthProvider({ children }) {
       return
     }
 
-    if (token.startsWith('mock_')) {
-      let mockUser
-      if (token.includes('admin')) {
-        mockUser = { id: 1, name: 'Super Administrateur', email: 'admin@goreparr.bj', role: 'admin' }
-      } else if (token.includes('artisan')) {
-        mockUser = { id: 2, name: 'Koffi Marius', email: 'artisan@goreparr.bj', role: 'artisan' }
-      } else {
-        mockUser = { id: 3, name: 'Jean Dupont', email: 'jean.dupont@example.com', role: 'client' }
-      }
-      updateUserState(mockUser)
-      setLoading(false)
-      return
-    }
-
     try {
       const data = await api.get('/auth/me')
       const currentUser = data?.user || data
       updateUserState(currentUser)
     } catch (err) {
-      console.warn('Session expiration or error fetching current user:', err)
-      if (err.status === 401) {
+      console.warn('Session verification notice:', err.message)
+      // Only wipe session if server explicitly returned 401 or 403
+      if (err.status === 401 || err.status === 403) {
         removeToken()
         updateUserState(null)
       }
+      // If network error (Render sleep), keep cached user state so page doesn't crash or force-logout prematurely
     } finally {
       setLoading(false)
     }
@@ -82,23 +79,6 @@ export function AuthProvider({ children }) {
       }
       return data
     } catch (err) {
-      // Only use mock fallback if the backend is completely unreachable (network error)
-      // NOT if the API returns a real 401/422 (wrong credentials)
-      const isNetworkError = !err.status // no HTTP status = network-level failure
-      const isAdminCredentials = (loginInput === 'admin' || loginInput === 'admin@goreparr.bj') && password === 'admin123'
-
-      if (isNetworkError && isAdminCredentials) {
-        const mockAdminUser = {
-          id: 1,
-          name: 'Super Administrateur',
-          email: 'admin@goreparr.bj',
-          role: 'admin'
-        }
-        setToken('mock_admin_sanctum_token')
-        updateUserState(mockAdminUser)
-        console.warn('[AuthContext] Backend inaccessible — mode démo admin activé.')
-        return { success: true, user: mockAdminUser, access_token: 'mock_admin_sanctum_token' }
-      }
       throw err
     }
   }
@@ -114,23 +94,7 @@ export function AuthProvider({ children }) {
       }
       return data
     } catch (err) {
-      // If server returned an HTTP response (422, 400, etc.), throw the real server error
-      const isNetworkError = !err.status
-      if (!isNetworkError) {
-        throw err
-      }
-
-      console.warn('[AuthContext] API register offline fallback:', err.message)
-      const mockUser = {
-        id: Date.now(),
-        name: payload.name,
-        email: payload.email,
-        phone: payload.phone,
-        role: payload.role || 'client'
-      }
-      setToken('mock_client_token')
-      updateUserState(mockUser)
-      return { success: true, user: mockUser, access_token: 'mock_client_token' }
+      throw err
     }
   }
 
@@ -150,6 +114,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        isServerWaking,
         login,
         register,
         logout,
@@ -160,6 +125,13 @@ export function AuthProvider({ children }) {
         isClient: user?.role === 'client'
       }}
     >
+      {/* Top Banner when Render server is waking up */}
+      {isServerWaking && (
+        <div className="bg-amber-600 text-white text-xs py-2 px-4 text-center flex items-center justify-center gap-2 font-medium z-[9999] relative animate-pulse shadow-md">
+          <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+          <span>⚡ Connexion au serveur GoRéparr en cours... (Le serveur est en train de sortir de veille, merci de patienter quelques secondes)</span>
+        </div>
+      )}
       {children}
     </AuthContext.Provider>
   )

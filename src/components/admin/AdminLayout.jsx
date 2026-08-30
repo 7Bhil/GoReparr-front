@@ -18,16 +18,20 @@ import {
   ChevronDown,
   Activity,
   AlertTriangle,
-  Clock
+  Clock,
+  HelpCircle
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
 import { api, getToken } from '@/services/api'
+import logoImg from '@/assets/logo sans bg.png'
+import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function AdminLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
+  const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
   const token = getToken()
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -83,7 +87,7 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (!loading) {
-      if (!token || (user && user.role !== 'admin')) {
+      if (!token || !user || user.role !== 'admin') {
         navigate('/login', { replace: true })
       }
     }
@@ -97,7 +101,7 @@ export default function AdminLayout() {
     )
   }
 
-  if (!token || (user && user.role !== 'admin')) {
+  if (!token || !user || user.role !== 'admin') {
     return null
   }
 
@@ -133,6 +137,14 @@ export default function AdminLayout() {
       label: 'Finances & Payouts', 
       icon: CreditCard, 
       badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount} retraits` : '15% Net' 
+    },
+    { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets' },
+    { 
+      path: '/go/notifications', 
+      label: 'Notifications Système', 
+      icon: Bell, 
+      badge: unreadCount > 0 ? `${unreadCount} non lues` : undefined,
+      badgeColor: 'bg-orange-500 text-white font-bold'
     },
     { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
   ]
@@ -184,9 +196,7 @@ export default function AdminLayout() {
           {/* Logo & Admin Badge */}
           <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
             <Link to="/go" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:scale-105 transition-transform">
-                <Wrench className="w-5 h-5 text-white" />
-              </div>
+              <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
               <div>
                 <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
                   GoRéparr <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">ADMIN</span>
@@ -323,7 +333,11 @@ export default function AdminLayout() {
                 }`}
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full ring-2 ring-white"></span>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-extrabold w-4 h-4 rounded-full ring-2 ring-white flex items-center justify-center animate-pulse">
+                    {unreadCount}
+                  </span>
+                )}
               </button>
 
               {notificationsOpen && (
@@ -331,27 +345,51 @@ export default function AdminLayout() {
                   <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Alertes Administrateur</h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">3 prioritaires</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+                        {unreadCount} non lues
+                      </span>
                     </div>
+                    <button onClick={() => setNotificationsOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-600 font-medium">Fermer</button>
                   </div>
                   <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                    {mockAdminNotifications.map((notif) => (
-                      <div key={notif.id} className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 ${notif.unread ? 'bg-orange-50/20' : ''}`}>
-                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                          notif.type === 'alert' ? 'bg-red-100 text-red-600' :
-                          notif.type === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
-                        }`}>
-                          {notif.type === 'alert' ? <AlertTriangle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
-                        </div>
-                        <div className="flex-1 text-left">
-                          <div className="flex items-center justify-between">
-                            <p className="text-xs font-bold text-slate-900">{notif.title}</p>
-                            <span className="text-[10px] text-slate-400 font-mono">{notif.time}</span>
+                    {dynamicNotifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-400">Aucune alerte administrative.</div>
+                    ) : (
+                      dynamicNotifications.map((notif) => (
+                        <Link 
+                          key={notif.id} 
+                          to={notif.link || '/go'}
+                          onClick={() => {
+                            markNotificationsAsRead([notif.id])
+                            setNotificationsOpen(false)
+                          }}
+                          className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 block ${notif.unread ? 'bg-orange-50/20' : ''}`}
+                        >
+                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                            notif.type === 'danger' || notif.type === 'alert' ? 'bg-red-100 text-red-600' :
+                            notif.type === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+                          }`}>
+                            {notif.type === 'danger' || notif.type === 'alert' ? <AlertTriangle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
                           </div>
-                          <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
-                        </div>
-                      </div>
-                    ))}
+                          <div className="flex-1 text-left">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-bold text-slate-900">{notif.title}</p>
+                              <span className="text-[10px] text-slate-400 font-mono">{notif.time}</span>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                          </div>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                  <div className="pt-2 px-4 border-t border-slate-100 text-center">
+                    <Link 
+                      to="/go/notifications" 
+                      onClick={() => setNotificationsOpen(false)}
+                      className="text-xs font-bold text-orange-600 hover:text-orange-700 hover:underline block py-1"
+                    >
+                      Voir le centre de notifications complet ➔
+                    </Link>
                   </div>
                 </div>
               )}

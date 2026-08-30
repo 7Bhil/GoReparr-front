@@ -1,6 +1,5 @@
-import { Mail, Phone, MapPin, Camera, MessageSquare, Globe, Heart } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import siteConfig from '@/config/siteConfig'
+import logoImg from '@/assets/logo sans bg.png'
 
 export default function Footer() {
   const categoriesList = siteConfig.categories || []
@@ -16,9 +15,7 @@ export default function Footer() {
           {/* Company Bio */}
           <div className="space-y-6">
             <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-orange-500 to-amber-600 p-3 rounded-xl shadow-lg shadow-orange-500/20">
-                <Globe className="w-6 h-6 text-white" />
-              </div>
+              <img src={logoImg} alt="GoRéparr Logo" className="h-10 w-auto object-contain" />
               <h3 className="text-2xl font-black tracking-tight text-white">
                 {siteConfig.company?.name || 'GoRéparr'}
               </h3>

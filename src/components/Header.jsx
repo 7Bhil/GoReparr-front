@@ -8,6 +8,8 @@ import {
   X 
 } from 'lucide-react'
 
+import logoImg from '@/assets/logo sans bg.png'
+
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -26,10 +28,8 @@ export default function Header() {
         <div className="flex items-center justify-between h-20 gap-4">
           
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 shrink-0 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/30 group-hover:scale-105 transition-transform">
-              <Wrench className="w-5 h-5 text-white" />
-            </div>
+          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
+            <img src={logoImg} alt="GoRéparr Logo" className="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
             <span className="text-2xl font-extrabold tracking-tight text-white">
               Go<span className="text-orange-500">Réparr</span>
             </span>

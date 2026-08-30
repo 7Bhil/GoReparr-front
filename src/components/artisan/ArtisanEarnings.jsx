@@ -262,9 +262,9 @@ export default function ArtisanEarnings() {
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">Numéro de Téléphone (Bénin)</label>
                   <input
-                    type="text"
+                    type="tel"
                     value={momoNumber}
-                    onChange={(e) => setMomoNumber(e.target.value)}
+                    onChange={(e) => setMomoNumber(e.target.value.replace(/[^0-9\s]/g, ''))}
                     required
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                   />

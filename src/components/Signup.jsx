@@ -3,6 +3,7 @@ import { ArrowRight, ArrowLeft, User, Phone, MapPin, CheckCircle, Mail, Lock, Ch
 import { beninData } from '@/data/benin'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import logoImg from '@/assets/logo sans bg.png'
 
 export default function Signup() {
   const [step, setStep] = useState(1)
@@ -168,6 +169,15 @@ export default function Signup() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
       <div className="w-full max-w-lg">
+        {/* Brand Header */}
+        <div className="text-center mb-6">
+          <Link to="/" className="inline-flex items-center gap-2">
+            <img src={logoImg} alt="GoRéparr Logo" className="h-12 w-auto object-contain" />
+            <span className="text-2xl font-extrabold text-[#1E3A5F]">
+              Go<span className="text-orange-500">Réparr</span>
+            </span>
+          </Link>
+        </div>
         {/* Progress Bar */}
         <div className="mb-8">
           <div className="flex justify-between items-center mb-2">
