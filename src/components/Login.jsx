@@ -165,12 +165,10 @@ export default function Login() {
               </div>
 
               {(isSubmitting || isServerWaking) && (
-                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-semibold flex items-center gap-3 animate-pulse">
-                  <Server className="w-5 h-5 text-amber-600 shrink-0" />
+                <div className="p-3.5 bg-orange-50 border border-orange-200 rounded-xl text-orange-800 text-xs font-semibold flex items-center gap-3 animate-pulse">
+                  <Server className="w-5 h-5 text-[#F97316] shrink-0" />
                   <span>
-                    {isServerWaking 
-                      ? "Connexion en cours... Le serveur Render sort de sa veille automatique. Cela prend environ 15 à 30 secondes..."
-                      : "Vérification des identifiants en cours..."}
+                    Connexion sécurisée aux serveurs GoRéparr... Veuillez patienter quelques instants.
                   </span>
                 </div>
               )}
