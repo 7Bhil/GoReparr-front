@@ -242,10 +242,19 @@ export default function DashboardHome() {
                 <stat.icon className={`w-5 h-5 ${stat.color}`} />
               </div>
             </div>
-            <p className="text-2xl font-extrabold text-slate-900 tracking-tight">{stat.value}</p>
-            <p className="text-xs font-medium text-slate-500 mt-1 flex items-center gap-1">
-              {stat.change}
-            </p>
+            {loading ? (
+              <div className="space-y-2 py-1">
+                <div className="h-7 w-16 bg-slate-200 animate-pulse rounded-lg" />
+                <div className="h-3.5 w-24 bg-slate-100 animate-pulse rounded-md" />
+              </div>
+            ) : (
+              <>
+                <p className="text-2xl font-extrabold text-slate-900 tracking-tight">{stat.value}</p>
+                <p className="text-xs font-medium text-slate-500 mt-1 flex items-center gap-1">
+                  {stat.change}
+                </p>
+              </>
+            )}
           </div>
         ))}
       </div>

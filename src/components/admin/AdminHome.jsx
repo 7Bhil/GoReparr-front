@@ -145,11 +145,20 @@ export default function AdminHome() {
               </div>
 
               <div>
-                <p className="text-2xl font-black text-slate-900 tracking-tight">{kpi.value}</p>
-                <p className="text-xs font-semibold text-emerald-600 mt-1 flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>{kpi.change}</span>
-                </p>
+                {loading ? (
+                  <div className="space-y-2 py-1">
+                    <div className="h-7 w-24 bg-slate-200 animate-pulse rounded-lg" />
+                    <div className="h-3.5 w-32 bg-slate-100 animate-pulse rounded-md" />
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-2xl font-black text-slate-900 tracking-tight">{kpi.value}</p>
+                    <p className="text-xs font-semibold text-emerald-600 mt-1 flex items-center gap-1">
+                      <TrendingUp className="w-3.5 h-3.5" />
+                      <span>{kpi.change}</span>
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           )
