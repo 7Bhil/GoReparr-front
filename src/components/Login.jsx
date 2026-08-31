@@ -92,7 +92,7 @@ export default function Login() {
                       setFormData(prev => ({ ...prev, email: e.target.value }))
                       setErrors(prev => ({ ...prev, email: '' }))
                     }}
-                    placeholder="admin, email@exemple.com ou téléphone"
+                    placeholder="email@exemple.com ou téléphone"
                     className={`
                       w-full pl-12 pr-4 py-3 rounded-xl border-2 transition-all duration-300
                       ${errors.email 
