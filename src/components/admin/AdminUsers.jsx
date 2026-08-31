@@ -36,7 +36,7 @@ export default function AdminUsers() {
   const fetchUsers = async () => {
     setLoading(true)
     try {
-      const res = await api.get('/admin/users')
+      const res = await api.get('/admin/users?per_page=200')
       const list = Array.isArray(res) ? res : (res.data || [])
       setUsers(list)
     } catch (err) {

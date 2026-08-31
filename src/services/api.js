@@ -76,7 +76,7 @@ async function request(endpoint, options = {}, retries = 2) {
 
       if (!err.status) {
         err.isNetworkError = true
-        err.message = 'Impossible de contacter le serveur GoRéparr (Serveur hors ligne ou en cours de réveil).'
+        err.message = 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion.'
       }
       throw err
     }

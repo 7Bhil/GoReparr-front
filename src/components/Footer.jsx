@@ -1,3 +1,13 @@
+import { Link } from 'react-router-dom'
+import { 
+  Globe, 
+  Camera, 
+  MessageSquare, 
+  MapPin, 
+  Phone, 
+  Mail, 
+  Heart 
+} from 'lucide-react'
 import siteConfig from '@/config/siteConfig'
 import logoImg from '@/assets/logo sans bg.png'
 

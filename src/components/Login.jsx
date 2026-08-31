@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Mail, Lock, ArrowRight, User, Eye, EyeOff } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Mail, Lock, ArrowRight, User, Eye, EyeOff, Loader2, Server } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/logo sans bg.png'
@@ -12,10 +12,19 @@ export default function Login() {
   const [errors, setErrors] = useState({})
   const [apiError, setApiError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isServerWaking, setIsServerWaking] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   
   const { login } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const handleWaking = (e) => {
+      setIsServerWaking(!!e.detail?.isWaking)
+    }
+    window.addEventListener('goreparr:server-waking', handleWaking)
+    return () => window.removeEventListener('goreparr:server-waking', handleWaking)
+  }, [])
 
   const validateForm = () => {
     const newErrors = {}
@@ -51,6 +60,7 @@ export default function Login() {
         setApiError(err.message || 'Identifiants incorrects. Veuillez réessayer.')
       } finally {
         setIsSubmitting(false)
+        setIsServerWaking(false)
       }
     }
   }
@@ -92,7 +102,7 @@ export default function Login() {
                       setFormData(prev => ({ ...prev, email: e.target.value }))
                       setErrors(prev => ({ ...prev, email: '' }))
                     }}
-                    placeholder="admin, email@exemple.com ou téléphone"
+                    placeholder="email@exemple.com ou téléphone"
                     className={`
                       w-full pl-12 pr-4 py-3 rounded-xl border-2 transition-all duration-300
                       ${errors.email 
@@ -154,12 +164,35 @@ export default function Login() {
                 </Link>
               </div>
 
+              {(isSubmitting || isServerWaking) && (
+                <div className="p-3.5 bg-orange-50 border border-orange-200 rounded-xl text-orange-800 text-xs font-semibold flex items-center gap-3 animate-pulse">
+                  <Server className="w-5 h-5 text-[#F97316] shrink-0" />
+                  <span>
+                    Connexion sécurisée aux serveurs GoRéparr... Veuillez patienter quelques instants.
+                  </span>
+                </div>
+              )}
+
               <button
                 type="submit"
-                className="w-full flex items-center justify-center gap-2 px-6 py-4 rounded-xl bg-gradient-to-r from-[#F97316] to-orange-600 text-white font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300"
+                disabled={isSubmitting}
+                className={`w-full flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-white font-semibold shadow-lg transition-all duration-300 ${
+                  isSubmitting 
+                    ? 'bg-orange-400 cursor-not-allowed opacity-80' 
+                    : 'bg-gradient-to-r from-[#F97316] to-orange-600 shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105'
+                }`}
               >
-                Se connecter
-                <ArrowRight className="w-5 h-5" />
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Connexion en cours...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Se connecter</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </>
+                )}
               </button>
             </form>
 
