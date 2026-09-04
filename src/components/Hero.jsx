@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Check
 } from 'lucide-react'
+import OptimizedImage from '@/components/ui/OptimizedImage'
 
 export default function Hero() {
   const [selectedCategory, setSelectedCategory] = useState('batiment')
@@ -239,13 +240,15 @@ export default function Hero() {
           <div className="lg:col-span-5">
             <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-700/80 bg-slate-900 group">
               
-              {/* Photo */}
-              <img 
-                src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1000&q=80" 
+              {/* Optimized Image with Instant 'Bienvenue sur GoRéparr' High-Contrast Legible Fallback */}
+              <OptimizedImage 
+                src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=60" 
                 alt="Technicien professionnel GoRéparr"
                 className="w-full h-[420px] lg:h-[480px] object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-90"
+                fallbackTitle="Bienvenue sur GoRéparr"
+                fallbackSubtitle="Le 1er réseau de dépannage & artisans certifiés au Bénin"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent pointer-events-none"></div>
 
               {/* Floating Top Badge: Express Dispatch */}
               <div className="absolute top-5 right-5 bg-slate-900/90 backdrop-blur-xl px-3.5 py-2 rounded-xl border border-slate-700/80 shadow-xl flex items-center gap-2 text-xs font-bold text-white">

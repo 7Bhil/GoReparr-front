@@ -14,6 +14,7 @@ import {
   Tv,
   ShoppingBag
 } from 'lucide-react'
+import OptimizedImage from '@/components/ui/OptimizedImage'
 
 export default function ServicesPage() {
   const [searchParams] = useSearchParams()
@@ -226,14 +227,16 @@ export default function ServicesPage() {
                     className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group"
                   >
                     <div>
-                      {/* Top Photo */}
+                      {/* Top Photo with instant fallback */}
                       <div className="h-44 w-full relative overflow-hidden bg-slate-100">
-                        <img 
+                        <OptimizedImage 
                           src={service.image} 
                           alt={service.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          fallbackTitle="Bienvenue sur GoRéparr"
+                          fallbackSubtitle={service.title}
                         />
-                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-slate-900/80 backdrop-blur-md text-[10px] font-bold text-white flex items-center gap-1">
+                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-slate-900/80 backdrop-blur-md text-[10px] font-bold text-white flex items-center gap-1 z-20">
                           <BadgeCheck className="w-3.5 h-3.5 text-emerald-400" />
                           <span className="truncate max-w-[120px]">{service.categoryName}</span>
                         </span>
