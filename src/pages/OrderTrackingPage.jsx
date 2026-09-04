@@ -110,17 +110,25 @@ export default function OrderTrackingPage() {
               </div>
             </div>
 
-            {/* Direct Contacts */}
+            {/* Direct 1-Tap Action Contacts (Appel & WhatsApp) */}
             <div className="flex items-center gap-3 pt-2">
               <a href={`tel:${trackingInfo.artisan.phone}`} className="flex-1">
-                <button className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2">
+                <button className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm">
                   <PhoneCall className="w-4 h-4 text-emerald-400" />
                   <span>Appeler</span>
                 </button>
               </a>
-              <button className="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
-                <MessageSquare className="w-5 h-5" />
-              </button>
+              <a 
+                href={`https://wa.me/22997001122?text=${encodeURIComponent('Bonjour, je vous contacte au sujet de ma commande GoRéparr #GR-2024-9042')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1"
+              >
+                <button className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md">
+                  <MessageSquare className="w-4 h-4 text-white" />
+                  <span>WhatsApp</span>
+                </button>
+              </a>
             </div>
 
           </div>

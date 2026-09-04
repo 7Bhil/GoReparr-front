@@ -422,40 +422,58 @@ export default function Signup() {
                         {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
                     </div>
-                    {/* Password Strength Real-time Checklist */}
-                    {formData.password && (
-                      <div className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                          <span>Exigences du mot de passe :</span>
-                          <span className="text-[11px] font-mono text-orange-600">
-                            {[
-                              formData.password.length >= 8,
-                              /\d/.test(formData.password),
-                              /[A-Z]/.test(formData.password),
-                              /[!@#$%^&*(),.?":{}|<>_\-\/\\]/.test(formData.password)
-                            ].filter(Boolean).length} / 4 requis
-                          </span>
+                    {/* Password Strength Real-time Checklist & Visual Gauge */}
+                    {formData.password && (() => {
+                      const score = [
+                        formData.password.length >= 8,
+                        /\d/.test(formData.password),
+                        /[A-Z]/.test(formData.password),
+                        /[!@#$%^&*(),.?":{}|<>_\-\/\\]/.test(formData.password)
+                      ].filter(Boolean).length
+
+                      const getStrengthLabel = () => {
+                        if (score <= 1) return { label: 'Faible', color: 'bg-red-500', textColor: 'text-red-600', width: 'w-1/4' }
+                        if (score === 2) return { label: 'Moyen', color: 'bg-amber-500', textColor: 'text-amber-600', width: 'w-2/4' }
+                        if (score === 3) return { label: 'Bon', color: 'bg-blue-500', textColor: 'text-blue-600', width: 'w-3/4' }
+                        return { label: 'Très robuste', color: 'bg-emerald-500', textColor: 'text-emerald-600', width: 'w-full' }
+                      }
+
+                      const strength = getStrengthLabel()
+
+                      return (
+                        <div className="mt-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                          {/* Visual Progress Bar */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-xs font-bold">
+                              <span className="text-slate-600">Sécurité du mot de passe :</span>
+                              <span className={`${strength.textColor} font-extrabold`}>{strength.label} ({score}/4)</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                              <div className={`h-full ${strength.color} ${strength.width} transition-all duration-300 rounded-full`} />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5 text-xs font-medium pt-1 border-t border-slate-200/60">
+                            <div className={`flex items-center gap-1.5 ${formData.password.length >= 8 ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
+                              <span>{formData.password.length >= 8 ? '✓' : '○'}</span>
+                              <span>Au moins 8 caractères</span>
+                            </div>
+                            <div className={`flex items-center gap-1.5 ${/\d/.test(formData.password) ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
+                              <span>{/\d/.test(formData.password) ? '✓' : '○'}</span>
+                              <span>Au moins 1 chiffre (0-9)</span>
+                            </div>
+                            <div className={`flex items-center gap-1.5 ${/[A-Z]/.test(formData.password) ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
+                              <span>{/[A-Z]/.test(formData.password) ? '✓' : '○'}</span>
+                              <span>Au moins 1 majuscule (A-Z)</span>
+                            </div>
+                            <div className={`flex items-center gap-1.5 ${/[!@#$%^&*(),.?":{}|<>_\-\/\\]/.test(formData.password) ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
+                              <span>{/[!@#$%^&*(),.?":{}|<>_\-\/\\]/.test(formData.password) ? '✓' : '○'}</span>
+                              <span>1 caractère spécial (@#$%)</span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5 text-xs font-medium">
-                          <div className={`flex items-center gap-1.5 ${formData.password.length >= 8 ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
-                            <span>{formData.password.length >= 8 ? '✓' : '○'}</span>
-                            <span>Au moins 8 caractères</span>
-                          </div>
-                          <div className={`flex items-center gap-1.5 ${/\d/.test(formData.password) ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
-                            <span>{/\d/.test(formData.password) ? '✓' : '○'}</span>
-                            <span>Au moins 1 chiffre (0-9)</span>
-                          </div>
-                          <div className={`flex items-center gap-1.5 ${/[A-Z]/.test(formData.password) ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
-                            <span>{/[A-Z]/.test(formData.password) ? '✓' : '○'}</span>
-                            <span>Au moins 1 majuscule (A-Z)</span>
-                          </div>
-                          <div className={`flex items-center gap-1.5 ${/[!@#$%^&*(),.?":{}|<>_\-\/\\]/.test(formData.password) ? 'text-emerald-600 font-bold' : 'text-slate-400'}`}>
-                            <span>{/[!@#$%^&*(),.?":{}|<>_\-\/\\]/.test(formData.password) ? '✓' : '○'}</span>
-                            <span>1 caractère spécial (@#$%)</span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                      )
+                    })()}
                     {errors.password && (
                       <p className="text-red-500 text-sm mt-1">{errors.password}</p>
                     )}
