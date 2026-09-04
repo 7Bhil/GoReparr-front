@@ -9,6 +9,7 @@ import {
   ShoppingBag, 
   BadgeCheck 
 } from 'lucide-react'
+import OptimizedImage from '@/components/ui/OptimizedImage'
 
 export default function Services() {
   const officialDomains = [
@@ -94,12 +95,14 @@ export default function Services() {
               >
                 <div>
                   <div className="h-44 w-full overflow-hidden relative bg-slate-100">
-                    <img 
+                    <OptimizedImage 
                       src={domain.image} 
                       alt={domain.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      fallbackTitle="Bienvenue sur GoRéparr"
+                      fallbackSubtitle={domain.name}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none"></div>
                     
                     <div className="absolute top-3 right-3 bg-slate-900/90 backdrop-blur-md px-2.5 py-1 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-md">
                       <Icon className="w-4 h-4 text-orange-400" />
