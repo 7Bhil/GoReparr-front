@@ -24,9 +24,9 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-[#0F172A] text-white border-b border-slate-800/90 shadow-lg">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-        <div className="flex items-center justify-between h-20 sm:h-22 gap-6 lg:gap-12 xl:gap-16">
+    <header className="sticky top-0 z-40 bg-[#0F172A] text-white border-b border-slate-800/90 shadow-lg w-full">
+      <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+        <div className="flex items-center justify-between h-20 sm:h-22 gap-6 lg:gap-10 xl:gap-14">
           
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 shrink-0 group">
