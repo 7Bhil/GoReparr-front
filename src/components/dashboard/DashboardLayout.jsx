@@ -122,17 +122,17 @@ export default function DashboardLayout() {
       {/* Sidebar (Desktop & Drawer Mobile) */}
       <aside className={`
         fixed md:sticky top-0 h-screen z-50 shrink-0
-        w-72 bg-[#0F172A] text-slate-300 flex flex-col justify-between
+        w-72 bg-[#0E3864] text-slate-200 flex flex-col justify-between
         transition-transform duration-300 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        shadow-2xl md:shadow-none border-r border-slate-800
+        shadow-2xl md:shadow-none border-r border-slate-700/60 font-sans
       `}>
         {/* Top Logo Header */}
-        <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="p-6 border-b border-slate-700/60 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-3 group">
             <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
             <div>
-              <span className="font-black text-lg text-white tracking-wider block">GoRéparr</span>
+              <span className="font-black text-lg text-white tracking-wider block font-heading">GoRéparr</span>
               <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest">Espace Client</span>
             </div>
           </Link>
@@ -391,7 +391,7 @@ export default function DashboardLayout() {
         </main>
 
         {/* Smartphone Bottom Navigation Bar with Elevated Active Icon */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0F172A]/95 border-t border-slate-800 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0E3864]/95 border-t border-slate-700/60 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
           {mobileNavItems.map((item) => {
             const Icon = item.icon
             const active = location.pathname === item.path
@@ -402,12 +402,12 @@ export default function DashboardLayout() {
                 to={item.path}
                 className={`flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all transform ${
                   active 
-                    ? '-translate-y-2 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold shadow-lg shadow-orange-500/40 ring-4 ring-[#0F172A]' 
-                    : 'text-slate-400 hover:text-white font-semibold'
+                    ? '-translate-y-2 bg-[#FD6D00] text-white font-extrabold shadow-lg shadow-[#FD6D00]/40 ring-4 ring-[#0E3864]' 
+                    : 'text-slate-300 hover:text-white font-semibold'
                 }`}
               >
-                <Icon className={`transition-all ${active ? 'w-6 h-6 text-white' : 'w-5 h-5 text-slate-400'}`} />
-                <span className="text-[10px] tracking-tight">{item.label}</span>
+                <Icon className={`transition-all ${active ? 'w-6 h-6 text-white' : 'w-5 h-5 text-slate-300'}`} />
+                <span className="text-[10px] tracking-tight font-heading">{item.label}</span>
               </Link>
             )
           })}

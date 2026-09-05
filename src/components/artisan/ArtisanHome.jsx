@@ -55,24 +55,24 @@ export default function ArtisanHome() {
     <div className="space-y-8 text-left">
       
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 sm:p-8 text-white border border-slate-800 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="bg-gradient-to-r from-[#0E3864] via-[#0A294A] to-[#0E3864] rounded-3xl p-6 sm:p-8 text-white border border-slate-700/60 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative overflow-hidden font-sans">
+        <div className="absolute top-0 right-0 w-80 h-80 bg-[#FD6D00]/10 rounded-full blur-3xl pointer-events-none"></div>
         <div className="space-y-2 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-extrabold border border-emerald-500/30">
             <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`}></span>
             Statut : {isOnline ? 'En Ligne (Actif)' : 'Hors Ligne'}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Bonjour, {artisanName} 👋
+          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight font-heading">
+            Bonjour, {artisanName}
           </h1>
-          <p className="text-sm text-slate-300">
-            Vous avez <strong className="text-orange-400 font-extrabold">{pendingRequests.length} demande(s) d'intervention</strong> en attente autour de vous.
+          <p className="text-sm text-slate-200">
+            Vous avez <strong className="text-[#FD6D00] font-extrabold">{pendingRequests.length} demande(s) d'intervention</strong> en attente autour de vous.
           </p>
         </div>
 
         <div className="flex items-center gap-3 relative z-10 shrink-0">
-          <Link to="/artisan-dashboard/requests">
-            <button className="px-5 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/20 transition-all flex items-center gap-2">
+          <Link to="/artisans/requests">
+            <button className="px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-extrabold text-xs shadow-lg shadow-[#FD6D00]/20 transition-all flex items-center gap-2 font-heading">
               <Radio className="w-4 h-4" />
               <span>Voir les Radar Missions ({pendingRequests.length})</span>
             </button>

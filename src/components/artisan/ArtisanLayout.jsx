@@ -152,21 +152,21 @@ export default function ArtisanLayout() {
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <aside 
         className={`
-          fixed md:sticky top-0 h-screen z-50 shrink-0 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
-          transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
+          fixed md:sticky top-0 h-screen z-50 shrink-0 w-72 bg-[#0E3864] text-white flex flex-col justify-between 
+          transform transition-transform duration-300 ease-in-out border-r border-slate-700/60 overflow-y-auto font-sans
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >
         <div>
           {/* Logo Section */}
-          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
+          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-700/60 shrink-0">
             <Link to="/artisans" className="flex items-center gap-3 group">
               <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
               <div>
-                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5 font-heading">
                   GoRéparr <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30">ARTISAN</span>
                 </span>
-                <p className="text-[11px] text-slate-400 font-medium">Espace Partenaire Certifié</p>
+                <p className="text-[11px] text-slate-300 font-medium">Espace Partenaire Certifié</p>
               </div>
             </Link>
             <button 
@@ -351,7 +351,7 @@ export default function ArtisanLayout() {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200/90 z-40 px-3 py-2 flex items-center justify-around shadow-lg">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0E3864] border-t border-slate-700/60 z-40 px-3 py-2 flex items-center justify-around shadow-lg font-sans">
         {mobileNavItems.map((item) => {
           const active = isActive(item.path)
           const Icon = item.icon
@@ -361,11 +361,11 @@ export default function ArtisanLayout() {
               key={item.path}
               to={item.path}
               className={`flex flex-col items-center gap-1 p-1 rounded-xl text-xs transition-colors ${
-                active ? 'text-orange-600 font-extrabold' : 'text-slate-500 font-medium hover:text-slate-800'
+                active ? 'text-[#FD6D00] font-extrabold' : 'text-slate-300 font-medium hover:text-white'
               }`}
             >
-              <Icon className={`w-5 h-5 ${active ? 'text-orange-600' : 'text-slate-400'}`} />
-              <span className="text-[10px]">{item.label}</span>
+              <Icon className={`w-5 h-5 ${active ? 'text-[#FD6D00]' : 'text-slate-300'}`} />
+              <span className="text-[10px] font-heading">{item.label}</span>
             </Link>
           )
         })}

@@ -134,16 +134,16 @@ export default function AdminDashboard() {
     <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 text-left font-sans antialiased">
       
       {/* Dark Sidebar */}
-      <aside className="w-64 bg-[#0F172A] text-white flex flex-col justify-between border-r border-slate-800 shrink-0 sticky top-0 h-screen">
+      <aside className="w-64 bg-[#0E3864] text-white flex flex-col justify-between border-r border-slate-700/60 shrink-0 sticky top-0 h-screen font-sans">
         <div>
           {/* Logo Header */}
-          <div className="h-20 flex items-center px-6 border-b border-slate-800">
+          <div className="h-20 flex items-center px-6 border-b border-slate-700/60">
             <Link to="/" className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+              <div className="w-9 h-9 rounded-xl bg-[#FD6D00] flex items-center justify-center shadow-lg shadow-[#FD6D00]/20">
                 <Wrench className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xl font-extrabold tracking-tight text-white">
-                Go<span className="text-orange-500">Réparr</span>
+              <span className="text-xl font-extrabold tracking-tight text-white font-heading">
+                Go<span className="text-[#FD6D00]">Réparr</span>
               </span>
             </Link>
           </div>
@@ -256,18 +256,18 @@ export default function AdminDashboard() {
               </div>
 
               {/* Action Banner */}
-              <div className="p-6 rounded-3xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+              <div className="p-6 rounded-3xl bg-gradient-to-r from-[#0E3864] via-[#0A294A] to-[#0E3864] text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg border border-slate-700/60 font-sans">
                 <div className="space-y-1">
-                  <h3 className="text-base font-black text-white flex items-center gap-2">
-                    <CreditCard className="w-5 h-5 text-orange-400" /> Gestion des Demandes de Retrait Artisans
+                  <h3 className="text-base font-black text-white flex items-center gap-2 font-heading">
+                    <CreditCard className="w-5 h-5 text-[#FD6D00]" /> Gestion des Demandes de Retrait Artisans
                   </h3>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-slate-200 font-medium">
                     Validez ou refusez les demandes de virement Mobile Money avec vérification du solde net.
                   </p>
                 </div>
                 <button
                   onClick={() => setActiveMenu('payments')}
-                  className="px-6 py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all shrink-0"
+                  className="px-6 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-extrabold text-xs shadow-md transition-all shrink-0 font-heading"
                 >
                   Gérer les virements MoMo
                 </button>

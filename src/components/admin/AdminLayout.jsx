@@ -187,21 +187,21 @@ export default function AdminLayout() {
       {/* Admin Sidebar */}
       <aside 
         className={`
-          fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
-          transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
+          fixed inset-y-0 left-0 z-50 w-72 bg-[#0E3864] text-white flex flex-col justify-between 
+          transform transition-transform duration-300 ease-in-out border-r border-slate-700/60 overflow-y-auto font-sans
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >
         <div>
           {/* Logo & Admin Badge */}
-          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
+          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-700/60 shrink-0">
             <Link to="/go" className="flex items-center gap-3 group">
               <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
               <div>
-                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5 font-heading">
                   GoRéparr <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">ADMIN</span>
                 </span>
-                <p className="text-[11px] text-slate-400 font-medium">Console Centrale de Gestion</p>
+                <p className="text-[11px] text-slate-300 font-medium">Console Centrale de Gestion</p>
               </div>
             </Link>
             <button 

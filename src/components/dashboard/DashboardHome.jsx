@@ -136,26 +136,22 @@ export default function DashboardHome() {
   return (
     <div className="space-y-8 text-left">
       {/* Hero Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-6 sm:p-8 shadow-xl border border-slate-800">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-orange-500/20 via-amber-500/5 to-transparent pointer-events-none"></div>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0E3864] via-[#0A294A] to-[#0E3864] text-white p-6 sm:p-8 shadow-xl border border-slate-700/60 font-sans">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-[#FD6D00]/20 via-amber-500/5 to-transparent pointer-events-none"></div>
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30 text-xs font-semibold mb-3">
-              <Sparkles className="w-3.5 h-3.5" />
-              Espace Client Vérifié GoRéparr
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
-              Bonjour, {userName} 👋
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mb-2 font-heading">
+              Bonjour, {userName}
             </h1>
-            <p className="text-slate-300 text-sm max-w-xl leading-relaxed">
+            <p className="text-slate-200 text-sm max-w-xl leading-relaxed font-medium">
               Vos interventions à domicile sont gérées en temps réel par nos artisans certifiés avec garantie de satisfaction.
             </p>
           </div>
           
           <div className="flex items-center gap-3">
             <Link to="/dashboard/order">
-              <button className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-sm shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all flex items-center gap-2 group">
+              <button className="px-6 py-3.5 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-extrabold text-sm shadow-lg shadow-[#FD6D00]/25 transition-all flex items-center gap-2 group font-heading">
                 <Wrench className="w-4 h-4 group-hover:rotate-12 transition-transform" />
                 <span>Demander un artisan</span>
                 <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
