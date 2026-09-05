@@ -26,10 +26,10 @@ export default function HowItWorks() {
   return (
     <div className="space-y-0 text-left">
       {/* How It Works Section */}
-      <section className="py-16 bg-[#0F172A] text-white overflow-hidden">
+      <section className="py-10 sm:py-12 bg-[#0F172A] text-white overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="text-center max-w-2xl mx-auto mb-8">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               Comment ça marche ?
             </h2>
@@ -57,7 +57,7 @@ export default function HowItWorks() {
       </section>
 
       {/* Trust Badges Banner */}
-      <section className="py-6 bg-slate-100 border-y border-slate-200">
+      <section className="py-4 bg-slate-100 border-y border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-around gap-4 text-xs font-bold text-slate-700">
             {trustBadges.map((badge, idx) => {

@@ -38,18 +38,18 @@ export default function WhyUs() {
   ]
 
   return (
-    <section id="why-us" className="py-24 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-gray-50 w-full">
+    <section id="why-us" className="py-10 sm:py-14 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-gray-50 w-full">
       <div className="w-full max-w-7xl mx-auto">
-        <div className="text-center mb-20">
-          <h2 className="text-4xl sm:text-5xl font-bold bg-gradient-to-r from-secondary to-primary bg-clip-text text-transparent mb-6">
+        <div className="text-center mb-8 sm:mb-10">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold bg-gradient-to-r from-secondary to-primary bg-clip-text text-transparent mb-4">
             Pourquoi choisir {siteConfig.company.name} ?
           </h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
             La plateforme de confiance pour tous vos travaux à domicile
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
           {features.map((feature, index) => (
             <Card key={index} className="border-2 border-gray-100 hover:border-primary/50 transition-all duration-500 hover:shadow-2xl hover:shadow-primary/10 bg-white/50 backdrop-blur-sm group">
               <CardContent className="pt-8 pb-6">
