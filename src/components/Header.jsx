@@ -28,12 +28,9 @@ export default function Header() {
       <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
         <div className="flex items-center justify-between h-20 sm:h-22 gap-6 lg:gap-10 xl:gap-14">
           
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 shrink-0 group">
-            <img src={logoImg} alt="GoRéparr Logo" className="h-10 sm:h-12 w-auto object-contain group-hover:scale-105 transition-transform duration-300" />
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-white font-heading">
-              Go<span className="text-[#FD6D00]">Réparr</span>
-            </span>
+          {/* Logo (Image-only, enlarged for maximum brand visibility) */}
+          <Link to="/" className="flex items-center shrink-0 group py-1">
+            <img src={logoImg} alt="GoRéparr Logo" className="h-12 sm:h-14 md:h-16 w-auto object-contain group-hover:scale-105 transition-transform duration-300" />
           </Link>
 
           {/* Search Bar (Middle Header with generous max-width & spacing) */}
@@ -98,12 +95,7 @@ export default function Header() {
           <div className="space-y-7">
             {/* Sidebar Header with Logo & Close Button */}
             <div className="flex items-center justify-between pb-5 border-b border-slate-700/60">
-              <div className="flex items-center gap-2.5">
-                <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain" />
-                <span className="text-xl font-black text-white font-heading">
-                  Go<span className="text-[#FD6D00]">Réparr</span>
-                </span>
-              </div>
+              <img src={logoImg} alt="GoRéparr Logo" className="h-12 w-auto object-contain" />
               <button 
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
