@@ -64,10 +64,10 @@ export default function Services() {
   ]
 
   return (
-    <section className="py-10 sm:py-12 bg-white border-b border-slate-200/80 text-left">
+    <section className="py-16 bg-white border-b border-slate-200/80 text-left">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 sm:mb-8 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-10 gap-4">
           <div>
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-orange-600">Offre Globale GoRéparr</span>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
