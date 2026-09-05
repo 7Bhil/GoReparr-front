@@ -3,7 +3,7 @@ import { ArrowRight, ArrowLeft, User, Phone, MapPin, CheckCircle, Mail, Lock, Ch
 import { beninData } from '@/data/benin'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import logoImg from '@/assets/logo9.png'
+import logoImg from '@/assets/logo sans bg.png'
 
 export default function Signup() {
   const [step, setStep] = useState(1)

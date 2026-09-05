@@ -9,7 +9,7 @@ import {
   Heart 
 } from 'lucide-react'
 import siteConfig from '@/config/siteConfig'
-import logoImg from '@/assets/logo9.png'
+import logoImg from '@/assets/logo sans bg.png'
 
 export default function Footer() {
   const categoriesList = siteConfig.categories || []

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Sparkles, ShieldCheck } from 'lucide-react'
-import logoImg from '@/assets/logo9.png'
+import logoImg from '@/assets/logo sans bg.png'
 
 /**
  * Global App Splash Screen

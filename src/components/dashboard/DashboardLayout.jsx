@@ -22,7 +22,7 @@ import {
 
 import { useAuth } from '@/context/AuthContext'
 import { getToken } from '@/services/api'
-import logoImg from '@/assets/logo9.png'
+import logoImg from '@/assets/logo sans bg.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardLayout() {
@@ -55,7 +55,7 @@ export default function DashboardLayout() {
     } catch (err) {
       console.warn('Logout warning:', err)
     } finally {
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
     }
   }
 
