@@ -240,14 +240,13 @@ export default function Hero() {
           <div className="lg:col-span-5">
             <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-700/80 bg-slate-900 group">
               
-              {/* Optimized Image with Instant 'Bienvenue sur GoRéparr' High-Contrast Legible Overlay */}
+              {/* Optimized Image */}
               <OptimizedImage 
                 src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=60" 
                 alt="Technicien professionnel GoRéparr"
                 className="w-full h-[420px] lg:h-[480px] object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-90"
                 fallbackTitle="Bienvenue sur GoRéparr"
                 fallbackSubtitle="Le 1er réseau de dépannage & artisans certifiés au Bénin"
-                alwaysShowOverlay={true}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent pointer-events-none"></div>
 

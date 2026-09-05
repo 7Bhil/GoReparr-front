@@ -50,10 +50,6 @@ export default function SplashScreen({ onFinish }) {
 
       {/* Main High-Contrast Legible Headline */}
       <div className="relative z-10 space-y-2 max-w-md mb-8">
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30 text-xs font-extrabold uppercase tracking-wider backdrop-blur-md">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>GoRéparr Bénin</span>
-        </div>
         <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight drop-shadow-xl">
           Bienvenue sur GoRéparr
         </h1>
