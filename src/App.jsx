@@ -45,6 +45,7 @@ import AdminSettings from '@/components/admin/AdminSettings'
 import { AuthProvider } from '@/context/AuthContext'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 import OfflineBanner from '@/components/ui/OfflineBanner'
+import SplashScreen from '@/components/ui/SplashScreen'
 
 function LandingPage() {
   return (
@@ -62,6 +63,7 @@ function LandingPage() {
 function App() {
   return (
     <AuthProvider>
+      <SplashScreen />
       <OfflineBanner />
       <Router>
         <InstallPWAPrompt />
