@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001/api/v1'
 
 export const getToken = () => localStorage.getItem('goreparr_token')
 export const setToken = (token) => localStorage.setItem('goreparr_token', token)
