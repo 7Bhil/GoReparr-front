@@ -87,7 +87,7 @@ export default function DashboardLayout() {
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
-    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount} en cours` : null },
+    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount}` : null },
     { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
@@ -274,7 +274,7 @@ export default function DashboardLayout() {
 
               {/* Notification Popover */}
               {notificationsOpen && (
-                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="absolute right-0 sm:right-0 mt-3 w-[calc(100vw-2rem)] max-w-xs sm:max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                   <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <h3 className="font-semibold text-slate-900 text-sm">Notifications</h3>

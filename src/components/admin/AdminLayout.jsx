@@ -122,7 +122,7 @@ export default function AdminLayout() {
       path: '/go/artisans', 
       label: 'Artisans & Validation', 
       icon: UserCheck, 
-      badge: `${pendingArtisansCount} en attente`, 
+      badge: pendingArtisansCount > 0 ? `${pendingArtisansCount}` : undefined, 
       badgeColor: pendingArtisansCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400' 
     },
     { 
@@ -136,14 +136,14 @@ export default function AdminLayout() {
       path: '/go/payments', 
       label: 'Finances & Payouts', 
       icon: CreditCard, 
-      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount} retraits` : '15% Net' 
+      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : '15%' 
     },
     { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets' },
     { 
       path: '/go/notifications', 
       label: 'Notifications Système', 
       icon: Bell, 
-      badge: unreadCount > 0 ? `${unreadCount} non lues` : undefined,
+      badge: unreadCount > 0 ? `${unreadCount}` : undefined,
       badgeColor: 'bg-orange-500 text-white font-bold'
     },
     { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
@@ -341,7 +341,7 @@ export default function AdminLayout() {
               </button>
 
               {notificationsOpen && (
-                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
+                <div className="absolute right-0 sm:right-0 mt-3 w-[calc(100vw-2rem)] max-w-xs sm:max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
                   <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Alertes Administrateur</h3>

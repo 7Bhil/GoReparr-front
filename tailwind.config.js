@@ -7,6 +7,11 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Montserrat', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        heading: ['Satoshi', 'Montserrat', 'sans-serif'],
+        display: ['Satoshi', 'Montserrat', 'sans-serif'],
+      },
       colors: {
         brand: {
           navy: '#0F172A',
