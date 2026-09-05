@@ -9,13 +9,13 @@ import {
   Heart 
 } from 'lucide-react'
 import siteConfig from '@/config/siteConfig'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 
 export default function Footer() {
   const categoriesList = siteConfig.categories || []
 
   return (
-    <footer className="bg-[#0F172A] border-t border-slate-800 text-white py-16 px-4 sm:px-6 lg:px-8 w-full relative overflow-hidden text-left">
+    <footer className="bg-[#0E3864] border-t border-slate-700/60 text-white py-16 px-4 sm:px-6 lg:px-8 w-full relative overflow-hidden text-left font-sans">
       <div className="absolute inset-0 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px] opacity-20 pointer-events-none"></div>
       <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/5 rounded-full blur-3xl pointer-events-none"></div>
       

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { api, getToken } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function ArtisanLayout() {
@@ -108,8 +108,12 @@ export default function ArtisanLayout() {
   }
 
   const getInitials = (name) => {
-    if (!name) return 'AP'
-    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+    if (!name || typeof name !== 'string') return 'AP'
+    const cleanName = name.replace(/\(.*?\)/g, '').replace(/[^\p{L}\s]/gu, '').trim()
+    const parts = cleanName.split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'AP'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
   }
 
   const navItems = [

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Mail, Lock, ArrowRight, User, Eye, EyeOff, Loader2, Server } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 
 export default function Login() {
   const [formData, setFormData] = useState({

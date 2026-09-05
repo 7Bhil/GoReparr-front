@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Download, X, Smartphone, ShieldCheck } from 'lucide-react'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 
 export default function InstallPWAPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null)

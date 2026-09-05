@@ -8,7 +8,7 @@ import {
   X 
 } from 'lucide-react'
 
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -24,15 +24,15 @@ export default function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-[#0F172A] text-white border-b border-slate-800/90 shadow-lg w-full">
+    <header className="sticky top-0 z-40 bg-[#0E3864] text-white border-b border-slate-700/60 shadow-lg w-full">
       <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
         <div className="flex items-center justify-between h-20 sm:h-22 gap-6 lg:gap-10 xl:gap-14">
           
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 shrink-0 group">
-            <img src={logoImg} alt="GoRéparr Logo" className="h-10 sm:h-11 w-auto object-contain group-hover:scale-105 transition-transform duration-300" />
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Go<span className="text-orange-500">Réparr</span>
+            <img src={logoImg} alt="GoRéparr Logo" className="h-10 sm:h-12 w-auto object-contain group-hover:scale-105 transition-transform duration-300" />
+            <span className="text-2xl sm:text-3xl font-black tracking-tight text-white font-heading">
+              Go<span className="text-[#FD6D00]">Réparr</span>
             </span>
           </Link>
 
@@ -43,25 +43,25 @@ export default function Header() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Rechercher un service ou artisan..."
-              className="w-full pl-5 pr-12 py-3 bg-slate-800/90 border border-slate-700/80 text-white rounded-2xl text-xs sm:text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all shadow-inner"
+              className="w-full pl-5 pr-12 py-3 bg-white/10 border border-white/20 text-white rounded-2xl text-xs sm:text-sm placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[#FD6D00] focus:border-[#FD6D00] transition-all shadow-inner"
             />
-            <button type="submit" className="absolute right-4 text-slate-400 hover:text-orange-400 transition-colors p-1">
+            <button type="submit" className="absolute right-4 text-slate-300 hover:text-[#FD6D00] transition-colors p-1">
               <Search className="w-4 h-4" />
             </button>
           </form>
 
           {/* Navigation Links with Generous Spacing on Desktop */}
-          <nav className="hidden lg:flex items-center gap-10 xl:gap-14 text-sm font-extrabold text-slate-200 tracking-wide">
-            <Link to="/" className="hover:text-orange-400 transition-colors py-2">Accueil</Link>
-            <Link to="/services" className="hover:text-orange-400 transition-colors py-2">Services</Link>
-            <Link to="/dashboard/become-artisan" className="hover:text-orange-400 transition-colors py-2">Devenir partenaire</Link>
+          <nav className="hidden lg:flex items-center gap-10 xl:gap-14 text-sm font-extrabold text-slate-100 tracking-wide font-sans">
+            <Link to="/" className="hover:text-[#FD6D00] transition-colors py-2">Accueil</Link>
+            <Link to="/services" className="hover:text-[#FD6D00] transition-colors py-2">Services</Link>
+            <Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors py-2">Devenir partenaire</Link>
           </nav>
 
           {/* Right Action: Mon compte / Dashboard */}
           <div className="hidden sm:flex items-center shrink-0">
             <Link to="/dashboard">
-              <button className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black border border-slate-700/80 transition-all shadow-md hover:border-slate-600">
-                <User className="w-4 h-4 text-orange-400" />
+              <button className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white text-xs font-black transition-all shadow-md">
+                <User className="w-4 h-4 text-white" />
                 <span>Mon compte</span>
               </button>
             </Link>
@@ -69,7 +69,7 @@ export default function Header() {
 
           {/* Mobile Menu Toggle Button */}
           <button
-            className="lg:hidden p-2.5 rounded-2xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors border border-transparent hover:border-slate-700"
+            className="lg:hidden p-2.5 rounded-2xl text-slate-200 hover:text-white hover:bg-white/10 transition-colors border border-transparent hover:border-white/20"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Ouvrir le menu mobile"
           >
@@ -92,21 +92,21 @@ export default function Header() {
         />
 
         {/* Progressive Sliding Sidebar Panel (Smooth 500ms Glide) */}
-        <aside className={`fixed top-0 right-0 bottom-0 w-[310px] max-w-[85vw] bg-[#0F172A] border-l border-slate-800/90 shadow-2xl p-6 flex flex-col justify-between z-50 text-left transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        <aside className={`fixed top-0 right-0 bottom-0 w-[310px] max-w-[85vw] bg-[#0E3864] border-l border-slate-700/60 shadow-2xl p-6 flex flex-col justify-between z-50 text-left transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
         }`}>
           <div className="space-y-7">
             {/* Sidebar Header with Logo & Close Button */}
-            <div className="flex items-center justify-between pb-5 border-b border-slate-800">
+            <div className="flex items-center justify-between pb-5 border-b border-slate-700/60">
               <div className="flex items-center gap-2.5">
                 <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain" />
-                <span className="text-xl font-black text-white">
-                  Go<span className="text-orange-500">Réparr</span>
+                <span className="text-xl font-black text-white font-heading">
+                  Go<span className="text-[#FD6D00]">Réparr</span>
                 </span>
               </div>
               <button 
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
                 aria-label="Fermer le menu"
               >
                 <X className="w-5 h-5" />
@@ -120,51 +120,51 @@ export default function Header() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Rechercher un service..."
-                className="w-full pl-4 pr-10 py-3 bg-slate-800/90 border border-slate-700 text-white rounded-2xl text-xs placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full pl-4 pr-10 py-3 bg-white/10 border border-white/20 text-white rounded-2xl text-xs placeholder-slate-300 focus:outline-none focus:border-[#FD6D00]"
               />
-              <button type="submit" className="absolute right-3.5 top-3 text-slate-400">
+              <button type="submit" className="absolute right-3.5 top-3 text-slate-300">
                 <Search className="w-4 h-4" />
               </button>
             </form>
 
             {/* Progressive Sidebar Navigation Items */}
-            <nav className="flex flex-col space-y-2">
+            <nav className="flex flex-col space-y-2 font-sans">
               <Link 
                 to="/" 
                 onClick={() => setMobileMenuOpen(false)} 
-                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-200 hover:bg-slate-800 hover:text-orange-400 transition-all flex items-center justify-between"
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
               >
                 <span>Accueil</span>
-                <span className="text-slate-500 text-xs">→</span>
+                <span className="text-slate-400 text-xs">→</span>
               </Link>
               <Link 
                 to="/services" 
                 onClick={() => setMobileMenuOpen(false)} 
-                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-200 hover:bg-slate-800 hover:text-orange-400 transition-all flex items-center justify-between"
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
               >
                 <span>Services</span>
-                <span className="text-slate-500 text-xs">→</span>
+                <span className="text-slate-400 text-xs">→</span>
               </Link>
               <Link 
                 to="/dashboard/become-artisan" 
                 onClick={() => setMobileMenuOpen(false)} 
-                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-200 hover:bg-slate-800 hover:text-orange-400 transition-all flex items-center justify-between"
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
               >
                 <span>Devenir partenaire</span>
-                <span className="text-slate-500 text-xs">→</span>
+                <span className="text-slate-400 text-xs">→</span>
               </Link>
             </nav>
           </div>
 
           {/* Bottom Actions */}
-          <div className="pt-5 border-t border-slate-800 space-y-3">
+          <div className="pt-5 border-t border-slate-700/60 space-y-3">
             <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full block">
-              <button className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 transition-all">
+              <button className="w-full py-3.5 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 transition-all">
                 <User className="w-4 h-4" />
                 <span>Mon espace client</span>
               </button>
             </Link>
-            <p className="text-[11px] text-slate-400 text-center font-medium">
+            <p className="text-[11px] text-slate-300 text-center font-medium">
               1er Réseau d'Artisans Certifiés au Bénin
             </p>
           </div>
