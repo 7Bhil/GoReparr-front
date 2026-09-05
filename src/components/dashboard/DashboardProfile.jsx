@@ -38,8 +38,11 @@ export default function DashboardProfile() {
   }, [user])
 
   const getInitials = (name) => {
-    if (!name) return 'GP'
-    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+    if (!name || typeof name !== 'string') return 'AK'
+    const parts = name.trim().split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'AK'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
   }
 
   const [addresses, setAddresses] = useState([

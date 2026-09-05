@@ -30,9 +30,18 @@ export default function DashboardLayout() {
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
-  const userName = user?.name || 'Client GoRéparr'
+  const userName = user?.name || user?.full_name || [user?.first_name || user?.prenom, user?.last_name || user?.nom].filter(Boolean).join(' ') || 'Client GoRéparr'
   const userEmail = user?.email || user?.phone || 'client@goreparr.bj'
-  const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'CL'
+  
+  const getInitials = (name) => {
+    if (!name || typeof name !== 'string') return 'AK'
+    const parts = name.trim().split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'AK'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  }
+
+  const userInitials = getInitials(userName)
   const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
