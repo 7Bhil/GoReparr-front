@@ -24,7 +24,7 @@ import {
 
 import { useAuth } from '@/context/AuthContext'
 import { api, getToken } from '@/services/api'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function AdminLayout() {
@@ -81,22 +81,23 @@ export default function AdminLayout() {
     } catch (err) {
       console.warn('Logout warning:', err)
     } finally {
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
     }
   }
 
   useEffect(() => {
     if (!loading) {
       if (!token || !user || user.role !== 'admin') {
-        navigate('/login', { replace: true })
+        navigate('/', { replace: true })
       }
     }
   }, [token, user, loading, navigate])
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-        <div className="animate-pulse text-xs font-bold text-slate-500">Vérification de la session administrateur...</div>
+      <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
+        <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
+        <div className="text-xs font-bold text-slate-300">Vérification de la session administrateur...</div>
       </div>
     )
   }
@@ -122,7 +123,7 @@ export default function AdminLayout() {
       path: '/go/artisans', 
       label: 'Artisans & Validation', 
       icon: UserCheck, 
-      badge: `${pendingArtisansCount} en attente`, 
+      badge: pendingArtisansCount > 0 ? `${pendingArtisansCount}` : undefined, 
       badgeColor: pendingArtisansCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400' 
     },
     { 
@@ -136,14 +137,14 @@ export default function AdminLayout() {
       path: '/go/payments', 
       label: 'Finances & Payouts', 
       icon: CreditCard, 
-      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount} retraits` : '15% Net' 
+      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : '15%' 
     },
     { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets' },
     { 
       path: '/go/notifications', 
       label: 'Notifications Système', 
       icon: Bell, 
-      badge: unreadCount > 0 ? `${unreadCount} non lues` : undefined,
+      badge: unreadCount > 0 ? `${unreadCount}` : undefined,
       badgeColor: 'bg-orange-500 text-white font-bold'
     },
     { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
@@ -187,21 +188,21 @@ export default function AdminLayout() {
       {/* Admin Sidebar */}
       <aside 
         className={`
-          fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white flex flex-col justify-between 
-          transform transition-transform duration-300 ease-in-out border-r border-slate-800 overflow-y-auto
+          fixed inset-y-0 left-0 z-50 w-72 bg-[#0E3864] text-white flex flex-col justify-between 
+          transform transition-transform duration-300 ease-in-out border-r border-slate-700/60 overflow-y-auto font-sans
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >
         <div>
           {/* Logo & Admin Badge */}
-          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80 shrink-0">
+          <div className="h-20 flex items-center justify-between px-6 border-b border-slate-700/60 shrink-0">
             <Link to="/go" className="flex items-center gap-3 group">
               <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
               <div>
-                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5 font-heading">
                   GoRéparr <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">ADMIN</span>
                 </span>
-                <p className="text-[11px] text-slate-400 font-medium">Console Centrale de Gestion</p>
+                <p className="text-[11px] text-slate-300 font-medium">Console Centrale de Gestion</p>
               </div>
             </Link>
             <button 
@@ -341,19 +342,27 @@ export default function AdminLayout() {
               </button>
 
               {notificationsOpen && (
-                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
+                <div className="absolute right-0 sm:right-0 mt-3 w-[calc(100vw-2rem)] max-w-xs sm:max-w-sm bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200 text-left font-sans">
                   <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Alertes Administrateur</h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
-                        {unreadCount} non lues
+                      <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider font-heading">Alertes Admin</h3>
+                      <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-[#FD6D00]/10 text-[#FD6D00]">
+                        {unreadCount}
                       </span>
                     </div>
-                    <button onClick={() => setNotificationsOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-600 font-medium">Fermer</button>
+                    <div className="flex items-center gap-3">
+                      <button 
+                        onClick={() => markNotificationsAsRead(dynamicNotifications.map(n => n.id))} 
+                        className="text-[11px] text-[#0E3864] hover:text-[#FD6D00] font-bold transition-colors"
+                      >
+                        Tout lire
+                      </button>
+                      <button onClick={() => setNotificationsOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-700 font-medium">✕</button>
+                    </div>
                   </div>
-                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+                  <div className="divide-y divide-slate-100/80 max-h-80 overflow-y-auto">
                     {dynamicNotifications.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-400">Aucune alerte administrative.</div>
+                      <div className="p-8 text-center text-xs text-slate-400 font-medium">Aucune alerte administrative.</div>
                     ) : (
                       dynamicNotifications.map((notif) => (
                         <Link 
@@ -363,21 +372,24 @@ export default function AdminLayout() {
                             markNotificationsAsRead([notif.id])
                             setNotificationsOpen(false)
                           }}
-                          className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 block ${notif.unread ? 'bg-orange-50/20' : ''}`}
+                          className={`p-3.5 hover:bg-slate-50/90 transition-all flex gap-3 block relative group ${notif.unread ? 'bg-[#FD6D00]/5 border-l-2 border-[#FD6D00]' : ''}`}
                         >
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                            notif.type === 'danger' || notif.type === 'alert' ? 'bg-red-100 text-red-600' :
-                            notif.type === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs ${
+                            notif.type === 'danger' || notif.type === 'alert' ? 'bg-red-100 text-red-600 border border-red-200' :
+                            notif.type === 'warning' ? 'bg-amber-100 text-amber-600 border border-amber-200' : 'bg-emerald-100 text-emerald-600 border border-emerald-200'
                           }`}>
                             {notif.type === 'danger' || notif.type === 'alert' ? <AlertTriangle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
                           </div>
-                          <div className="flex-1 text-left">
-                            <div className="flex items-center justify-between">
-                              <p className="text-xs font-bold text-slate-900">{notif.title}</p>
-                              <span className="text-[10px] text-slate-400 font-mono">{notif.time}</span>
+                          <div className="flex-1 text-left min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-bold text-slate-900 truncate font-heading">{notif.title}</p>
+                              <span className="text-[10px] text-slate-400 font-medium shrink-0">{notif.time}</span>
                             </div>
-                            <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-snug line-clamp-2">{notif.description}</p>
                           </div>
+                          {notif.unread && (
+                            <span className="w-2 h-2 rounded-full bg-[#FD6D00] shrink-0 self-center" />
+                          )}
                         </Link>
                       ))
                     )}
@@ -386,9 +398,9 @@ export default function AdminLayout() {
                     <Link 
                       to="/go/notifications" 
                       onClick={() => setNotificationsOpen(false)}
-                      className="text-xs font-bold text-orange-600 hover:text-orange-700 hover:underline block py-1"
+                      className="text-xs font-black text-[#FD6D00] hover:text-[#E06000] tracking-wide block py-1"
                     >
-                      Voir le centre de notifications complet ➔
+                      Voir toutes les alertes admin →
                     </Link>
                   </div>
                 </div>

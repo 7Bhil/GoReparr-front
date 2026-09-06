@@ -7,23 +7,29 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Montserrat', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        heading: ['Satoshi', 'Montserrat', 'sans-serif'],
+        display: ['Satoshi', 'Montserrat', 'sans-serif'],
+      },
       colors: {
         brand: {
-          navy: '#0F172A',
-          dark: '#1E293B',
-          orange: '#F97316',
+          navy: '#0E3864',
+          dark: '#082544',
+          orange: '#FD6D00',
+          black: '#000000',
           amber: '#F59E0B',
           emerald: '#10B981',
           light: '#F8FAFC'
         },
         primary: {
-          DEFAULT: '#F97316',
-          hover: '#EA580C',
+          DEFAULT: '#FD6D00',
+          hover: '#E06000',
           foreground: '#FFFFFF',
         },
         secondary: {
-          DEFAULT: '#0F172A',
-          hover: '#1E293B',
+          DEFAULT: '#0E3864',
+          hover: '#0A294A',
           foreground: '#FFFFFF',
         },
         background: 'hsl(var(--background))',

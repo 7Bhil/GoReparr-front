@@ -7,10 +7,11 @@ on:
       - admin_space
       - artisan_space
       - dashboard_client
+      - feature/**
+      - fix/**
   pull_request:
     branches:
       - main
-      - admin_space
 
 jobs:
   test:

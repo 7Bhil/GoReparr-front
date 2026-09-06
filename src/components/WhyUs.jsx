@@ -1,100 +1,167 @@
-import { Card, CardContent } from '@/components/ui/card'
-import { DollarSign, ShieldCheck, MapPin, Star, TrendingUp, Users, Clock, Award } from 'lucide-react'
-import siteConfig from '@/config/siteConfig'
+import { ShieldCheck, Clock, DollarSign, Star, Users, TrendingUp, BadgeCheck, Zap } from 'lucide-react'
 
+/* ─── Static Stat Card (no fake animated counters) ─── */
+function StatCard({ value, label, icon: Icon }) {
+  return (
+    <div className="group flex flex-col items-center gap-3 p-7 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-[#FD6D00]/40 transition-all duration-500">
+      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FD6D00] to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/30 group-hover:scale-110 transition-transform duration-300">
+        <Icon className="w-7 h-7 text-white" />
+      </div>
+      <p className="text-5xl font-black text-white tracking-tight leading-none font-heading">
+        {value}
+      </p>
+      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest text-center">
+        {label}
+      </p>
+    </div>
+  )
+}
+
+/* ─── Feature Card ─── */
+function FeatureCard({ icon: Icon, title, description, accent }) {
+  return (
+    <div className="group relative flex flex-col gap-5 p-7 rounded-2xl border border-slate-200/80 bg-white hover:border-[#0E3864]/20 hover:shadow-xl hover:shadow-[#0E3864]/6 transition-all duration-500">
+      {/* Subtle top-left glow on hover */}
+      <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#0E3864]/0 to-transparent group-hover:from-[#0E3864]/3 transition-all duration-500 pointer-events-none" />
+
+      {/* Icon */}
+      <div className={`relative z-10 w-14 h-14 rounded-2xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300 ${accent}`}>
+        <Icon className="w-7 h-7 text-white" />
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10 space-y-2">
+        <h3 className="text-[17px] font-extrabold text-[#0E3864] leading-snug font-heading">
+          {title}
+        </h3>
+        <p className="text-sm text-slate-500 leading-relaxed">
+          {description}
+        </p>
+      </div>
+
+      {/* Bottom accent line on hover */}
+      <div className="absolute bottom-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#FD6D00]/60 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-500 rounded-full" />
+    </div>
+  )
+}
+
+/* ─── Main Component ─── */
 export default function WhyUs() {
   const features = [
     {
       icon: DollarSign,
-      title: "Prix fixes transparents",
-      description: "Pas de surprise. Le prix est annoncé avant l'intervention et reste inchangé.",
-      color: "from-green-100 to-green-200 text-green-600 shadow-green-500/20"
+      title: 'Prix fixé avant l\'intervention',
+      description: "Le devis est confirmé avant que l'artisan se déplace. Pas de négociation sur place, pas de mauvaise surprise sur la facture.",
+      accent: 'bg-gradient-to-br from-[#0E3864] to-[#1a5a9e]',
     },
     {
       icon: ShieldCheck,
-      title: "Artisans vérifiés",
-      description: "Tous nos artisans sont vérifiés, certifiés et notés par les clients.",
-      color: "from-blue-100 to-blue-200 text-blue-600 shadow-blue-500/20"
+      title: 'Artisans certifiés sur dossier',
+      description: 'Chaque artisan est sélectionné après vérification de son identité, de ses diplômes et de ses références. Seul 1 candidat sur 3 est retenu.',
+      accent: 'bg-gradient-to-br from-[#FD6D00] to-amber-500',
     },
     {
-      icon: MapPin,
-      title: "Suivi en temps réel",
-      description: "Suivez l'arrivée de votre artisan en temps réel sur la carte.",
-      color: "from-orange-100 to-orange-200 text-orange-600 shadow-orange-500/20"
+      icon: Zap,
+      title: 'Intervention en moins de 20 min',
+      description: "Notre système de dispatch intelligent localise l'artisan disponible le plus proche et le mobilise immédiatement pour les urgences.",
+      accent: 'bg-gradient-to-br from-[#0E3864] to-[#1a5a9e]',
     },
     {
       icon: Star,
-      title: "Garantie satisfaction",
-      description: "Intervention remboursée si vous n'êtes pas satisfait du résultat.",
-      color: "from-yellow-100 to-yellow-200 text-yellow-600 shadow-yellow-500/20"
-    }
+      title: 'Garantie satisfaction 30 jours',
+      description: "Résultat insatisfaisant ? Nous organisons une reprise gratuite ou un remboursement intégral — sans discussion ni délai.",
+      accent: 'bg-gradient-to-br from-[#FD6D00] to-amber-500',
+    },
+    {
+      icon: BadgeCheck,
+      title: 'Paiement Mobile Money sécurisé',
+      description: "Payez via MTN MoMo ou Moov Flooz. Votre règlement reste en séquestre jusqu'à la validation de la prestation par vos soins.",
+      accent: 'bg-gradient-to-br from-[#0E3864] to-[#1a5a9e]',
+    },
+    {
+      icon: Clock,
+      title: 'Disponible 7j/7, urgences 24h/24',
+      description: "Fuite d'eau, panne électrique, serrure bloquée... des artisans d'astreinte répondent même la nuit et les week-ends.",
+      accent: 'bg-gradient-to-br from-[#FD6D00] to-amber-500',
+    },
   ]
 
+  // ⚠️ Mettez à jour ces chiffres avec vos vraies données dans siteConfig.js
   const stats = [
-    { value: siteConfig.stats.artisans, label: "Artisans", icon: Users },
-    { value: siteConfig.stats.interventions, label: "Interventions", icon: TrendingUp },
-    { value: siteConfig.stats.noteMoyenne, label: "Note moyenne", icon: Star },
-    { value: siteConfig.stats.disponibilite, label: "Disponibilité", icon: Clock }
+    { value: '—',    label: 'Artisans actifs',          icon: Users },
+    { value: '—',    label: 'Interventions réalisées',   icon: TrendingUp },
+    { value: '—',    label: 'Note moyenne client',       icon: Star },
+    { value: '7j/7', label: 'Disponibilité',             icon: Clock },
   ]
 
   return (
-    <section id="why-us" className="py-24 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-white to-gray-50 w-full">
-      <div className="w-full max-w-7xl mx-auto">
-        <div className="text-center mb-20">
-          <h2 className="text-4xl sm:text-5xl font-bold bg-gradient-to-r from-secondary to-primary bg-clip-text text-transparent mb-6">
-            Pourquoi choisir {siteConfig.company.name} ?
+    <section id="why-us" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#F9FAFB] font-sans">
+      <div className="max-w-7xl mx-auto space-y-20">
+
+        {/* ── Section Header ── */}
+        <div className="max-w-2xl">
+          <h2 className="text-4xl sm:text-5xl font-black text-[#0E3864] leading-tight tracking-tight font-heading">
+            Pourquoi choisir{' '}
+            <span className="text-[#FD6D00]">GoRéparr</span>&nbsp;?
           </h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            La plateforme de confiance pour tous vos travaux à domicile
+          <p className="mt-4 text-lg text-slate-500 leading-relaxed">
+            La seule plateforme béninoise qui vous garantit un artisan certifié,
+            un prix fixe et une satisfaction totale — ou remboursé.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
-          {features.map((feature, index) => (
-            <Card key={index} className="border-2 border-gray-100 hover:border-primary/50 transition-all duration-500 hover:shadow-2xl hover:shadow-primary/10 bg-white/50 backdrop-blur-sm group">
-              <CardContent className="pt-8 pb-6">
-                <div className={`w-16 h-16 bg-gradient-to-br ${feature.color} rounded-2xl flex items-center justify-center mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-                  <feature.icon className="w-8 h-8" />
-                </div>
-                <h3 className="text-xl font-bold text-secondary mb-3 group-hover:text-primary transition-colors">
-                  {feature.title}
-                </h3>
-                <p className="text-gray-600 text-base leading-relaxed">
-                  {feature.description}
-                </p>
-              </CardContent>
-            </Card>
+        {/* ── Feature Grid ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {features.map((feat, i) => (
+            <FeatureCard key={i} {...feat} />
           ))}
         </div>
 
-        <div className="bg-gradient-to-br from-secondary via-blue-900 to-secondary rounded-3xl p-10 md:p-16 shadow-2xl shadow-secondary/30 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-transparent to-orange-500/10"></div>
-          <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-orange-500/20 rounded-full blur-3xl"></div>
-          
-          <div className="relative">
+        {/* ── Stats Banner ── */}
+        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#051930] via-[#0E3864] to-[#051930] shadow-2xl shadow-[#0E3864]/40">
+          {/* Ambient glows */}
+          <div className="absolute top-0 right-0 w-96 h-96 bg-[#FD6D00]/15 rounded-full blur-[120px] pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-400/8 rounded-full blur-[120px] pointer-events-none" />
+          {/* Dot grid texture */}
+          <div className="absolute inset-0 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:24px_24px] opacity-20 pointer-events-none" />
+
+          <div className="relative z-10 px-8 py-14 md:px-16 md:py-16">
+            {/* Header */}
             <div className="text-center mb-12">
-              <h3 className="text-3xl font-bold text-white mb-4">Nos chiffres clés</h3>
-              <p className="text-gray-300 text-lg">La preuve de notre excellence</p>
+              <h3 className="text-3xl sm:text-4xl font-black text-white font-heading tracking-tight">
+                La confiance,{' '}
+                <span className="text-[#FD6D00]">en chiffres</span>
+              </h3>
+              <p className="mt-3 text-slate-400 text-base max-w-md mx-auto">
+                Des résultats concrets qui témoignent de l'excellence de notre réseau d'artisans certifiés au Bénin.
+              </p>
             </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-              {stats.map((stat, index) => (
-                <div key={index} className="text-center group">
-                  <div className="w-16 h-16 bg-gradient-to-br from-primary to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-orange-500/30 group-hover:scale-110 transition-transform duration-300">
-                    <stat.icon className="w-8 h-8 text-white" />
-                  </div>
-                  <p className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-primary to-orange-400 bg-clip-text text-transparent mb-2">
-                    {stat.value}
-                  </p>
-                  <p className="text-gray-300 font-medium text-lg">
-                    {stat.label}
-                  </p>
-                </div>
+
+            {/* Stats Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {stats.map((s, i) => (
+                <StatCard key={i} {...s} />
               ))}
+            </div>
+
+            {/* CTAs */}
+            <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
+              <a
+                href="/services"
+                className="px-8 py-3.5 bg-[#FD6D00] hover:bg-[#E06000] text-white font-bold text-sm rounded-xl shadow-lg shadow-[#FD6D00]/30 transition-all hover:scale-105 font-heading"
+              >
+                Réserver un artisan
+              </a>
+              <a
+                href="/artisans"
+                className="px-8 py-3.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm rounded-xl transition-all"
+              >
+                Rejoindre le réseau Pro
+              </a>
             </div>
           </div>
         </div>
+
       </div>
     </section>
   )

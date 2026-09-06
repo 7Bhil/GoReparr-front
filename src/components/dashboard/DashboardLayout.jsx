@@ -23,6 +23,7 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { getToken } from '@/services/api'
 import logoImg from '@/assets/logo sans bg.png'
+import logo8Img from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardLayout() {
@@ -30,9 +31,19 @@ export default function DashboardLayout() {
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
-  const userName = user?.name || 'Client GoRéparr'
+  const userName = user?.name || user?.full_name || [user?.first_name || user?.prenom, user?.last_name || user?.nom].filter(Boolean).join(' ') || 'Client GoRéparr'
   const userEmail = user?.email || user?.phone || 'client@goreparr.bj'
-  const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'CL'
+  
+  const getInitials = (name) => {
+    if (!name || typeof name !== 'string') return 'AK'
+    const cleanName = name.replace(/\(.*?\)/g, '').replace(/[^\p{L}\s]/gu, '').trim()
+    const parts = cleanName.split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'AK'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  }
+
+  const userInitials = getInitials(userName)
   const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -45,13 +56,13 @@ export default function DashboardLayout() {
     } catch (err) {
       console.warn('Logout warning:', err)
     } finally {
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
     }
   }
 
   useEffect(() => {
     if (!loading && (!token || !user)) {
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
     } else if (token && user) {
       // Fetch Orders for in-progress count
       api.get('/orders')
@@ -66,8 +77,9 @@ export default function DashboardLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-        <div className="animate-pulse text-xs font-bold text-slate-500">Chargement de votre espace GoRéparr...</div>
+      <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
+        <img src={logo8Img} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
+        <div className="text-xs font-bold text-slate-300">Chargement de votre espace GoRéparr...</div>
       </div>
     )
   }
@@ -78,7 +90,7 @@ export default function DashboardLayout() {
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
-    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount} en cours` : null },
+    { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount}` : null },
     { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
@@ -112,17 +124,17 @@ export default function DashboardLayout() {
       {/* Sidebar (Desktop & Drawer Mobile) */}
       <aside className={`
         fixed md:sticky top-0 h-screen z-50 shrink-0
-        w-72 bg-[#0F172A] text-slate-300 flex flex-col justify-between
+        w-72 bg-[#0E3864] text-slate-200 flex flex-col justify-between
         transition-transform duration-300 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        shadow-2xl md:shadow-none border-r border-slate-800
+        shadow-2xl md:shadow-none border-r border-slate-700/60 font-sans
       `}>
         {/* Top Logo Header */}
-        <div className="p-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="p-6 border-b border-slate-700/60 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-3 group">
             <img src={logoImg} alt="GoRéparr Logo" className="h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
             <div>
-              <span className="font-black text-lg text-white tracking-wider block">GoRéparr</span>
+              <span className="font-black text-lg text-white tracking-wider block font-heading">GoRéparr</span>
               <span className="text-[10px] font-bold text-orange-400 uppercase tracking-widest">Espace Client</span>
             </div>
           </Link>
@@ -263,21 +275,32 @@ export default function DashboardLayout() {
                 )}
               </button>
 
-              {/* Notification Popover */}
+              {/* Notification Popover Redesigned */}
               {notificationsOpen && (
-                <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="absolute right-0 sm:right-0 mt-3 w-[calc(100vw-2rem)] max-w-xs sm:max-w-sm bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200/90 py-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200 font-sans">
                   <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-slate-900 text-sm">Notifications</h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                      <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider font-heading">Notifications</h3>
+                      <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-[#FD6D00]/10 text-[#FD6D00]">
                         {dynamicNotifications.length}
                       </span>
                     </div>
-                    <button onClick={() => setNotificationsOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-600 font-medium">Fermer</button>
+                    <div className="flex items-center gap-3">
+                      <button 
+                        onClick={() => markNotificationsAsRead(dynamicNotifications.map(n => n.id))} 
+                        className="text-[11px] text-[#0E3864] hover:text-[#FD6D00] font-bold transition-colors"
+                      >
+                        Tout lire
+                      </button>
+                      <button onClick={() => setNotificationsOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-700 font-medium">✕</button>
+                    </div>
                   </div>
-                  <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto text-left">
+
+                  <div className="divide-y divide-slate-100/80 max-h-80 overflow-y-auto text-left">
                     {dynamicNotifications.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-400">Aucune notification récente.</div>
+                      <div className="p-8 text-center text-xs text-slate-400 font-medium">
+                        Aucune notification récente.
+                      </div>
                     ) : (
                       dynamicNotifications.map((notif) => (
                         <Link 
@@ -287,27 +310,33 @@ export default function DashboardLayout() {
                             markNotificationsAsRead([notif.id])
                             setNotificationsOpen(false)
                           }}
-                          className={`p-3.5 hover:bg-slate-50 transition-colors flex gap-3 block ${notif.unread ? 'bg-orange-50/30' : ''}`}
+                          className={`p-3.5 hover:bg-slate-50/90 transition-all flex gap-3 block relative group ${
+                            notif.unread ? 'bg-[#FD6D00]/5 border-l-2 border-[#FD6D00]' : ''
+                          }`}
                         >
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                            notif.type === 'danger' ? 'bg-red-100 text-red-600' :
-                            notif.type === 'success' ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600'
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs ${
+                            notif.type === 'danger' ? 'bg-red-100 text-red-600 border border-red-200' :
+                            notif.type === 'success' ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-sky-100 text-sky-700 border border-sky-200'
                           }`}>
                             {notif.type === 'danger' ? <AlertTriangle className="w-4 h-4" /> : notif.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
                           </div>
-                          <div className="flex-1 text-left">
-                            <div className="flex items-center justify-between">
-                              <p className="text-xs font-bold text-slate-900">{notif.title}</p>
-                              <span className="text-[10px] text-slate-400">{notif.time}</span>
+                          <div className="flex-1 text-left min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-bold text-slate-900 truncate font-heading">{notif.title}</p>
+                              <span className="text-[10px] text-slate-400 shrink-0 font-medium">{notif.time}</span>
                             </div>
-                            <p className="text-xs text-slate-600 mt-0.5 leading-snug">{notif.description}</p>
+                            <p className="text-xs text-slate-600 mt-0.5 leading-snug line-clamp-2">{notif.description}</p>
                           </div>
+                          {notif.unread && (
+                            <span className="w-2 h-2 rounded-full bg-[#FD6D00] shrink-0 self-center" />
+                          )}
                         </Link>
                       ))
                     )}
                   </div>
-                  <div className="pt-2 px-4 border-t border-slate-100 text-center flex justify-between items-center text-xs">
-                    <Link to="/dashboard/notifications" onClick={() => setNotificationsOpen(false)} className="text-orange-600 hover:text-orange-700 font-bold">
+
+                  <div className="pt-2 px-4 border-t border-slate-100 text-center flex justify-center items-center text-xs">
+                    <Link to="/dashboard/notifications" onClick={() => setNotificationsOpen(false)} className="text-[#FD6D00] hover:text-[#E06000] font-black tracking-wide text-xs">
                       Voir toutes les notifications →
                     </Link>
                   </div>
@@ -364,7 +393,7 @@ export default function DashboardLayout() {
         </main>
 
         {/* Smartphone Bottom Navigation Bar with Elevated Active Icon */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0F172A]/95 border-t border-slate-800 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0E3864]/95 border-t border-slate-700/60 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
           {mobileNavItems.map((item) => {
             const Icon = item.icon
             const active = location.pathname === item.path
@@ -375,12 +404,12 @@ export default function DashboardLayout() {
                 to={item.path}
                 className={`flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all transform ${
                   active 
-                    ? '-translate-y-2 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold shadow-lg shadow-orange-500/40 ring-4 ring-[#0F172A]' 
-                    : 'text-slate-400 hover:text-white font-semibold'
+                    ? '-translate-y-2 bg-[#FD6D00] text-white font-extrabold shadow-lg shadow-[#FD6D00]/40 ring-4 ring-[#0E3864]' 
+                    : 'text-slate-300 hover:text-white font-semibold'
                 }`}
               >
-                <Icon className={`transition-all ${active ? 'w-6 h-6 text-white' : 'w-5 h-5 text-slate-400'}`} />
-                <span className="text-[10px] tracking-tight">{item.label}</span>
+                <Icon className={`transition-all ${active ? 'w-6 h-6 text-white' : 'w-5 h-5 text-slate-300'}`} />
+                <span className="text-[10px] tracking-tight font-heading">{item.label}</span>
               </Link>
             )
           })}

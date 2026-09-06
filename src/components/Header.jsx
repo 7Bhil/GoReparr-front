@@ -8,7 +8,7 @@ import {
   X 
 } from 'lucide-react'
 
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -18,97 +18,150 @@ export default function Header() {
   const handleSearch = (e) => {
     e.preventDefault()
     if (searchQuery.trim()) {
+      setMobileMenuOpen(false)
       navigate(`/services?search=${encodeURIComponent(searchQuery)}`)
     }
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-[#0F172A] text-white border-b border-slate-800 shadow-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20 gap-4">
+    <header className="sticky top-0 z-40 bg-[#0E3864] text-white border-b border-slate-700/60 shadow-lg w-full">
+      <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+        <div className="flex items-center justify-between h-20 sm:h-22 gap-6 lg:gap-10 xl:gap-14">
           
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-            <img src={logoImg} alt="GoRéparr Logo" className="h-10 w-auto object-contain group-hover:scale-105 transition-transform" />
-            <span className="text-2xl font-extrabold tracking-tight text-white">
-              Go<span className="text-orange-500">Réparr</span>
-            </span>
+          {/* Logo (Image-only, enlarged for maximum brand visibility) */}
+          <Link to="/" className="flex items-center shrink-0 group py-1">
+            <img src={logoImg} alt="GoRéparr Logo" className="h-12 sm:h-14 md:h-16 w-auto object-contain group-hover:scale-105 transition-transform duration-300" />
           </Link>
 
-          {/* Search Bar (Middle Header) */}
-          <form onSubmit={handleSearch} className="hidden md:flex items-center relative flex-1 max-w-md mx-4">
+          {/* Search Bar (Middle Header with generous max-width & spacing) */}
+          <form onSubmit={handleSearch} className="hidden md:flex items-center relative flex-1 max-w-md lg:max-w-lg mx-4">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un service..."
-              className="w-full pl-4 pr-10 py-2.5 bg-slate-800/80 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500 transition-all"
+              placeholder="Rechercher un service ou artisan..."
+              className="w-full pl-5 pr-12 py-3 bg-white/10 border border-white/20 text-white rounded-2xl text-xs sm:text-sm placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[#FD6D00] focus:border-[#FD6D00] transition-all shadow-inner"
             />
-            <button type="submit" className="absolute right-3 text-slate-400 hover:text-orange-400 transition-colors">
+            <button type="submit" className="absolute right-4 text-slate-300 hover:text-[#FD6D00] transition-colors p-1">
               <Search className="w-4 h-4" />
             </button>
           </form>
 
-          {/* Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-8 text-sm font-semibold text-slate-200">
-            <Link to="/" className="hover:text-orange-400 transition-colors">Accueil</Link>
-            <Link to="/services" className="hover:text-orange-400 transition-colors">Services</Link>
-            <Link to="/dashboard/become-artisan" className="hover:text-orange-400 transition-colors">Devenir partenaire</Link>
+          {/* Navigation Links with Generous Spacing on Desktop */}
+          <nav className="hidden lg:flex items-center gap-10 xl:gap-14 text-sm font-extrabold text-slate-100 tracking-wide font-sans">
+            <Link to="/" className="hover:text-[#FD6D00] transition-colors py-2">Accueil</Link>
+            <Link to="/services" className="hover:text-[#FD6D00] transition-colors py-2">Services</Link>
+            <Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors py-2">Devenir partenaire</Link>
           </nav>
 
           {/* Right Action: Mon compte / Dashboard */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden sm:flex items-center shrink-0">
             <Link to="/dashboard">
-              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 transition-all">
-                <User className="w-4 h-4 text-orange-400" />
+              <button className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white text-xs font-black transition-all shadow-md">
+                <User className="w-4 h-4 text-white" />
                 <span>Mon compte</span>
               </button>
             </Link>
           </div>
 
-          {/* Mobile Menu Toggle */}
+          {/* Mobile Menu Toggle Button */}
           <button
-            className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="lg:hidden p-2.5 rounded-2xl text-slate-200 hover:text-white hover:bg-white/10 transition-colors border border-transparent hover:border-white/20"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Ouvrir le menu mobile"
           >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            <Menu className="w-6 h-6" />
           </button>
 
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#0F172A] border-t border-slate-800 px-4 py-6 space-y-4 animate-in fade-in slide-in-from-top-2">
-          <form onSubmit={handleSearch} className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un service..."
-              className="w-full pl-4 pr-10 py-2.5 bg-slate-800 border border-slate-700 text-white rounded-xl text-sm"
-            />
-            <button type="submit" className="absolute right-3 top-3 text-slate-400">
-              <Search className="w-4 h-4" />
-            </button>
-          </form>
+      {/* Progressive Mobile Slide-over Sidebar Drawer */}
+      <div className={`fixed inset-0 z-50 lg:hidden transition-all duration-500 ${
+        mobileMenuOpen ? 'pointer-events-auto' : 'pointer-events-none'
+      }`}>
+        {/* Dark Backdrop Overlay (Progressive Fade) */}
+        <div 
+          className={`fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity duration-500 ease-out ${
+            mobileMenuOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={() => setMobileMenuOpen(false)}
+        />
 
-          <nav className="flex flex-col space-y-3 font-medium text-sm text-slate-200">
-            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Accueil</Link>
-            <Link to="/services" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Services</Link>
-            <Link to="/dashboard/become-artisan" onClick={() => setMobileMenuOpen(false)} className="hover:text-orange-400 py-1">Devenir partenaire</Link>
-          </nav>
+        {/* Progressive Sliding Sidebar Panel (Smooth 500ms Glide) */}
+        <aside className={`fixed top-0 right-0 bottom-0 w-[310px] max-w-[85vw] bg-[#0E3864] border-l border-slate-700/60 shadow-2xl p-6 flex flex-col justify-between z-50 text-left transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}>
+          <div className="space-y-7">
+            {/* Sidebar Header with Logo & Close Button */}
+            <div className="flex items-center justify-between pb-5 border-b border-slate-700/60">
+              <img src={logoImg} alt="GoRéparr Logo" className="h-12 w-auto object-contain" />
+              <button 
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label="Fermer le menu"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-          <div className="pt-2 border-t border-slate-800 flex gap-2">
-            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full">
-              <button className="w-full py-3 rounded-xl bg-orange-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow">
+            {/* Mobile Search Input */}
+            <form onSubmit={handleSearch} className="relative">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher un service..."
+                className="w-full pl-4 pr-10 py-3 bg-white/10 border border-white/20 text-white rounded-2xl text-xs placeholder-slate-300 focus:outline-none focus:border-[#FD6D00]"
+              />
+              <button type="submit" className="absolute right-3.5 top-3 text-slate-300">
+                <Search className="w-4 h-4" />
+              </button>
+            </form>
+
+            {/* Progressive Sidebar Navigation Items */}
+            <nav className="flex flex-col space-y-2 font-sans">
+              <Link 
+                to="/" 
+                onClick={() => setMobileMenuOpen(false)} 
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
+              >
+                <span>Accueil</span>
+                <span className="text-slate-400 text-xs">→</span>
+              </Link>
+              <Link 
+                to="/services" 
+                onClick={() => setMobileMenuOpen(false)} 
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
+              >
+                <span>Services</span>
+                <span className="text-slate-400 text-xs">→</span>
+              </Link>
+              <Link 
+                to="/dashboard/become-artisan" 
+                onClick={() => setMobileMenuOpen(false)} 
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
+              >
+                <span>Devenir partenaire</span>
+                <span className="text-slate-400 text-xs">→</span>
+              </Link>
+            </nav>
+          </div>
+
+          {/* Bottom Actions */}
+          <div className="pt-5 border-t border-slate-700/60 space-y-3">
+            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full block">
+              <button className="w-full py-3.5 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 transition-all">
                 <User className="w-4 h-4" />
-                Mon compte
+                <span>Mon espace client</span>
               </button>
             </Link>
+            <p className="text-[11px] text-slate-300 text-center font-medium">
+              1er Réseau d'Artisans Certifiés au Bénin
+            </p>
           </div>
-        </div>
-      )}
+        </aside>
+      </div>
     </header>
   )
 }
