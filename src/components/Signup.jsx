@@ -14,6 +14,7 @@ export default function Signup() {
   const [formData, setFormData] = useState({
     lastName: '',
     firstName: '',
+    birthDate: '',
     phone: '',
     email: '',
     password: '',
@@ -56,6 +57,11 @@ export default function Signup() {
         newErrors.firstName = 'Veuillez entrer votre prénom'
       } else if (/\d/.test(formData.firstName)) {
         newErrors.firstName = 'Le prénom ne doit pas contenir de chiffres'
+      }
+      if (!formData.birthDate) {
+        newErrors.birthDate = 'Veuillez renseigner votre date de naissance'
+      } else if (new Date(formData.birthDate) >= new Date()) {
+        newErrors.birthDate = 'La date de naissance doit être antérieure à aujourd\'hui'
       }
     }
     
@@ -119,6 +125,7 @@ export default function Signup() {
             name: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
             email: formData.email,
             phone: `+229${formData.phone.replace(/\s/g, '')}`,
+            birth_date: formData.birthDate || null,
             password: formData.password,
             role: 'client'
           })
@@ -314,6 +321,32 @@ export default function Signup() {
                     />
                     {errors.firstName && (
                       <p className="text-red-500 text-sm mt-1">{errors.firstName}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Date de naissance *
+                    </label>
+                    <input
+                      type="date"
+                      max={new Date().toISOString().split('T')[0]}
+                      value={formData.birthDate}
+                      onChange={(e) => {
+                        setFormData(prev => ({ ...prev, birthDate: e.target.value }))
+                        setErrors(prev => ({ ...prev, birthDate: '' }))
+                      }}
+                      className={`
+                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
+                        ${errors.birthDate 
+                          ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
+                          : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
+                        }
+                        focus:outline-none focus:ring-2
+                      `}
+                    />
+                    {errors.birthDate && (
+                      <p className="text-red-500 text-sm mt-1">{errors.birthDate}</p>
                     )}
                   </div>
                 </div>

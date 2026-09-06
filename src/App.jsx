@@ -46,6 +46,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 import OfflineBanner from '@/components/ui/OfflineBanner'
 import SplashScreen from '@/components/ui/SplashScreen'
+import BirthDateModal from '@/components/ui/BirthDateModal'
 
 function LandingPage() {
   return (
@@ -65,6 +66,7 @@ function App() {
     <AuthProvider>
       <SplashScreen />
       <OfflineBanner />
+      <BirthDateModal />
       <Router>
         <InstallPWAPrompt />
         <Routes>

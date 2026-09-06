@@ -63,7 +63,7 @@ export default function ArtisanLayout() {
   useEffect(() => {
     if (!loading) {
       if (!token || !user) {
-        navigate('/login', { replace: true })
+        navigate('/', { replace: true })
       } else {
         api.get('/artisan/status')
           .then((res) => {

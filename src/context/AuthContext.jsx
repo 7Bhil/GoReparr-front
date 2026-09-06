@@ -89,6 +89,17 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const updateBirthDate = async (birthDate) => {
+    try {
+      const data = await api.put('/auth/birth-date', { birth_date: birthDate })
+      const currentUser = data?.user || data
+      updateUserState(currentUser)
+      return data
+    } catch (err) {
+      throw err
+    }
+  }
+
   const logout = async () => {
     try {
       await api.post('/auth/logout')
@@ -107,6 +118,8 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        updateBirthDate,
+        updateUserState,
         logout,
         refreshUser: fetchCurrentUser,
         isAuthenticated: !!user,
