@@ -62,7 +62,7 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     if (!loading && (!token || !user)) {
-      navigate('/', { replace: true })
+      navigate('/login', { replace: true })
     } else if (token && user) {
       // Fetch Orders for in-progress count
       api.get('/orders')

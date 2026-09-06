@@ -124,6 +124,8 @@ export function AuthProvider({ children }) {
         refreshUser: fetchCurrentUser,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'admin',
+        isModerator: user?.role === 'moderator',
+        isStaff: user?.role === 'admin' || user?.role === 'moderator',
         isArtisan: user?.role === 'artisan',
         isClient: user?.role === 'client'
       }}

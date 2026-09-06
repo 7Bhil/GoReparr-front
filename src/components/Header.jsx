@@ -8,12 +8,23 @@ import {
   X 
 } from 'lucide-react'
 
+import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/logo9.png'
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const navigate = useNavigate()
+  const { user, isAuthenticated } = useAuth()
+
+  // Target destination based on user authentication and role
+  const accountLink = !isAuthenticated 
+    ? '/login' 
+    : (user?.role === 'admin' || user?.role === 'moderator') 
+      ? '/go' 
+      : user?.role === 'artisan' 
+        ? '/artisan-dashboard' 
+        : '/dashboard'
 
   const handleSearch = (e) => {
     e.preventDefault()
@@ -56,10 +67,10 @@ export default function Header() {
 
           {/* Right Action: Mon compte / Dashboard */}
           <div className="hidden sm:flex items-center shrink-0">
-            <Link to="/dashboard">
+            <Link to={accountLink}>
               <button className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white text-xs font-black transition-all shadow-md">
                 <User className="w-4 h-4 text-white" />
-                <span>Mon compte</span>
+                <span>{isAuthenticated ? 'Mon espace' : 'Mon compte'}</span>
               </button>
             </Link>
           </div>
@@ -150,10 +161,10 @@ export default function Header() {
 
           {/* Bottom Actions */}
           <div className="pt-5 border-t border-slate-700/60 space-y-3">
-            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="w-full block">
+            <Link to={accountLink} onClick={() => setMobileMenuOpen(false)} className="w-full block">
               <button className="w-full py-3.5 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 transition-all">
                 <User className="w-4 h-4" />
-                <span>Mon espace client</span>
+                <span>{isAuthenticated ? 'Mon espace client' : 'Se connecter'}</span>
               </button>
             </Link>
             <p className="text-[11px] text-slate-300 text-center font-medium">

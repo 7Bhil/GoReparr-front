@@ -20,7 +20,8 @@ export default function Signup() {
     password: '',
     confirmPassword: '',
     department: '',
-    commune: ''
+    commune: '',
+    acceptTerms: false
   })
   const [errors, setErrors] = useState({})
 
@@ -102,6 +103,12 @@ export default function Signup() {
       }
       if (!formData.commune) {
         newErrors.commune = 'Veuillez sélectionner une commune'
+      }
+    }
+
+    if (currentStep === 4) {
+      if (!formData.acceptTerms) {
+        newErrors.acceptTerms = 'Veuillez accepter les conditions d\'utilisation pour finaliser votre inscription'
       }
     }
     
@@ -654,9 +661,38 @@ export default function Signup() {
                     <p className="text-sm text-gray-500 mb-1">Email</p>
                     <p className="font-semibold text-[#1E3A5F]">{formData.email}</p>
                   </div>
+                  {formData.birthDate && (
+                    <div className="p-4 bg-gray-50 rounded-xl">
+                      <p className="text-sm text-gray-500 mb-1">Date de naissance</p>
+                      <p className="font-semibold text-[#1E3A5F]">{formData.birthDate}</p>
+                    </div>
+                  )}
                   <div className="p-4 bg-gray-50 rounded-xl">
                     <p className="text-sm text-gray-500 mb-1">Localisation</p>
                     <p className="font-semibold text-[#1E3A5F]">{formData.department}, {formData.commune}</p>
+                  </div>
+
+                  {/* Case à cocher des conditions d'utilisation */}
+                  <div className="pt-2">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.acceptTerms}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, acceptTerms: e.target.checked }))
+                          setErrors(prev => ({ ...prev, acceptTerms: '' }))
+                        }}
+                        className={`w-4 h-4 mt-0.5 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316] transition-colors cursor-pointer ${
+                          errors.acceptTerms ? 'border-red-500' : ''
+                        }`}
+                      />
+                      <span className="text-xs sm:text-sm text-gray-600 select-none leading-relaxed">
+                        J'ai lu et j'accepte les <a href="#conditions" className="text-[#F97316] font-semibold hover:underline">conditions générales d'utilisation</a> et la politique de confidentialité de GoRéparr *
+                      </span>
+                    </label>
+                    {errors.acceptTerms && (
+                      <p className="text-red-500 text-xs mt-1.5 ml-6 font-medium">{errors.acceptTerms}</p>
+                    )}
                   </div>
                 </div>
               </div>
