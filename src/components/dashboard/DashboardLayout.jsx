@@ -23,6 +23,7 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { getToken } from '@/services/api'
 import logoImg from '@/assets/logo sans bg.png'
+import logo8Img from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardLayout() {
@@ -76,8 +77,9 @@ export default function DashboardLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-        <div className="animate-pulse text-xs font-bold text-slate-500">Chargement de votre espace GoRéparr...</div>
+      <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
+        <img src={logo8Img} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
+        <div className="text-xs font-bold text-slate-300">Chargement de votre espace GoRéparr...</div>
       </div>
     )
   }

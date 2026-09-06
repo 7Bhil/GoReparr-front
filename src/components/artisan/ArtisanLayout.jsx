@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { api, getToken } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function ArtisanLayout() {
@@ -87,8 +87,9 @@ export default function ArtisanLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
-        <div className="animate-pulse text-xs font-bold text-slate-500">Vérification de l'espace artisan...</div>
+      <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
+        <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
+        <div className="text-xs font-bold text-slate-300">Vérification de l'espace artisan...</div>
       </div>
     )
   }

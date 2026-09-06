@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Wrench, ShieldCheck, Sparkles } from 'lucide-react'
 import logoImg from '@/assets/logo sans bg.png'
 
 /**
  * OptimizedImage Component
  * - Provides instant ultra-legible text fallback ("Bienvenue sur GoRéparr") while image loads.
- * - Saves network bandwidth with lazy loading & lower payload sizes.
+ * - Supports priority loading for above-the-fold hero images.
+ * - Saves network bandwidth with lazy loading for standard images.
  * - Graceful fallback on network errors.
  */
 export default function OptimizedImage({
@@ -15,10 +16,26 @@ export default function OptimizedImage({
   fallbackTitle = 'Bienvenue sur GoRéparr',
   fallbackSubtitle = 'Le 1er réseau de dépannage & artisans certifiés au Bénin',
   showLogoFallback = true,
+  priority = false,
   ...props
 }) {
-  const [isLoaded, setIsLoaded] = useState(false)
+  const imgRef = useRef(null)
+  const [isLoaded, setIsLoaded] = useState(() => {
+    // If image is already cached in browser memory, display immediately without flashing fallback
+    if (typeof window !== 'undefined' && src) {
+      const probe = new Image()
+      probe.src = src
+      return Boolean(probe.complete && probe.naturalWidth > 0)
+    }
+    return false
+  })
   const [hasError, setHasError] = useState(false)
+
+  useEffect(() => {
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setIsLoaded(true)
+    }
+  }, [src])
 
   return (
     <div className={`relative overflow-hidden bg-slate-900 ${className}`}>
@@ -58,10 +75,12 @@ export default function OptimizedImage({
       {/* 2. Optimized Image Element with Smooth Fade-In */}
       {!hasError && (
         <img
+          ref={imgRef}
           src={src}
           alt={alt}
-          loading="lazy"
-          decoding="async"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          decoding={priority ? 'sync' : 'async'}
           onLoad={() => setIsLoaded(true)}
           onError={() => setHasError(true)}
           className={`

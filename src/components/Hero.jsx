@@ -20,6 +20,8 @@ import {
 } from 'lucide-react'
 import OptimizedImage from '@/components/ui/OptimizedImage'
 
+export const HERO_IMAGE_SRC = 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=60'
+
 export default function Hero() {
   const [selectedCategory, setSelectedCategory] = useState('batiment')
   const [location, setLocation] = useState('Porto-Novo')
@@ -240,10 +242,11 @@ export default function Hero() {
           <div className="lg:col-span-5">
             <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-slate-700/80 bg-slate-900 group">
               
-              {/* Optimized Image */}
+              {/* Optimized Image with Priority Loading for Hero */}
               <OptimizedImage 
-                src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=60" 
+                src={HERO_IMAGE_SRC} 
                 alt="Technicien professionnel GoRéparr"
+                priority={true}
                 className="w-full h-[420px] lg:h-[480px] object-cover object-center group-hover:scale-105 transition-transform duration-700 opacity-90"
                 fallbackTitle="Bienvenue sur GoRéparr"
                 fallbackSubtitle="Le 1er réseau de dépannage & artisans certifiés au Bénin"

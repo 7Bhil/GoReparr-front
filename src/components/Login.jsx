@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Mail, Lock, ArrowRight, User, Eye, EyeOff, Loader2, Server } from 'lucide-react'
+import { useState } from 'react'
+import { Mail, Lock, ArrowRight, User, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/logo sans bg.png'
@@ -12,19 +12,10 @@ export default function Login() {
   const [errors, setErrors] = useState({})
   const [apiError, setApiError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isServerWaking, setIsServerWaking] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   
   const { login } = useAuth()
   const navigate = useNavigate()
-
-  useEffect(() => {
-    const handleWaking = (e) => {
-      setIsServerWaking(!!e.detail?.isWaking)
-    }
-    window.addEventListener('goreparr:server-waking', handleWaking)
-    return () => window.removeEventListener('goreparr:server-waking', handleWaking)
-  }, [])
 
   const validateForm = () => {
     const newErrors = {}
@@ -60,7 +51,6 @@ export default function Login() {
         setApiError(err.message || 'Identifiants incorrects. Veuillez réessayer.')
       } finally {
         setIsSubmitting(false)
-        setIsServerWaking(false)
       }
     }
   }
@@ -163,15 +153,6 @@ export default function Login() {
                   Mot de passe oublié ?
                 </Link>
               </div>
-
-              {(isSubmitting || isServerWaking) && (
-                <div className="p-3.5 bg-orange-50 border border-orange-200 rounded-xl text-orange-800 text-xs font-semibold flex items-center gap-3 animate-pulse">
-                  <Server className="w-5 h-5 text-[#F97316] shrink-0" />
-                  <span>
-                    Connexion sécurisée aux serveurs GoRéparr... Veuillez patienter quelques instants.
-                  </span>
-                </div>
-              )}
 
               <button
                 type="submit"
