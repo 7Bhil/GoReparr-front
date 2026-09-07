@@ -250,13 +250,13 @@ export default function DashboardOrder() {
 
     if (res.success) {
       setSaspayTxRef(res.transactionId || res.slug || '')
-      if (res.checkoutUrl) {
+      if (res.checkoutUrl && !res.checkoutUrl.includes('link.saspay.me')) {
         window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer')
       }
       setSaspayStatusStep('waiting_pin')
       setSaspayCountdown(30)
     } else {
-      setSaspayApiError(res.message || "Le Push USSD n'a pas pu être transmis. Utilisez le guichet direct ci-dessous.")
+      setSaspayApiError(res.message || "La demande de paiement USSD n'a pas pu être transmise. Veuillez vérifier votre numéro.")
       setSaspayStatusStep('api_error')
     }
   }
@@ -886,18 +886,11 @@ export default function DashboardOrder() {
                     className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
                   >
                     <Phone className="w-4 h-4" />
-                    <span>Envoyer l'Invite USSD Push ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                    <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                   </button>
-
-                  <a
-                    href={`https://link.saspay.me/lvo07juzncu?amount=${getCategoryNumericPrice()}&network=${encodeURIComponent(saspayNetwork)}&phone=${encodeURIComponent(saspayPhone)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 block text-center"
-                  >
-                    <ArrowUpRight className="w-4 h-4 text-emerald-400" />
-                    <span>Ouvrir le Guichet Direct Live ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
-                  </a>
+                  <p className="text-[11px] text-center text-slate-500 font-medium">
+                    🔒 Montant fixe garanti : vous recevrez une invitation officielle sur votre téléphone pour valider avec votre code secret.
+                  </p>
                 </div>
               </div>
             )}
@@ -920,23 +913,14 @@ export default function DashboardOrder() {
                   <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto leading-relaxed">{saspayApiError}</p>
                 </div>
                 <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs font-semibold">
-                  💡 Le guichet SasPay Live vous permet de payer directement depuis votre téléphone (MTN, Moov, Celtis ou Carte).
+                  💡 Veuillez vérifier que votre numéro est bien actif sur le réseau sélectionné ({saspayNetwork}) et réessayer.
                 </div>
-                <a
-                  href={`https://link.saspay.me/lvo07juzncu?amount=${getCategoryNumericPrice()}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 block text-center"
-                >
-                  <ArrowUpRight className="w-4 h-4" />
-                  <span>Ouvrir le Guichet SasPay Live ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
-                </a>
                 <button
                   type="button"
                   onClick={() => { setSaspayStatusStep('input'); setSaspayApiError('') }}
-                  className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all"
+                  className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-all"
                 >
-                  ← Réessayer le Push USSD
+                  ← Corriger le numéro / Réessayer
                 </button>
               </div>
             )}
