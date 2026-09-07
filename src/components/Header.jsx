@@ -20,11 +20,13 @@ export default function Header() {
   // Target destination based on user authentication and role
   const accountLink = !isAuthenticated 
     ? '/login' 
-    : (user?.role === 'admin' || user?.role === 'moderator') 
-      ? '/go' 
-      : user?.role === 'artisan' 
-        ? '/artisan-dashboard' 
-        : '/dashboard'
+    : user?.role === 'admin'
+      ? '/go'
+      : user?.role === 'moderator'
+        ? '/moderation'
+        : user?.role === 'artisan' 
+          ? '/artisan-dashboard' 
+          : '/dashboard'
 
   const handleSearch = (e) => {
     e.preventDefault()

@@ -42,8 +42,10 @@ export default function Login() {
         const user = res?.user || res?.data?.user
         const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : 'client'))
         
-        if (role === 'admin' || role === 'moderator') {
+        if (role === 'admin') {
           navigate('/go')
+        } else if (role === 'moderator') {
+          navigate('/moderation')
         } else if (role === 'artisan') {
           navigate('/artisan-dashboard')
         } else {
