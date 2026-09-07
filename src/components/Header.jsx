@@ -26,9 +26,11 @@ export default function Header() {
         ? '/moderation'
         : user?.role === 'support'
           ? '/service-client'
-          : user?.role === 'artisan' 
-            ? '/artisan-dashboard' 
-            : '/dashboard'
+          : user?.role === 'finance'
+            ? '/finance'
+            : user?.role === 'artisan' 
+              ? '/artisan-dashboard' 
+              : '/dashboard'
 
   const handleSearch = (e) => {
     e.preventDefault()

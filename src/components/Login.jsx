@@ -40,7 +40,7 @@ export default function Login() {
       try {
         const res = await login(formData.email.trim(), formData.password)
         const user = res?.user || res?.data?.user
-        const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : (formData.email === 'support' ? 'support' : 'client')))
+        const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : (formData.email === 'support' ? 'support' : (formData.email === 'finance' || formData.email === 'daf' || formData.email === 'comptable' ? 'finance' : 'client'))))
         
         if (role === 'admin') {
           navigate('/go')
@@ -48,6 +48,8 @@ export default function Login() {
           navigate('/moderation')
         } else if (role === 'support') {
           navigate('/service-client')
+        } else if (role === 'finance') {
+          navigate('/finance')
         } else if (role === 'artisan') {
           navigate('/artisan-dashboard')
         } else {

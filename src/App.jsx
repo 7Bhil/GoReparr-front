@@ -52,6 +52,14 @@ import SupportLayout from '@/components/support/SupportLayout'
 import SupportHome from '@/components/support/SupportHome'
 import SupportProfile from '@/components/support/SupportProfile'
 
+// Finance & DAF Space (SYSCOHADA & Benin Tax Compliant)
+import FinanceLayout from '@/components/finance/FinanceLayout'
+import FinanceHome from '@/components/finance/FinanceHome'
+import FinanceSyscohada from '@/components/finance/FinanceSyscohada'
+import FinanceFiscalite from '@/components/finance/FinanceFiscalite'
+import FinanceTresorerie from '@/components/finance/FinanceTresorerie'
+import FinanceProfile from '@/components/finance/FinanceProfile'
+
 import { AuthProvider } from '@/context/AuthContext'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 import OfflineBanner from '@/components/ui/OfflineBanner'
@@ -147,6 +155,17 @@ function App() {
           <Route path="complaints" element={<AdminComplaints />} />
           <Route path="notifications" element={<DashboardNotifications />} />
           <Route path="profile" element={<SupportProfile />} />
+        </Route>
+
+        {/* Finance & DAF Portal Space */}
+        <Route path="/finance" element={<FinanceLayout />}>
+          <Route index element={<FinanceHome />} />
+          <Route path="syscohada" element={<FinanceSyscohada />} />
+          <Route path="fiscalite" element={<FinanceFiscalite />} />
+          <Route path="tresorerie" element={<FinanceTresorerie />} />
+          <Route path="payouts" element={<AdminPayments />} />
+          <Route path="notifications" element={<DashboardNotifications />} />
+          <Route path="profile" element={<FinanceProfile />} />
         </Route>
 
         {/* Catch-all 404 Route */}
