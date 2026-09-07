@@ -24,7 +24,8 @@ import {
   Phone,
   ArrowUpRight,
   AlertCircle,
-  Lock
+  Lock,
+  Info
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
@@ -889,7 +890,7 @@ export default function DashboardOrder() {
                     <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                   </button>
                   <p className="text-[11px] text-center text-slate-500 font-medium">
-                    🔒 Montant fixe garanti : vous recevrez une invitation officielle sur votre téléphone pour valider avec votre code secret.
+                    Montant fixe garanti : vous recevrez une invitation officielle sur votre téléphone pour valider avec votre code secret.
                   </p>
                 </div>
               </div>
@@ -913,7 +914,10 @@ export default function DashboardOrder() {
                   <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto leading-relaxed">{saspayApiError}</p>
                 </div>
                 <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs font-semibold">
-                  💡 Veuillez vérifier que votre numéro est bien actif sur le réseau sélectionné ({saspayNetwork}) et réessayer.
+                  <div className="flex gap-2">
+                    <Info className="w-4 h-4 shrink-0" />
+                    <span>Veuillez vérifier que votre numéro est bien actif sur le réseau sélectionné ({saspayNetwork}) et réessayer.</span>
+                  </div>
                 </div>
                 <button
                   type="button"
