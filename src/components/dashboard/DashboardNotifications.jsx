@@ -26,12 +26,14 @@ export default function DashboardNotifications() {
 
   const getOrderLink = (role) => {
     if (role === 'admin') return '/go/orders'
+    if (role === 'moderator') return '/moderation/orders'
     if (role === 'artisan') return '/artisans/requests'
     return '/dashboard/orders'
   }
 
   const getComplaintLink = (role) => {
     if (role === 'admin') return '/go/complaints'
+    if (role === 'support') return '/service-client/complaints'
     if (role === 'artisan') return '/artisans/support'
     return '/dashboard/support'
   }

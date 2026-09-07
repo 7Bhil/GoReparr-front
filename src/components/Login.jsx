@@ -21,7 +21,7 @@ export default function Login() {
     const newErrors = {}
     
     if (!formData.email.trim()) {
-      newErrors.email = 'Veuillez entrer votre email ou numéro de téléphone'
+      newErrors.email = 'Veuillez entrer votre email ou téléphone'
     }
     
     if (!formData.password) {
@@ -40,10 +40,18 @@ export default function Login() {
       try {
         const res = await login(formData.email.trim(), formData.password)
         const user = res?.user || res?.data?.user
-        const role = user?.role || (formData.email === 'admin' ? 'admin' : 'client')
+        const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : (formData.email === 'support' ? 'support' : (formData.email === 'finance' || formData.email === 'daf' || formData.email === 'comptable' ? 'finance' : 'client'))))
         
         if (role === 'admin') {
           navigate('/go')
+        } else if (role === 'moderator') {
+          navigate('/moderation')
+        } else if (role === 'support') {
+          navigate('/service-client')
+        } else if (role === 'finance') {
+          navigate('/finance')
+        } else if (role === 'artisan') {
+          navigate('/artisan-dashboard')
         } else {
           navigate('/dashboard')
         }
@@ -58,12 +66,12 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
       <div className="w-full max-w-lg">
-        {/* Login Card */}
+        {/* Card */}
         <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 relative overflow-hidden">
           {/* Background decoration */}
           <div className="absolute top-0 right-0 w-32 h-32 bg-[#F97316]/10 rounded-full blur-3xl" />
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
-          
+
           <div className="relative z-10">
             {/* Header */}
             <div className="text-center mb-8">
@@ -78,10 +86,10 @@ export default function Login() {
                 {apiError}
               </div>
             )}
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Identifiant / Email / Téléphone *
+                  Email ou Téléphone *
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -92,7 +100,7 @@ export default function Login() {
                       setFormData(prev => ({ ...prev, email: e.target.value }))
                       setErrors(prev => ({ ...prev, email: '' }))
                     }}
-                    placeholder="email@exemple.com ou téléphone"
+                    placeholder="ex: exemple@gmail.com ou 01XXXXXXXX"
                     className={`
                       w-full pl-12 pr-4 py-3 rounded-xl border-2 transition-all duration-300
                       ${errors.email 
@@ -144,12 +152,12 @@ export default function Login() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between text-sm">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]" />
-                  <span className="text-sm text-gray-600">Se souvenir de moi</span>
+                  <span className="text-gray-600">Se souvenir de moi</span>
                 </label>
-                <Link to="/forgot-password" className="text-sm text-[#F97316] font-semibold hover:underline">
+                <Link to="/forgot-password" className="text-[#F97316] font-semibold hover:underline">
                   Mot de passe oublié ?
                 </Link>
               </div>
