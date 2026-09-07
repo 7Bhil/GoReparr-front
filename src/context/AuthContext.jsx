@@ -125,7 +125,8 @@ export function AuthProvider({ children }) {
         isAuthenticated: !!user,
         isAdmin: user?.role === 'admin',
         isModerator: user?.role === 'moderator',
-        isStaff: user?.role === 'admin' || user?.role === 'moderator',
+        isSupport: user?.role === 'support',
+        isStaff: user?.role === 'admin' || user?.role === 'moderator' || user?.role === 'support',
         isArtisan: user?.role === 'artisan',
         isClient: user?.role === 'client'
       }}

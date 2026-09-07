@@ -33,6 +33,7 @@ export default function DashboardNotifications() {
 
   const getComplaintLink = (role) => {
     if (role === 'admin') return '/go/complaints'
+    if (role === 'support') return '/service-client/complaints'
     if (role === 'artisan') return '/artisans/support'
     return '/dashboard/support'
   }

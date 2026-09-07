@@ -47,6 +47,11 @@ import ModerationLayout from '@/components/moderation/ModerationLayout'
 import ModerationHome from '@/components/moderation/ModerationHome'
 import ModerationProfile from '@/components/moderation/ModerationProfile'
 
+// Support / Service Client Space
+import SupportLayout from '@/components/support/SupportLayout'
+import SupportHome from '@/components/support/SupportHome'
+import SupportProfile from '@/components/support/SupportProfile'
+
 import { AuthProvider } from '@/context/AuthContext'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 import OfflineBanner from '@/components/ui/OfflineBanner'
@@ -133,6 +138,15 @@ function App() {
           <Route path="artisans" element={<AdminArtisans />} />
           <Route path="notifications" element={<DashboardNotifications />} />
           <Route path="profile" element={<ModerationProfile />} />
+        </Route>
+
+        {/* Service Client & SAV Portal Space */}
+        <Route path="/service-client" element={<SupportLayout />}>
+          <Route index element={<SupportHome />} />
+          <Route path="artisans" element={<AdminArtisans />} />
+          <Route path="complaints" element={<AdminComplaints />} />
+          <Route path="notifications" element={<DashboardNotifications />} />
+          <Route path="profile" element={<SupportProfile />} />
         </Route>
 
         {/* Catch-all 404 Route */}

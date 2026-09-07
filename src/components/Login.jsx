@@ -40,12 +40,14 @@ export default function Login() {
       try {
         const res = await login(formData.email.trim(), formData.password)
         const user = res?.user || res?.data?.user
-        const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : 'client'))
+        const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : (formData.email === 'support' ? 'support' : 'client')))
         
         if (role === 'admin') {
           navigate('/go')
         } else if (role === 'moderator') {
           navigate('/moderation')
+        } else if (role === 'support') {
+          navigate('/service-client')
         } else if (role === 'artisan') {
           navigate('/artisan-dashboard')
         } else {
