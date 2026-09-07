@@ -41,7 +41,8 @@ export default function AdminLayout() {
 
   useEffect(() => {
     let isMounted = true
-    if (token && user?.role === 'admin') {
+    const isStaff = user?.role === 'admin' || user?.role === 'moderator'
+    if (token && isStaff) {
       if (token.startsWith('mock_')) {
         setStats({
           total_users: 142,
@@ -87,8 +88,9 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (!loading) {
-      if (!token || !user || user.role !== 'admin') {
-        navigate('/', { replace: true })
+      const isStaff = user?.role === 'admin' || user?.role === 'moderator'
+      if (!token || !user || !isStaff) {
+        navigate('/login', { replace: true })
       }
     }
   }, [token, user, loading, navigate])
@@ -97,12 +99,13 @@ export default function AdminLayout() {
     return (
       <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
         <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
-        <div className="text-xs font-bold text-slate-300">Vérification de la session administrateur...</div>
+        <div className="text-xs font-bold text-slate-300">Vérification de la session...</div>
       </div>
     )
   }
 
-  if (!token || !user || user.role !== 'admin') {
+  const isStaff = user?.role === 'admin' || user?.role === 'moderator'
+  if (!token || !user || !isStaff) {
     return null
   }
 
@@ -422,8 +425,11 @@ export default function AdminLayout() {
               {userMenuOpen && (
                 <div className="absolute right-0 mt-3 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-left">
                   <div className="px-4 py-2 border-b border-slate-100">
-                    <p className="text-xs font-bold text-slate-900">{user?.name || 'Super Administrateur'}</p>
-                    <p className="text-[10px] text-slate-500">{user?.email || 'admin@goreparr.bj'}</p>
+                    <p className="text-xs font-bold text-slate-900">{user?.name || (user?.role === 'moderator' ? 'Modérateur' : 'Super Administrateur')}</p>
+                    <p className="text-[10px] text-slate-500">{user?.email || (user?.role === 'moderator' ? 'moderateur@goreparr.bj' : 'admin@goreparr.bj')}</p>
+                    <span className="inline-block mt-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      {user?.role === 'moderator' ? 'Modérateur' : 'Administrateur'}
+                    </span>
                   </div>
                   <div className="py-1">
                     <Link to="/admin/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
