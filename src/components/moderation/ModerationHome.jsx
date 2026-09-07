@@ -59,29 +59,29 @@ export default function ModerationHome() {
     { 
       label: 'Artisans à Valider', 
       value: `${pendingArtisans.length} en attente`, 
-      detail: `${statsObj?.artisans?.approved || 0} déjà approuvés`, 
+      detail: 'Dossiers CNI/IFU à vérifier', 
       icon: UserCheck, 
       color: 'text-amber-600', 
       bgColor: 'bg-amber-50 border-amber-200',
       link: '/moderation/artisans'
     },
     { 
-      label: 'Clients Inscrits', 
-      value: `${statsObj?.users?.total_clients || 0} utilisateurs`, 
-      detail: 'Comptes actifs', 
-      icon: Users, 
-      color: 'text-purple-600', 
-      bgColor: 'bg-purple-50 border-purple-200',
-      link: '/moderation/users'
+      label: 'Artisans Certifiés', 
+      value: `${statsObj?.artisans?.approved || 0} validés`, 
+      detail: 'Profils actifs et opérationnels', 
+      icon: CheckCircle2, 
+      color: 'text-emerald-600', 
+      bgColor: 'bg-emerald-50 border-emerald-200',
+      link: '/moderation/artisans'
     },
     { 
-      label: 'Tickets & Plaintes', 
-      value: `${complaints.length} tickets`, 
-      detail: 'Réclamations en cours', 
-      icon: HelpCircle, 
-      color: 'text-rose-600', 
-      bgColor: 'bg-rose-50 border-rose-200',
-      link: '/moderation/complaints'
+      label: 'Centre de Notifications', 
+      value: 'Alertes Système', 
+      detail: 'Activité en temps réel', 
+      icon: Clock, 
+      color: 'text-purple-600', 
+      bgColor: 'bg-purple-50 border-purple-200',
+      link: '/moderation/notifications'
     }
   ]
 

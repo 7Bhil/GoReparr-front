@@ -45,6 +45,7 @@ import AdminSettings from '@/components/admin/AdminSettings'
 // Moderation Space
 import ModerationLayout from '@/components/moderation/ModerationLayout'
 import ModerationHome from '@/components/moderation/ModerationHome'
+import ModerationProfile from '@/components/moderation/ModerationProfile'
 
 import { AuthProvider } from '@/context/AuthContext'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
@@ -130,10 +131,8 @@ function App() {
           <Route index element={<ModerationHome />} />
           <Route path="orders" element={<AdminOrders />} />
           <Route path="artisans" element={<AdminArtisans />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="services" element={<AdminServices />} />
-          <Route path="complaints" element={<AdminComplaints />} />
           <Route path="notifications" element={<DashboardNotifications />} />
+          <Route path="profile" element={<ModerationProfile />} />
         </Route>
 
         {/* Catch-all 404 Route */}

@@ -4,17 +4,13 @@ import {
   Shield, 
   ShoppingBag, 
   UserCheck, 
-  Users, 
-  HelpCircle, 
   LogOut, 
   Bell, 
   Menu, 
   X, 
-  ChevronDown,
-  Activity,
-  CheckCircle2,
-  Clock,
-  Layers
+  ChevronDown, 
+  Activity, 
+  User 
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -101,19 +97,16 @@ export default function ModerationLayout() {
       badgeColor: pendingArtisansCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400'
     },
     { 
-      path: '/moderation/users', 
-      label: 'Annuaire Utilisateurs', 
-      icon: Users, 
-      badge: `${totalClientsCount}` 
-    },
-    { path: '/moderation/services', label: 'Catalogue Services', icon: Layers },
-    { path: '/moderation/complaints', label: 'Support & Litiges', icon: HelpCircle, badge: 'Support' },
-    { 
       path: '/moderation/notifications', 
-      label: 'Alertes & Activités', 
+      label: 'Notifications', 
       icon: Bell, 
       badge: unreadCount > 0 ? `${unreadCount}` : undefined,
       badgeColor: 'bg-orange-500 text-white font-bold'
+    },
+    { 
+      path: '/moderation/profile', 
+      label: 'Mon Profil', 
+      icon: User 
     },
   ]
 
@@ -265,7 +258,16 @@ export default function ModerationLayout() {
                     <p className="text-xs font-bold text-slate-900">{user?.name || 'Modérateur Activités'}</p>
                     <p className="text-[10px] text-slate-500">{user?.email || 'moderateur@goreparr.bj'}</p>
                   </div>
-                  <div className="pt-1">
+                  <div className="py-1">
+                    <Link 
+                      to="/moderation/profile" 
+                      onClick={() => setUserMenuOpen(false)}
+                      className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <User className="w-4 h-4 text-slate-400" /> Mon Profil
+                    </Link>
+                  </div>
+                  <div className="pt-1 border-t border-slate-100">
                     <button 
                       onClick={handleLogout}
                       className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
