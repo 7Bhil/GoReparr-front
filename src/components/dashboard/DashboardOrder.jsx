@@ -25,7 +25,9 @@ import {
   ArrowUpRight,
   AlertCircle,
   Lock,
-  Info
+  Info,
+  Compass,
+  RotateCcw
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
@@ -55,6 +57,10 @@ export default function DashboardOrder() {
   const [validationError, setValidationError] = useState('')
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
+
+  // Modal Assistance GPS Haute Précision
+  const [showGpsModal, setShowGpsModal] = useState(false)
+  const [gpsModalStep, setGpsModalStep] = useState('prompt') // 'prompt', 'blocked', 'success'
 
   // Modal SasPay USSD Push states
   const [showSasPayModal, setShowSasPayModal] = useState(false)
@@ -166,26 +172,39 @@ export default function DashboardOrder() {
     setPhotoPreview(null)
   }
 
-  const handleDetectLocation = () => {
+  const handleDetectLocation = (showPromptFirst = false) => {
     if (!navigator.geolocation) {
       setLocationError("La géolocalisation n'est pas supportée par votre navigateur.")
       return
     }
+
+    if (showPromptFirst) {
+      setGpsModalStep('prompt')
+      setShowGpsModal(true)
+      return
+    }
+
     setIsLocating(true)
     setLocationError('')
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = pos.coords.latitude
         const lng = pos.coords.longitude
         setCoords({ lat, lng })
         setIsLocating(false)
-        setAddress(`Repère GPS: ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E (Porto-Novo)`)
+        setShowGpsModal(false)
+        setLocationError('')
+        setAddress(`Repère GPS Haute Précision : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`)
       },
       (err) => {
         setIsLocating(false)
-        setLocationError("Permission GPS refusée. Veuillez l'activer dans les paramètres.")
+        // Code 1 = PERMISSION_DENIED, Code 2 = POSITION_UNAVAILABLE (GPS éteint)
+        setGpsModalStep('blocked')
+        setShowGpsModal(true)
+        setLocationError("Accès GPS non disponible ou bloqué. Cliquez ici pour débloquer en 1 clic.")
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     )
   }
 
@@ -507,36 +526,53 @@ export default function DashboardOrder() {
                 </label>
                 <button
                   type="button"
-                  onClick={handleDetectLocation}
+                  onClick={() => handleDetectLocation(false)}
                   disabled={isLocating}
-                  className="text-xs font-bold text-orange-600 hover:text-orange-700 flex items-center gap-1.5 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200 transition-colors disabled:opacity-50"
+                  className="text-xs font-bold text-brand-orange hover:text-primary-hover flex items-center gap-1.5 bg-orange-50 hover:bg-orange-100 px-3 py-1.5 rounded-xl border border-orange-200 transition-colors disabled:opacity-50"
                 >
                   <Navigation className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
-                  {isLocating ? 'Détection GPS...' : 'Détecter ma position GPS'}
+                  {isLocating ? 'Capture satellite en cours...' : 'Localiser ma position GPS exacte'}
                 </button>
               </div>
               <div className="relative">
-                <MapPin className="w-5 h-5 text-orange-500 absolute left-3.5 top-3.5" />
+                <MapPin className="w-5 h-5 text-brand-orange absolute left-3.5 top-3.5" />
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => { setAddress(e.target.value); setValidationError(''); }}
-                  className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold text-slate-800"
+                  placeholder="Ex: Cotonou, Sainte-Rita, Carré 12, face pharmacie..."
+                  className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange font-semibold text-slate-800"
                 />
               </div>
 
               {coords.lat && coords.lng && (
-                <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                    Position GPS verrouillée : <strong>{coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E</strong>
+                <div className="mt-2 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center justify-between shadow-2xs">
+                  <span className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+                    <span>Position GPS Haute Précision : <strong>{coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E</strong></span>
                   </span>
-                  <span className="text-[10px] bg-emerald-200/60 px-2 py-0.5 rounded-md font-bold text-emerald-900">Itinéraire Artisan Activé</span>
+                  <span className="text-[10px] bg-emerald-200/80 px-2.5 py-1 rounded-lg font-bold text-emerald-950 flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                    Itinéraire Dépanneur Activé
+                  </span>
                 </div>
               )}
 
               {locationError && (
-                <p className="mt-1.5 text-xs text-red-500 font-medium">{locationError}</p>
+                <div className="mt-2 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Signal GPS non reçu (capteur désactivé ou permission bloquée).</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setGpsModalStep('blocked'); setShowGpsModal(true); }}
+                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors flex items-center justify-center gap-1 self-start sm:self-auto"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                    <span>Débloquer en 1 Clic</span>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -968,6 +1004,103 @@ export default function DashboardOrder() {
                 <p className="text-xs text-slate-500">Validation et réservation de l'artisan en cours...</p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* MODAL D'ASSISTANCE & ACTIVATION GPS EN 1 CLIC (AUCUN ÉMOJI - 100% DESIGN SYSTEM GORÉPARR) */}
+      {showGpsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-md rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 text-left font-sans space-y-5 animate-in zoom-in-95 duration-200">
+            {/* Header Modal */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#0E3864] text-[#FD6D00] flex items-center justify-center shadow-md">
+                  <Compass className="w-5 h-5 animate-spin" style={{ animationDuration: '6s' }} />
+                </div>
+                <div>
+                  <h3 className="font-heading font-black text-slate-900 text-base">
+                    Localisation Satellite Haute Précision
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">Pour guider l'artisan directement devant chez vous</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGpsModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Étapes d'aide visuelle sans quitter le site */}
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#FD6D00] text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5 shadow-xs">
+                  1
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-[#0E3864]" />
+                    <span>Vérifier le cadenas en haut du navigateur</span>
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    Appuyez sur le petit cadenas à gauche de l'adresse du site (en haut de votre écran), puis basculez <strong>Position</strong> sur <strong>Autoriser</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+                <div className="w-7 h-7 rounded-xl bg-[#0E3864] text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5 shadow-xs">
+                  2
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <Navigation className="w-3.5 h-3.5 text-[#FD6D00]" />
+                    <span>Allumer la localisation sur votre smartphone</span>
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    Faites glisser le volet du haut de votre téléphone vers le bas et vérifiez que l'icône <strong>Position / GPS</strong> est bien allumée.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Notification de sécurité */}
+            <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-[#0E3864] text-[11px] flex items-center gap-2 font-medium">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Vos coordonnées sont chiffrées et transmises uniquement à l'artisan en route.</span>
+            </div>
+
+            {/* Boutons d'action rapides */}
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleDetectLocation(false)}
+                disabled={isLocating}
+                className="w-full py-3.5 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-heading font-black text-xs shadow-lg shadow-[#FD6D00]/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {isLocating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Signal satellite en cours d'acquisition...</span>
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Réessayer la détection satellite en 1 Clic</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowGpsModal(false)}
+                className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors text-center"
+              >
+                Continuer et taper mon quartier au clavier
+              </button>
+            </div>
           </div>
         </div>
       )}
