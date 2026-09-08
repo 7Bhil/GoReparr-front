@@ -22,8 +22,7 @@ import {
 
 import { useAuth } from '@/context/AuthContext'
 import { getToken } from '@/services/api'
-import logoImg from '@/assets/logo sans bg.png'
-import logo8Img from '@/assets/LOGO8.png'
+import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardLayout() {
