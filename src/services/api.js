@@ -31,8 +31,12 @@ async function request(endpoint, options = {}, retries = 2) {
     try {
       const response = await fetch(`${BASE_URL}${endpoint}`, config)
 
-      if (response.status === 401 || response.status === 403) {
+      // 401 Unauthorized: token expired or invalid -> clear session and dispatch global event
+      if (response.status === 401) {
         removeToken()
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('goreparr:unauthorized', { detail: { endpoint } }))
+        }
       }
 
       // Handle gateway timeouts (502/503/504) with automatic silent retry
@@ -44,9 +48,21 @@ async function request(endpoint, options = {}, retries = 2) {
       const data = await response.json().catch(() => ({}))
 
       if (!response.ok) {
-        const error = new Error(data.message || 'Une erreur est survenue lors de la requête.')
+        let errorMsg = data.message || 'Une erreur est survenue lors de la requête.'
+        if (response.status === 403) {
+          errorMsg = data.message || 'Accès refusé. Vous ne possédez pas les autorisations nécessaires.'
+        } else if (response.status === 404) {
+          errorMsg = data.message || 'La ressource demandée est introuvable.'
+        } else if (response.status === 422) {
+          errorMsg = data.message || 'Les données fournies sont invalides.'
+        } else if (response.status >= 500) {
+          errorMsg = data.message || 'Erreur interne du serveur GoRéparr.'
+        }
+
+        const error = new Error(errorMsg)
         error.status = response.status
         error.errors = data.errors || {}
+        error.data = data
         throw error
       }
 
@@ -60,7 +76,7 @@ async function request(endpoint, options = {}, retries = 2) {
 
       if (!err.status) {
         err.isNetworkError = true
-        err.message = 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion.'
+        err.message = 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion internet.'
       }
       throw err
     }
