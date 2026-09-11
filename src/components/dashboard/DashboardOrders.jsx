@@ -387,11 +387,11 @@ export default function DashboardOrders() {
                   ))}
                 </div>
                 <p className="text-center text-xs font-extrabold text-amber-600 mt-2">
-                  {ratingStars === 5 && '🌟 Excellent (5/5)'}
-                  {ratingStars === 4 && '👍 Très Bon (4/5)'}
-                  {ratingStars === 3 && '👌 Satisfaisant (3/5)'}
-                  {ratingStars === 2 && '😐 Moyen (2/5)'}
-                  {ratingStars === 1 && '👎 Insatisfaisant (1/5)'}
+                  {ratingStars === 5 && 'Excellent (5/5)'}
+                  {ratingStars === 4 && 'Très Bon (4/5)'}
+                  {ratingStars === 3 && 'Satisfaisant (3/5)'}
+                  {ratingStars === 2 && 'Moyen (2/5)'}
+                  {ratingStars === 1 && 'Insatisfaisant (1/5)'}
                 </p>
               </div>
 

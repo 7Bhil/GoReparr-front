@@ -91,8 +91,9 @@ function App() {
       <Router>
         <InstallPWAPrompt />
         <Suspense fallback={
-          <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-            <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+          <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
+            <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />
+            <div className="text-xs font-bold text-slate-300">Chargement de GoRéparr...</div>
           </div>
         }>
           <Routes>
