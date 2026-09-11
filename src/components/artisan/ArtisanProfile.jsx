@@ -18,7 +18,7 @@ import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 
 export default function ArtisanProfile() {
-  const { user } = useAuth ? useAuth() : { user: null }
+  const { user } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
