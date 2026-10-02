@@ -85,7 +85,7 @@ export default function AdminUsers() {
       return
     }
 
-    if (!window.confirm(`⚠️ ATTENTION: Voulez-vous supprimer DÉFINITIVEMENT le compte de ${userItem.name} (${userItem.email}) ? Cette action est irréversible.`)) {
+    if (!window.confirm(`ATTENTION : Voulez-vous supprimer DÉFINITIVEMENT le compte de ${userItem.name} (${userItem.email}) ? Cette action est irréversible.`)) {
       return
     }
 
