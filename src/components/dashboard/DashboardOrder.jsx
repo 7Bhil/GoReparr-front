@@ -36,7 +36,7 @@ import { useAuth } from '@/context/AuthContext'
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const authContext = useAuth ? useAuth() : {}
+  const authContext = useAuth()
   const user = authContext?.user || null
 
   // Step state: 1 (Category & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)

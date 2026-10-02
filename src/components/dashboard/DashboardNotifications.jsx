@@ -19,7 +19,7 @@ import { useAuth } from '@/context/AuthContext'
 import { getReadNotificationIds, markNotificationsAsRead, getClearedNotificationIds, clearNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardNotifications() {
-  const { user } = useAuth ? useAuth() : { user: null }
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('all') // 'all', 'unread', 'orders', 'complaints', 'artisan'
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
