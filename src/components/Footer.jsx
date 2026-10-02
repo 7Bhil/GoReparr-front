@@ -9,7 +9,7 @@ import {
   Heart 
 } from 'lucide-react'
 import siteConfig from '@/config/siteConfig'
-import logoImg from '@/assets/logo sans bg.png'
+import logoImg from '@/assets/logo9.png'
 
 export default function Footer() {
   const categoriesList = siteConfig.categories || []
@@ -24,12 +24,9 @@ export default function Footer() {
           
           {/* Company Bio */}
           <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <img src={logoImg} alt="GoRéparr Logo" className="h-10 w-auto object-contain" />
-              <h3 className="text-2xl font-black tracking-tight text-white">
-                {siteConfig.company?.name || 'GoRéparr'}
-              </h3>
-            </div>
+            <Link to="/" className="inline-flex items-center group">
+              <img src={logoImg} alt="GoRéparr Logo" className="h-10 sm:h-11 w-auto object-contain group-hover:opacity-95 transition-opacity" />
+            </Link>
             <p className="text-slate-400 text-sm leading-relaxed">
               {siteConfig.company?.description || 'La plateforme N°1 de mise en relation avec des artisans qualifiés à domicile au Bénin.'}
             </p>
