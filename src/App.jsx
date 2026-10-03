@@ -14,6 +14,8 @@ import { lazy, Suspense } from 'react'
 const ServicesPage = lazy(() => import('@/pages/ServicesPage'))
 const ArtisanProfilePage = lazy(() => import('@/pages/ArtisanProfilePage'))
 const OrderTrackingPage = lazy(() => import('@/pages/OrderTrackingPage'))
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
+const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
 
 // Client User Space
@@ -101,6 +103,8 @@ function App() {
             <Route path="/tracking" element={<OrderTrackingPage />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             
             {/* Client Space */}
             <Route path="/dashboard" element={<DashboardLayout />}>

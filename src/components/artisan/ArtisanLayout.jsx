@@ -85,7 +85,9 @@ export default function ArtisanLayout() {
     }
   }, [token, user, loading, navigate])
 
-  if (loading) {
+  const isArtisanAuthorized = user?.role === 'artisan' || user?.role === 'admin'
+
+  if (loading || (!isArtisanAuthorized && !artisan)) {
     return (
       <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
         <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
@@ -94,7 +96,7 @@ export default function ArtisanLayout() {
     )
   }
 
-  if (!token || !user) {
+  if (!token || !user || !isArtisanAuthorized) {
     return null
   }
 
