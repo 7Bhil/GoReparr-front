@@ -41,6 +41,9 @@ export default function DashboardOrder() {
   // Step state: 1 (Category & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
   const [currentStep, setCurrentStep] = useState(1)
 
+  // 🔹 Interrupteur temporaire SasPay : mettre à true pour réactiver le paiement réel
+  const ENABLE_SASPAY = false
+
   // Form states
   const preselectedService = searchParams.get('service') || ''
   const preselectedArtisan = searchParams.get('artisan') || ''
@@ -363,8 +366,13 @@ export default function DashboardOrder() {
   const handleCompleteOrder = async (e) => {
     e.preventDefault()
     setValidationError('')
-    setShowSasPayModal(true)
-    setSaspayStatusStep('input')
+    if (ENABLE_SASPAY) {
+      setShowSasPayModal(true)
+      setSaspayStatusStep('input')
+    } else {
+      // 🚀 Mode test/désactivé temporairement : validation directe de la commande sans débit
+      await finalizeOrderSubmission()
+    }
   }
 
   return (
@@ -390,7 +398,7 @@ export default function DashboardOrder() {
               { num: 1, title: '1. Domaine' },
               { num: 2, title: '2. Détails' },
               { num: 3, title: '3. Planning' },
-              { num: 4, title: '4. Validation SasPay' }
+              { num: 4, title: ENABLE_SASPAY ? '4. Validation SasPay' : '4. Confirmation' }
             ].map(step => (
               <div key={step.num} className="relative">
                 <div className={`h-2 rounded-full mb-2 transition-all ${
@@ -732,19 +740,23 @@ export default function DashboardOrder() {
               onClick={handleGoToStep4}
               className="px-6 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
             >
-              <span>Continuer vers la Confirmation SasPay</span>
+              <span>{ENABLE_SASPAY ? 'Continuer vers la Confirmation SasPay' : 'Continuer vers la Confirmation'}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 4: SUMMARY & SASPAY CONFIRMATION */}
+      {/* STEP 4: SUMMARY & CONFIRMATION */}
       {currentStep === 4 && (
         <form onSubmit={handleCompleteOrder} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
           <div>
             <h2 className="text-lg font-black text-slate-900 mb-1">Récapitulatif de votre demande</h2>
-            <p className="text-xs text-slate-500">Vérifiez les détails avant le paiement officiel via la passerelle SasPay Bénin.</p>
+            <p className="text-xs text-slate-500">
+              {ENABLE_SASPAY 
+                ? 'Vérifiez les détails avant le paiement officiel via la passerelle SasPay Bénin.' 
+                : 'Vérifiez les informations de votre intervention avant de confirmer la demande.'}
+            </p>
           </div>
 
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
@@ -772,25 +784,35 @@ export default function DashboardOrder() {
             </div>
           </div>
 
-          {/* Official SasPay Integration Info Banner (No alternative method dropdown) */}
-          <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <Zap className="w-5 h-5" />
+          {/* SasPay Info Banner (Only when active) */}
+          {ENABLE_SASPAY ? (
+            <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-slate-900">Passerelle Officielle SasPay Bénin</h4>
+                  <p className="text-[11px] text-slate-600 mt-0.5">Paiement Mobile Money USSD Push (MTN, Moov, Celtiis) ou Carte Bancaire</p>
+                </div>
               </div>
+              <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-emerald-200 text-emerald-900">
+                Paiement Exclusif
+              </span>
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-orange-50/80 border border-orange-200 flex items-center gap-3 text-xs text-orange-900">
+              <Info className="w-5 h-5 text-orange-600 shrink-0" />
               <div>
-                <h4 className="text-xs font-black text-slate-900">Passerelle Officielle SasPay Bénin</h4>
-                <p className="text-[11px] text-slate-600 mt-0.5">Paiement Mobile Money USSD Push (MTN, Moov, Celtiis) ou Carte Bancaire</p>
+                <span className="font-bold">Mode Confirmation Directe Activé :</span>
+                <span className="text-orange-800 ml-1">Votre demande sera immédiatement enregistrée et transmise à un artisan. Le règlement se fera selon les modalités de la mission.</span>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-emerald-200 text-emerald-900">
-              Paiement Exclusif
-            </span>
-          </div>
+          )}
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3 text-slate-700 text-xs font-medium">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Garantie 100% Satisfait : Votre paiement est sécurisé et conservé en séquestre jusqu'à la réalisation de la prestation.</span>
+            <span>Garantie 100% Satisfait : Votre demande est garantie par le service qualité GoRéparr.</span>
           </div>
 
           <div className="pt-4 flex items-center justify-between border-t border-slate-100">
@@ -804,10 +826,29 @@ export default function DashboardOrder() {
             </button>
             <button
               type="submit"
-              className="px-8 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center gap-2"
+              disabled={isSubmitting}
+              className={`px-8 py-3.5 rounded-2xl text-white font-black text-xs shadow-lg transition-all flex items-center gap-2 ${
+                ENABLE_SASPAY 
+                  ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25' 
+                  : 'bg-orange-500 hover:bg-orange-600 shadow-orange-500/25'
+              } disabled:opacity-50`}
             >
-              <Zap className="w-4 h-4" />
-              <span>Valider et Payer avec SasPay ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+              {isSubmitting ? (
+                <>
+                  <RotateCcw className="w-4 h-4 animate-spin" />
+                  <span>Enregistrement en cours...</span>
+                </>
+              ) : ENABLE_SASPAY ? (
+                <>
+                  <Zap className="w-4 h-4" />
+                  <span>Valider et Payer avec SasPay ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Confirmer la commande ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                </>
+              )}
             </button>
           </div>
         </form>
