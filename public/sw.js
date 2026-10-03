@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goreparr-v1.0.0'
+const CACHE_NAME = 'goreparr-v1.0.1'
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -36,7 +36,7 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-// Fetch Event - Network first with Cache fallback for API & navigation
+// Fetch Event - Network first with Cache fallback for navigation, Network only for API
 self.addEventListener('fetch', (event) => {
   // Skip non-GET requests or chrome-extension requests
   if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
@@ -48,26 +48,28 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // Assets (JS/CSS chunks): Try network first, if fail try cache, do not block app
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response.status === 200) {
+        if (response && response.status === 200) {
           const responseClone = response.clone()
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseClone)
-          })
+          }).catch(() => {})
         }
         return response
       })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse
-          }
-          if (event.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/')
-          }
-        })
+      .catch(async () => {
+        const cachedResponse = await caches.match(event.request)
+        if (cachedResponse) {
+          return cachedResponse
+        }
+        if (event.request.headers.get('accept')?.includes('text/html')) {
+          const fallback = await caches.match('/') || await caches.match('/index.html')
+          if (fallback) return fallback
+        }
+        return new Response('Network error occurred', { status: 503, statusText: 'Service Unavailable' })
       })
   )
 })
