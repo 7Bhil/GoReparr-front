@@ -93,6 +93,17 @@ export default function DashboardOrder() {
     return () => clearInterval(timer)
   }, [saspayStatusStep, saspayCountdown])
 
+  // Fermeture du modal GPS avec la touche Échap
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && showGpsModal) {
+        setShowGpsModal(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showGpsModal])
+
   const officialCategories = [
     { 
       id: 'batiment', 
@@ -195,7 +206,17 @@ export default function DashboardOrder() {
         setIsLocating(false)
         setShowGpsModal(false)
         setLocationError('')
-        setAddress(`Repère GPS Haute Précision : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`)
+        const gpsTag = `(GPS : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E)`
+        setAddress(prev => {
+          const trimmed = prev?.trim() || ''
+          if (!trimmed || trimmed.startsWith('Repère GPS')) {
+            return `Repère GPS Haute Précision : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`
+          }
+          if (trimmed.includes('(GPS :')) {
+            return trimmed.replace(/\(GPS : [^)]+\)/, gpsTag)
+          }
+          return `${trimmed} ${gpsTag}`
+        })
       },
       (err) => {
         setIsLocating(false)
@@ -1018,10 +1039,16 @@ export default function DashboardOrder() {
                   <Compass className="w-5 h-5 animate-spin" style={{ animationDuration: '6s' }} />
                 </div>
                 <div>
-                  <h3 className="font-heading font-black text-slate-900 text-base">
-                    Localisation Satellite Haute Précision
-                  </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Pour guider l'artisan directement devant chez vous</p>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-heading font-black text-slate-900 text-base">
+                      {gpsModalStep === 'blocked' ? 'Déblocage Accès GPS' : 'Localisation Satellite Haute Précision'}
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    {gpsModalStep === 'blocked' 
+                      ? 'Suivez ces 2 étapes simples pour autoriser le guidage' 
+                      : 'Pour guider l\'artisan directement devant chez vous'}
+                  </p>
                 </div>
               </div>
               <button
