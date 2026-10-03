@@ -13,8 +13,7 @@ import {
   CheckCircle2, 
   Plus, 
   Trash2, 
-  Save,
-  Sparkles
+  Save
 } from 'lucide-react'
 
 export default function DashboardProfile() {

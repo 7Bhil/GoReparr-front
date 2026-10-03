@@ -9,7 +9,7 @@ import {
   Heart 
 } from 'lucide-react'
 import siteConfig from '@/config/siteConfig'
-import logoImg from '@/assets/logo sans bg.png'
+import logoIcon from '@/assets/logo-icon.png'
 
 export default function Footer() {
   const categoriesList = siteConfig.categories || []
@@ -24,14 +24,12 @@ export default function Footer() {
           
           {/* Company Bio */}
           <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <img src={logoImg} alt="GoRéparr Logo" className="h-10 w-auto object-contain" />
-              <h3 className="text-2xl font-black tracking-tight text-white">
-                {siteConfig.company?.name || 'GoRéparr'}
-              </h3>
-            </div>
+            <Link to="/" className="inline-flex items-center gap-2.5 group">
+              <img src={logoIcon} alt="GoRéparr Logo" className="h-8 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform" />
+              <span className="text-xl sm:text-2xl font-black tracking-tight text-white">GoRéparr</span>
+            </Link>
             <p className="text-slate-400 text-sm leading-relaxed">
-              {siteConfig.company?.description || 'La plateforme N°1 de mise en relation avec des artisans qualifiés à domicile au Bénin.'}
+              {siteConfig.company?.description || 'La plateforme N°1 de mise en relation entre clients et artisans qualifiés à domicile au Bénin.'}
             </p>
             <div className="flex gap-3">
               <a href={siteConfig.social?.website || '#'} target="_blank" rel="noopener noreferrer" className="bg-slate-800 border border-slate-700 p-2.5 rounded-xl hover:bg-slate-700 hover:text-orange-400 transition-all shadow-md">
@@ -80,7 +78,7 @@ export default function Footer() {
                 <div className="bg-slate-800 border border-slate-700 p-2 rounded-lg text-orange-400">
                   <MapPin className="w-4 h-4 flex-shrink-0" />
                 </div>
-                <span className="leading-relaxed text-slate-300">{siteConfig.contact?.address || 'Cotonou, Bénin'}</span>
+                <span className="leading-relaxed text-slate-300">{siteConfig.contact?.address || 'Porto-Novo, Bénin'}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="bg-slate-800 border border-slate-700 p-2 rounded-lg text-orange-400">

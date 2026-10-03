@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Wrench, ShieldCheck, Sparkles } from 'lucide-react'
+import { Wrench, ShieldCheck } from 'lucide-react'
 import logoImg from '@/assets/logo sans bg.png'
 
 /**

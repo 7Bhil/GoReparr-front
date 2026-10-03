@@ -64,7 +64,6 @@ const FinanceTresorerie = lazy(() => import('@/components/finance/FinanceTresore
 const FinanceProfile = lazy(() => import('@/components/finance/FinanceProfile'))
 
 import { AuthProvider } from '@/context/AuthContext'
-import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 import OfflineBanner from '@/components/ui/OfflineBanner'
 import SplashScreen from '@/components/ui/SplashScreen'
 import BirthDateModal from '@/components/ui/BirthDateModal'
@@ -89,7 +88,6 @@ function App() {
       <OfflineBanner />
       <BirthDateModal />
       <Router>
-        <InstallPWAPrompt />
         <Suspense fallback={
           <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
             <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />

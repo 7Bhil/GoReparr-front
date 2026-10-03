@@ -211,8 +211,8 @@ export default function ArtisanDirectory() {
                       <span className="font-bold text-slate-700 flex items-center gap-1">
                         <MessageSquare className="w-3 h-3 text-orange-500" /> Dernier avis client
                       </span>
-                      <span className="text-amber-500 font-extrabold text-[10px]">
-                        ★ {artisan.latest_reviews[0].rating}/5
+                      <span className="text-amber-500 font-extrabold text-[10px] flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-400 inline" /> {artisan.latest_reviews[0].rating}/5
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 italic line-clamp-2">

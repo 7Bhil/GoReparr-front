@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -14,6 +14,9 @@ import {
 } from 'lucide-react'
 
 export default function OrderTrackingPage() {
+  useEffect(() => {
+    document.title = 'Suivi d\'Intervention en Temps Réel | GoRéparr Bénin'
+  }, [])
   const trackingInfo = {
     orderId: 'GR-2024-9042',
     artisan: {

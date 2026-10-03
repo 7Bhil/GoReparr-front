@@ -504,7 +504,9 @@ export default function DashboardOrders() {
                       </div>
                       <div>
                         <p className="font-bold text-slate-900 text-sm">{selectedOrder.artisan.name}</p>
-                        <p className="text-xs text-slate-500">{selectedOrder.artisan.specialty} • ★ {selectedOrder.artisan.rating} / 5</p>
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                          {selectedOrder.artisan.specialty} • <Star className="w-3 h-3 fill-amber-400 text-amber-400 inline" /> {selectedOrder.artisan.rating} / 5
+                        </p>
                       </div>
                     </div>
                     <a 
