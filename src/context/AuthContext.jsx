@@ -115,13 +115,15 @@ export function AuthProvider({ children }) {
   }
 
   const logout = async () => {
+    // 1. Purge locale immédiate : l'interface réagit à la milliseconde sans attente
+    removeToken()
+    updateUserState(null)
+
+    // 2. Notification au serveur en arrière-plan (sans bloquer l'utilisateur)
     try {
       await api.post('/auth/logout')
     } catch (err) {
-      // Ignored error on logout
-    } finally {
-      removeToken()
-      updateUserState(null)
+      // Ignoré si le serveur met du temps ou si la connexion est lente
     }
   }
 
