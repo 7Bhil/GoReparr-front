@@ -10,14 +10,14 @@ export const siteConfig = {
   // Coordonnées de contact
   contact: {
     phone: "+229 97 00 00 00",
-    email: "contact@goreparr.bj",
+    email: "contact@goreparr.com",
     address: "Porto-Novo, Bénin",
-    website: "https://goreparr.bj"
+    website: "https://goreparr.com"
   },
 
   // Réseaux sociaux
   social: {
-    website: "https://goreparr.bj",
+    website: "https://goreparr.com",
     instagram: "https://instagram.com/goreparr",
     facebook: "https://facebook.com/goreparr",
     linkedin: "https://linkedin.com/company/goreparr",

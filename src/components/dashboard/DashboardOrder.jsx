@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { 
   Wrench, 
   Scissors, 
-  Sparkles, 
+  Brush, 
   Car, 
   Tv, 
   ShoppingBag, 
@@ -116,7 +116,7 @@ export default function DashboardOrder() {
       id: 'entretien', 
       name: 'Entretien, Nettoyage & Confort', 
       desc: 'Ménage, blanchisserie, jardinage, lavage auto/moto...', 
-      icon: Sparkles, 
+      icon: Brush, 
       price: '2.500 FCFA', 
       numericPrice: 2500,
       estTime: '20-40 min' 

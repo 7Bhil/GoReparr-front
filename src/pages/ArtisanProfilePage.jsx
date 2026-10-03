@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -41,6 +41,10 @@ export default function ArtisanProfilePage() {
     avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80',
     phone: '+229 97 00 11 22'
   }
+
+  useEffect(() => {
+    document.title = `${artisan.name} (${artisan.trade}) | GoRéparr Bénin`
+  }, [artisan.name, artisan.trade])
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800 text-left">

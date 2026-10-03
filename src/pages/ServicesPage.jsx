@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -9,7 +9,7 @@ import {
   ArrowUpDown,
   Wrench,
   Scissors,
-  Sparkles,
+  Brush,
   Car,
   Tv,
   ShoppingBag
@@ -23,6 +23,15 @@ export default function ServicesPage() {
 
   const [selectedCategory, setSelectedCategory] = useState(initialCategory)
   const [searchQuery, setSearchQuery] = useState(initialSearch)
+
+  useEffect(() => {
+    const categoryName = officialCategories.find(c => c.id === selectedCategory)?.name
+    if (selectedCategory && selectedCategory !== 'Tous') {
+      document.title = `${categoryName || selectedCategory} | GoRéparr Bénin`
+    } else {
+      document.title = 'Tous les Services & Artisans au Bénin | GoRéparr'
+    }
+  }, [selectedCategory])
 
   const officialCategories = [
     { id: 'Tous', name: 'Tous les domaines' },
@@ -132,7 +141,7 @@ export default function ServicesPage() {
       categoryName: 'Services Électroniques & Numériques',
       price: '4 000 FCFA',
       reviews: 95,
-      image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80',
+      image: 'https://plus.unsplash.com/premium_photo-1664301887532-328f07bb2c24?auto=format&fit=crop&w=600&q=80',
       description: 'Réparation téléviseurs, ordinateurs, installation décodeurs et caméras.'
     },
     {

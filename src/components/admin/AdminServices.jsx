@@ -3,7 +3,7 @@ import {
   Layers, 
   Wrench, 
   Scissors, 
-  Sparkles, 
+  Brush, 
   Car, 
   Tv, 
   ShoppingBag, 
@@ -40,7 +40,7 @@ export default function AdminServices() {
       subtitle: 'Propreté & jardin',
       services: ['Ménage', 'Blanchisserie', 'Jardinage', 'Lavage auto/moto'],
       basePrice: '2 500 FCFA',
-      icon: Sparkles,
+      icon: Brush,
       active: true
     },
     {

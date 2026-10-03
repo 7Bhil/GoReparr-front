@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { 
   Wrench, 
   Search, 
   User, 
   Menu, 
-  X 
+  X,
+  Smartphone
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -14,8 +15,36 @@ import logoImg from '@/assets/logo9.png'
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [deferredPrompt, setDeferredPrompt] = useState(null)
+  const [canInstall, setCanInstall] = useState(false)
   const navigate = useNavigate()
   const { user, isAuthenticated } = useAuth()
+
+  // Detect PWA installability
+  useEffect(() => {
+    // If running in standalone mode, already installed
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      setCanInstall(false)
+      return
+    }
+    const handleBeforeInstall = (e) => {
+      e.preventDefault()
+      setDeferredPrompt(e)
+      setCanInstall(true)
+    }
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall)
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
+  }, [])
+
+  const handleInstallPWA = async () => {
+    if (!deferredPrompt) return
+    deferredPrompt.prompt()
+    const { outcome } = await deferredPrompt.userChoice
+    if (outcome === 'accepted') {
+      setCanInstall(false)
+    }
+    setDeferredPrompt(null)
+  }
 
   // Target destination based on user authentication and role
   const accountLink = !isAuthenticated 
@@ -71,8 +100,18 @@ export default function Header() {
             <Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors py-2">Devenir partenaire</Link>
           </nav>
 
-          {/* Right Action: Mon compte / Dashboard */}
-          <div className="hidden sm:flex items-center shrink-0">
+          {/* Right Action: Mon compte / Dashboard + PWA Install */}
+          <div className="hidden sm:flex items-center gap-3 shrink-0">
+            {canInstall && (
+              <button
+                onClick={handleInstallPWA}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition-all cursor-pointer"
+                title="Installer l'application GoRéparr"
+              >
+                <Smartphone className="w-4 h-4 text-[#FD6D00]" />
+                <span>Installer l'app</span>
+              </button>
+            )}
             <Link to={accountLink}>
               <button className="flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white text-xs font-black transition-all shadow-md">
                 <User className="w-4 h-4 text-white" />
@@ -167,6 +206,21 @@ export default function Header() {
 
           {/* Bottom Actions */}
           <div className="pt-5 border-t border-slate-700/60 space-y-3">
+            {canInstall && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  handleInstallPWA()
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-between border border-white/15 transition-all"
+              >
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-[#FD6D00]" />
+                  <span>Installer l'application</span>
+                </div>
+                <span className="text-[10px] bg-[#FD6D00]/20 text-orange-300 px-2 py-0.5 rounded-full font-bold">PWA</span>
+              </button>
+            )}
             <Link to={accountLink} onClick={() => setMobileMenuOpen(false)} className="w-full block">
               <button className="w-full py-3.5 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25 transition-all">
                 <User className="w-4 h-4" />

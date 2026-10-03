@@ -1,0 +1,20 @@
+# Robots.txt pour GoRéparr (https://goreparr.com)
+User-agent: *
+Allow: /
+Allow: /services
+Allow: /tracking
+Allow: /dashboard/become-artisan
+Allow: /login
+Allow: /signup
+
+# Protection des espaces d'administration et portails internes
+Disallow: /go/
+Disallow: /admin/
+Disallow: /moderation/
+Disallow: /finance/
+Disallow: /service-client/
+Disallow: /artisan-dashboard/
+Disallow: /dashboard/
+
+# Sitemap officiel
+Sitemap: https://goreparr.com/sitemap.xml

@@ -8,7 +8,8 @@ import {
   Search, 
   UserCheck,
   ExternalLink,
-  UserX
+  UserX,
+  Star
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -242,8 +243,8 @@ export default function AdminArtisans() {
                         <p className="font-bold text-slate-800">{artisan.trade || artisan.domain}</p>
                       </td>
                       <td className="p-4">
-                        <span className="font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          {artisan.rating || '5.0'} ★
+                        <span className="font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 inline-flex items-center gap-1">
+                          {artisan.rating || '5.0'} <Star className="w-3 h-3 fill-amber-500 text-amber-500 inline" />
                         </span>
                       </td>
                       <td className="p-4 font-extrabold text-slate-900">

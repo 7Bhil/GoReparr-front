@@ -18,8 +18,7 @@ import {
   Lock, 
   Paintbrush, 
   Tv, 
-  ChevronRight,
-  Sparkles
+  ChevronRight
 } from 'lucide-react'
 
 export default function DashboardHome() {

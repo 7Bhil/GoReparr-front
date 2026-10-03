@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Sparkles, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import logoImg from '@/assets/LOGO8.png'
 import { HERO_IMAGE_SRC } from '@/components/Hero'
 

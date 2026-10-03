@@ -12,7 +12,7 @@ import {
   BadgeCheck,
   ChevronDown,
   Scissors,
-  Sparkles,
+  Brush,
   Car,
   Tv,
   ShoppingBag,
@@ -46,7 +46,7 @@ export default function Hero() {
       id: 'entretien', 
       label: 'Entretien & Confort', 
       subtitle: 'Ménage, blanchisserie, lavage auto', 
-      icon: Sparkles 
+      icon: Brush 
     },
     { 
       id: 'mecanique', 
