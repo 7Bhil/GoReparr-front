@@ -265,6 +265,14 @@ export default function Signup() {
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
 
           <div className="relative z-10">
+            {/* Global API Error Alert */}
+            {apiError && (
+              <div className="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2.5 animate-in fade-in duration-200">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                <span>{apiError}</span>
+              </div>
+            )}
+
             {/* Step 1: Nom & Prénom */}
             {step === 1 && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -711,10 +719,17 @@ export default function Signup() {
               )}
               <button
                 onClick={handleNext}
-                className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F97316] to-orange-600 text-white font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300"
+                disabled={isSubmitting}
+                className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F97316] to-orange-600 text-white font-semibold shadow-lg shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105 transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
               >
-                {step === totalSteps ? 'Terminer' : 'Continuer'}
-                {step < totalSteps && <ArrowRight className="w-5 h-5" />}
+                {isSubmitting ? (
+                  <span>Inscription en cours...</span>
+                ) : (
+                  <>
+                    <span>{step === totalSteps ? 'Terminer' : 'Continuer'}</span>
+                    {step < totalSteps && <ArrowRight className="w-5 h-5" />}
+                  </>
+                )}
               </button>
             </div>
           </div>
