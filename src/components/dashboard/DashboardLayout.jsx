@@ -17,7 +17,8 @@ import {
   CheckCircle2, 
   Clock, 
   HelpCircle,
-  ChevronDown
+  ChevronDown,
+  AlertTriangle
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'

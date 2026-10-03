@@ -41,8 +41,8 @@ export function AuthProvider({ children }) {
       updateUserState(currentUser)
     } catch (err) {
       console.warn('Session verification notice:', err.message)
-      // Only wipe session if server explicitly returned 401 or 403
-      if (err.status === 401 || err.status === 403) {
+      // Only wipe session if server explicitly returned 401 (token invalid/expired)
+      if (err.status === 401) {
         removeToken()
         updateUserState(null)
       }
@@ -54,6 +54,20 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     fetchCurrentUser()
+
+    const handleUnauthorized = () => {
+      updateUserState(null)
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('goreparr:unauthorized', handleUnauthorized)
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('goreparr:unauthorized', handleUnauthorized)
+      }
+    }
   }, [])
 
   const login = async (loginInput, password) => {

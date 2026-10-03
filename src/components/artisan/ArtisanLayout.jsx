@@ -201,8 +201,9 @@ export default function ArtisanLayout() {
                 <Power className="w-5 h-5" />
               </div>
               <div className="text-left">
+                <p className="text-xs font-bold text-white">Disponibilité</p>
                 <p className={`text-[11px] font-semibold flex items-center gap-1.5 ${isOnline ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+                  <span className={`inline-block w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
                   {isOnline ? 'En Ligne (Radar actif)' : 'Hors Ligne'}
                 </p>
               </div>
