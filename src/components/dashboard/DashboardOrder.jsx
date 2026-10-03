@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { 
   Wrench, 
   Scissors, 
-  Sparkles, 
+  Brush, 
   Car, 
   Tv, 
   ShoppingBag, 
@@ -36,7 +36,7 @@ import { useAuth } from '@/context/AuthContext'
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const authContext = useAuth ? useAuth() : {}
+  const authContext = useAuth()
   const user = authContext?.user || null
 
   // Step state: 1 (Category & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
@@ -127,7 +127,7 @@ export default function DashboardOrder() {
       id: 'entretien', 
       name: 'Entretien, Nettoyage & Confort', 
       desc: 'Ménage, blanchisserie, jardinage, lavage auto/moto...', 
-      icon: Sparkles, 
+      icon: Brush, 
       price: '2.500 FCFA', 
       numericPrice: 2500,
       estTime: '20-40 min' 

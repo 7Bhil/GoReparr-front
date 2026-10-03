@@ -61,7 +61,6 @@ import FinanceTresorerie from '@/components/finance/FinanceTresorerie'
 import FinanceProfile from '@/components/finance/FinanceProfile'
 
 import { AuthProvider } from '@/context/AuthContext'
-import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 import OfflineBanner from '@/components/ui/OfflineBanner'
 import SplashScreen from '@/components/ui/SplashScreen'
 import BirthDateModal from '@/components/ui/BirthDateModal'
@@ -86,7 +85,6 @@ function App() {
       <OfflineBanner />
       <BirthDateModal />
       <Router>
-        <InstallPWAPrompt />
         <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/services" element={<ServicesPage />} />

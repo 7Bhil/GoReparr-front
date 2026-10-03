@@ -387,11 +387,11 @@ export default function DashboardOrders() {
                   ))}
                 </div>
                 <p className="text-center text-xs font-extrabold text-amber-600 mt-2">
-                  {ratingStars === 5 && '🌟 Excellent (5/5)'}
-                  {ratingStars === 4 && '👍 Très Bon (4/5)'}
-                  {ratingStars === 3 && '👌 Satisfaisant (3/5)'}
-                  {ratingStars === 2 && '😐 Moyen (2/5)'}
-                  {ratingStars === 1 && '👎 Insatisfaisant (1/5)'}
+                  {ratingStars === 5 && 'Excellent (5/5)'}
+                  {ratingStars === 4 && 'Très Bon (4/5)'}
+                  {ratingStars === 3 && 'Satisfaisant (3/5)'}
+                  {ratingStars === 2 && 'Moyen (2/5)'}
+                  {ratingStars === 1 && 'Insatisfaisant (1/5)'}
                 </p>
               </div>
 
@@ -504,7 +504,9 @@ export default function DashboardOrders() {
                       </div>
                       <div>
                         <p className="font-bold text-slate-900 text-sm">{selectedOrder.artisan.name}</p>
-                        <p className="text-xs text-slate-500">{selectedOrder.artisan.specialty} • ★ {selectedOrder.artisan.rating} / 5</p>
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                          {selectedOrder.artisan.specialty} • <Star className="w-3 h-3 fill-amber-400 text-amber-400 inline" /> {selectedOrder.artisan.rating} / 5
+                        </p>
                       </div>
                     </div>
                     <a 

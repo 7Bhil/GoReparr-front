@@ -19,7 +19,7 @@ import { useAuth } from '@/context/AuthContext'
 import { getReadNotificationIds, markNotificationsAsRead, getClearedNotificationIds, clearNotifications } from '@/hooks/useDynamicNotifications'
 
 export default function DashboardNotifications() {
-  const { user } = useAuth ? useAuth() : { user: null }
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('all') // 'all', 'unread', 'orders', 'complaints', 'artisan'
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
@@ -79,7 +79,7 @@ export default function DashboardNotifications() {
               list.push({
                 id,
                 category: 'artisan',
-                title: 'Candidature Artisan Approuvée ! 🎉',
+                title: 'Candidature Artisan Approuvée !',
                 description: 'Félicitations, votre dossier d\'artisan certifié GoRéparr a été validé par l\'administration.',
                 date: statusObj.updated_at || new Date().toISOString(),
                 unread: readIds.includes(id) ? false : true,
@@ -93,7 +93,7 @@ export default function DashboardNotifications() {
               list.push({
                 id,
                 category: 'artisan',
-                title: 'Candidature Artisan Rejetée ❌',
+                title: 'Candidature Artisan Rejetée',
                 description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez mettre à jour vos pièces.`,
                 date: statusObj.updated_at || new Date().toISOString(),
                 unread: readIds.includes(id) ? false : true,

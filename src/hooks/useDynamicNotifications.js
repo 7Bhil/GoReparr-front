@@ -118,7 +118,7 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
         const defaultUnread = hasAdminReply && comp.status !== 'resolue'
         newNotifs.push({
           id,
-          title: `Réclamation #${comp.id} — ${hasAdminReply ? 'Réponse reçue 💬' : 'En examen ⏳'}`,
+          title: `Réclamation #${comp.id} — ${hasAdminReply ? 'Réponse reçue' : 'En examen'}`,
           description: comp.subject || comp.description?.slice(0, 50) || 'Support GoRéparr',
           time: comp.created_at ? new Date(comp.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Récemment',
           unread: readIds.includes(id) || readIds.includes(`cmp-resp-${comp.id}`) ? false : defaultUnread,
@@ -136,7 +136,7 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
             const id = 'artisan-app'
             newNotifs.push({
               id,
-              title: 'Candidature Artisan Validée ! 🎉',
+              title: 'Candidature Artisan Validée !',
               description: 'Votre dossier d\'artisan certifié GoRéparr a été approuvé.',
               time: 'Récemment',
               unread: readIds.includes(id) ? false : true,
@@ -147,7 +147,7 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
             const id = 'artisan-pend'
             newNotifs.push({
               id,
-              title: 'Dossier Artisan en examen ⏳',
+              title: 'Dossier Artisan en examen',
               description: 'Vos pièces justificatives sont actuellement en cours de modération.',
               time: 'En cours',
               unread: readIds.includes(id) ? false : false,

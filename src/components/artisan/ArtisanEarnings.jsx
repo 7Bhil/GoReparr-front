@@ -16,7 +16,7 @@ import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 
 export default function ArtisanEarnings() {
-  const { user } = useAuth ? useAuth() : { user: null }
+  const { user } = useAuth()
   const [withdrawalModal, setWithdrawalModal] = useState(false)
   const [momoNumber, setMomoNumber] = useState('')
   const [amount, setAmount] = useState('5000')

@@ -3,7 +3,7 @@ import {
   ChevronRight, 
   Wrench, 
   Scissors, 
-  Sparkles, 
+  Brush, 
   Car, 
   Tv, 
   ShoppingBag, 
@@ -34,7 +34,7 @@ export default function Services() {
       name: 'Entretien, Nettoyage & Confort', 
       subtitle: 'Ménage, blanchisserie, jardinage, lavage auto/moto...', 
       price: 'À partir de 2 500 FCFA', 
-      icon: Sparkles,
+      icon: Brush,
       image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=600&q=80' 
     },
     { 
@@ -51,7 +51,7 @@ export default function Services() {
       subtitle: 'Réparation électronique, installation d’équipements...', 
       price: 'À partir de 4 000 FCFA', 
       icon: Tv,
-      image: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80' 
+      image: 'https://plus.unsplash.com/premium_photo-1664301887532-328f07bb2c24?auto=format&fit=crop&w=600&q=80' 
     },
     { 
       id: 'courses', 

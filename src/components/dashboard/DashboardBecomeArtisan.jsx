@@ -7,7 +7,7 @@ import {
   Clock, 
   Upload, 
   ChevronRight, 
-  Sparkles,
+  Award,
   MapPin,
   Smartphone,
   Wrench,
@@ -231,7 +231,7 @@ export default function DashboardBecomeArtisan() {
         <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-[100px] pointer-events-none"></div>
         <div className="relative z-10 max-w-2xl space-y-2">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 text-orange-400 text-xs font-bold border border-orange-500/30">
-            <Sparkles className="w-3.5 h-3.5" /> Espace Partenaire GoRéparr PRO
+            <Award className="w-3.5 h-3.5" /> Espace Partenaire GoRéparr PRO
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
             Devenez Artisan Partenaire Certifié
