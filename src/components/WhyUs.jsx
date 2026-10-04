@@ -31,9 +31,9 @@ function StatCard({ value, label, icon: Icon }) {
 /* ─── Feature Card (Clean institutional style: subtle borders, crisp corporate icon badges) ─── */
 function FeatureCard({ icon: Icon, title, description }) {
   return (
-    <div className="group relative flex flex-col gap-5 p-7 rounded-2xl border border-slate-200/90 bg-white hover:border-[#0E3864]/30 hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
-      {/* Icon Badge: Professional solid dark navy with warm accent border */}
-      <div className="w-13 h-13 w-12 h-12 rounded-xl bg-[#0E3864]/5 border border-[#0E3864]/15 flex items-center justify-center text-[#0E3864] group-hover:bg-[#0E3864] group-hover:text-white group-hover:border-[#0E3864] transition-all duration-300 shadow-2xs">
+    <div className="group relative flex flex-col gap-5 p-7 rounded-2xl border border-slate-200/90 bg-white hover:border-[#FD6D00]/40 hover:shadow-xl hover:shadow-[#FD6D00]/5 transition-all duration-300">
+      {/* Icon Badge: Professional warm orange container with bright orange icon */}
+      <div className="w-12 h-12 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-[#FD6D00] group-hover:bg-[#FD6D00] group-hover:text-white group-hover:border-[#FD6D00] transition-all duration-300 shadow-2xs">
         <Icon className="w-6 h-6 stroke-[2]" />
       </div>
 
