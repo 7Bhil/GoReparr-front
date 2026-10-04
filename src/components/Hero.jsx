@@ -88,7 +88,7 @@ export default function Hero() {
   }
 
   return (
-    <section className="relative bg-[#0E3864] text-white min-h-[calc(100vh-80px)] flex flex-col justify-center py-12 lg:py-16 border-b border-slate-700/60 text-left overflow-visible z-10 font-sans">
+    <section id="hero" className="relative bg-[#0E3864] text-white min-h-[calc(100vh-80px)] flex flex-col justify-center py-12 lg:py-16 border-b border-slate-700/60 text-left overflow-visible z-10 font-sans">
       
       {/* Glow Ambient Lights & Subtle Grid (Clipped background only) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">

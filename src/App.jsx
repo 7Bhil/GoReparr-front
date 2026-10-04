@@ -69,6 +69,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import OfflineBanner from '@/components/ui/OfflineBanner'
 import SplashScreen from '@/components/ui/SplashScreen'
 import BirthDateModal from '@/components/ui/BirthDateModal'
+import ScrollToTop from '@/components/ScrollToTop'
 
 function LandingPage() {
   return (
@@ -79,6 +80,7 @@ function LandingPage() {
       <HowItWorks />
       <WhyUs />
       <Footer />
+      <ScrollToTop />
     </>
   )
 }
