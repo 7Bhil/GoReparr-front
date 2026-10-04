@@ -63,7 +63,7 @@ export default function ArtisanRequests() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <Radio className="w-6 h-6 text-orange-500 animate-pulse" /> Radar des Missions en Direct
+            <Radio className="w-6 h-6 text-orange-500 animate-pulse" /> Missions en Direct
           </h1>
           <p className="text-sm text-slate-600 font-medium">
             Acceptez des dépannages d'urgence à proximité et gérez vos interventions en temps réel.
