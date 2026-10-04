@@ -147,7 +147,7 @@ export default function ArtisanLayout() {
       {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 md:hidden transition-opacity" 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] md:hidden transition-opacity" 
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -155,7 +155,7 @@ export default function ArtisanLayout() {
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <aside 
         className={`
-          fixed md:sticky top-0 h-screen z-50 shrink-0 w-72 bg-[#0E3864] text-white flex flex-col justify-between 
+          fixed md:sticky top-0 h-screen z-[60] shrink-0 w-72 bg-[#0E3864] text-white flex flex-col justify-between 
           transform transition-transform duration-300 ease-in-out border-r border-slate-700/60 overflow-y-auto font-sans
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
@@ -234,7 +234,7 @@ export default function ArtisanLayout() {
           </div>
 
           {/* Navigation Items */}
-          <nav className="px-4 mt-6 space-y-1.5">
+          <nav className="px-4 mt-6 space-y-1.5 pb-10">
             <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Espace Pro</p>
             {navItems.map((item) => {
               const active = isActive(item.path)
@@ -355,7 +355,9 @@ export default function ArtisanLayout() {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0E3864] border-t border-slate-700/60 z-40 px-3 py-2 flex items-center justify-around shadow-lg font-sans">
+      <div className={`md:hidden fixed bottom-0 left-0 right-0 bg-[#0E3864] border-t border-slate-700/60 z-40 px-3 py-2 items-center justify-around shadow-lg font-sans ${
+        sidebarOpen ? 'hidden' : 'flex'
+      }`}>
         {mobileNavItems.map((item) => {
           const active = isActive(item.path)
           const Icon = item.icon

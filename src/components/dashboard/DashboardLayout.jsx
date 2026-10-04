@@ -116,14 +116,14 @@ export default function DashboardLayout() {
       {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 md:hidden transition-opacity" 
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] md:hidden transition-opacity" 
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar (Desktop & Drawer Mobile) */}
       <aside className={`
-        fixed md:sticky top-0 h-screen z-50 shrink-0
+        fixed md:sticky top-0 h-screen z-[60] shrink-0
         w-72 bg-[#0E3864] text-slate-200 flex flex-col justify-between
         transition-transform duration-300 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
@@ -148,7 +148,7 @@ export default function DashboardLayout() {
         </div>
 
         {/* Navigation items */}
-        <div className="px-4 py-6 space-y-1 flex-1 overflow-y-auto">
+        <div className="px-4 py-6 space-y-1 flex-1 overflow-y-auto pb-10">
           {(user?.role === 'artisan' || user?.role === 'admin') && (
             <div className="mb-4 p-3 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg space-y-2 text-left">
               <p className="text-xs font-black flex items-center gap-1.5">
@@ -199,7 +199,7 @@ export default function DashboardLayout() {
         </div>
 
         {/* User Card Footer */}
-        <div className="p-4 border-t border-slate-800/80 bg-slate-900/40">
+        <div className="p-4 border-t border-slate-800/80 bg-slate-900/40 pb-6 md:pb-4">
           <div className="p-3 rounded-2xl bg-slate-800/50 border border-slate-700/50 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 overflow-hidden">
               <div className="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 font-bold text-xs flex items-center justify-center border border-orange-500/30 shrink-0">
@@ -393,7 +393,9 @@ export default function DashboardLayout() {
         </main>
 
         {/* Smartphone Bottom Navigation Bar with Elevated Active Icon */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0E3864]/95 border-t border-slate-700/60 backdrop-blur-xl py-2 px-3 flex items-center justify-around shadow-2xl">
+        <div className={`md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0E3864]/95 border-t border-slate-700/60 backdrop-blur-xl py-2 px-3 items-center justify-around shadow-2xl ${
+          sidebarOpen ? 'hidden' : 'flex'
+        }`}>
           {mobileNavItems.map((item) => {
             const Icon = item.icon
             const active = location.pathname === item.path

@@ -856,7 +856,7 @@ export default function DashboardOrder() {
 
       {/* STEP 5: SUCCESS CONFIRMATION */}
       {currentStep === 5 && (
-        <div className="bg-white p-8 sm:p-12 rounded-3xl border border-slate-200/80 shadow-lg text-center space-y-6 animate-in fade-in zoom-in-95 duration-300">
+        <div className="bg-white p-8 sm:p-12 pb-28 sm:pb-12 rounded-3xl border border-slate-200/80 shadow-lg text-center space-y-6 animate-in fade-in zoom-in-95 duration-300">
           <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50">
             <CheckCircle2 className="w-10 h-10" />
           </div>
@@ -885,13 +885,13 @@ export default function DashboardOrder() {
           </div>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/dashboard/orders">
-              <button className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow transition-all">
+            <Link to="/dashboard/orders" className="w-full sm:w-auto">
+              <button className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow transition-all">
                 Suivre l'intervention
               </button>
             </Link>
-            <Link to="/dashboard">
-              <button className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-all">
+            <Link to="/dashboard" className="w-full sm:w-auto">
+              <button className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-all">
                 Retour au tableau de bord
               </button>
             </Link>
