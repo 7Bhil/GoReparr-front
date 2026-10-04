@@ -74,7 +74,7 @@ export default function ArtisanHome() {
           <Link to="/artisans/requests">
             <button className="px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#E06000] text-white font-extrabold text-xs shadow-lg shadow-[#FD6D00]/20 transition-all flex items-center gap-2 font-heading">
               <Radio className="w-4 h-4" />
-              <span>Voir les Radar Missions ({pendingRequests.length})</span>
+              <span>Voir les Missions ({pendingRequests.length})</span>
             </button>
           </Link>
         </div>
