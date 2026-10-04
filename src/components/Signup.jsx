@@ -183,10 +183,21 @@ export default function Signup() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
       <div className="w-full max-w-lg">
+        {/* Back Button */}
+        <div className="mb-4">
+          <Link 
+            to="/" 
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors group px-3 py-1.5 rounded-xl hover:bg-slate-100/80 -ml-2"
+          >
+            <ArrowLeft className="w-4 h-4 text-slate-400 group-hover:-translate-x-0.5 group-hover:text-slate-800 transition-all" />
+            <span>Retour à l'accueil</span>
+          </Link>
+        </div>
+
         {/* Brand Header */}
         <div className="text-center mb-6">
-          <Link to="/" className="inline-flex items-center gap-2">
-            <img src={logoImg} alt="GoRéparr Logo" className="h-12 w-auto object-contain" />
+          <Link to="/" className="inline-flex items-center gap-2 group">
+            <img src={logoImg} alt="GoRéparr Logo" className="h-12 w-auto object-contain group-hover:scale-105 transition-transform" />
             <span className="text-2xl font-extrabold text-[#1E3A5F]">
               Go<span className="text-orange-500">Réparr</span>
             </span>
