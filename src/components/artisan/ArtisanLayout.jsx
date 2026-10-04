@@ -119,7 +119,7 @@ export default function ArtisanLayout() {
 
   const navItems = [
     { path: '/artisans', icon: LayoutDashboard, label: 'Tableau de bord', badge: null },
-    { path: '/artisans/requests', icon: Radio, label: 'Missions en direct', badge: 'Radar Active', isPrimary: true },
+    { path: '/artisans/requests', icon: Radio, label: 'Missions en direct', badge: null, isPrimary: true },
     { path: '/artisans/earnings', icon: Wallet, label: 'Portefeuille & Gains', badge: null },
     { path: '/artisans/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/artisans/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
@@ -192,28 +192,6 @@ export default function ArtisanLayout() {
             >
               Client ➔
             </Link>
-          </div>
-
-          {/* Status Switch Toggle */}
-          <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-slate-900 border border-slate-800 shadow-inner flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-xl transition-colors ${isOnline ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
-                <Power className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <p className="text-xs font-bold text-white">Disponibilité</p>
-                <p className={`text-[11px] font-semibold flex items-center gap-1.5 ${isOnline ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  <span className={`inline-block w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
-                  {isOnline ? 'En Ligne (Radar actif)' : 'Hors Ligne'}
-                </p>
-              </div>
-            </div>
-            <button 
-              onClick={handleToggleOnline}
-              className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-1 ${isOnline ? 'bg-emerald-500' : 'bg-slate-700'}`}
-            >
-              <span className={`w-4 h-4 rounded-full bg-white transition-transform ${isOnline ? 'translate-x-6' : 'translate-x-0'}`} />
-            </button>
           </div>
 
           {/* Profile Status Badge */}
@@ -306,14 +284,6 @@ export default function ArtisanLayout() {
             >
               <Menu className="w-6 h-6" />
             </button>
-
-            {/* Quick Online Status Badge Header */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold">
-              <span className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
-              <span className={isOnline ? 'text-emerald-700' : 'text-slate-600'}>
-                {isOnline ? 'En Ligne (Dépannages actifs)' : 'Hors Ligne'}
-              </span>
-            </div>
           </div>
 
           {/* Right Header Controls */}
@@ -326,14 +296,6 @@ export default function ArtisanLayout() {
                   {unreadCount}
                 </span>
               )}
-            </Link>
-
-            {/* Switch to Client Space Button */}
-            <Link to="/dashboard">
-              <button className="flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black transition-all shadow-sm">
-                <Home className="w-4 h-4 text-orange-400" />
-                <span>Espace Client ➔</span>
-              </button>
             </Link>
 
             {/* Quick Balance Link */}

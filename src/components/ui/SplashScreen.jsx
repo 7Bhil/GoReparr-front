@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import AppLoader from '@/components/ui/AppLoader'
 import { HERO_IMAGE_SRC } from '@/components/Hero'
 
 /**
@@ -14,9 +13,10 @@ export default function SplashScreen({ onFinish }) {
 
   useEffect(() => {
     // 1. Hide raw initial HTML splash screen if present
+    // Single splash: the HTML splash (index.html) stays on screen and is faded out here
     const nativeSplash = document.getElementById('initial-splash-screen')
     if (nativeSplash) {
-      nativeSplash.style.display = 'none'
+      nativeSplash.style.transition = 'opacity 500ms ease'
     }
 
     let isCancelled = false
@@ -59,8 +59,10 @@ export default function SplashScreen({ onFinish }) {
     const triggerDismiss = () => {
       if (isCancelled) return
       setFadeOut(true)
+      if (nativeSplash) nativeSplash.style.opacity = '0'
       setTimeout(() => {
         if (!isCancelled) {
+          if (nativeSplash) nativeSplash.style.display = 'none'
           setHidden(true)
           if (onFinish) onFinish()
         }
@@ -88,13 +90,6 @@ export default function SplashScreen({ onFinish }) {
     }
   }, [onFinish])
 
-  if (hidden) return null
-
-  return (
-    <div className={`fixed inset-0 z-[99999] select-none transition-opacity duration-500 ${
-      fadeOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-    }`}>
-      <AppLoader />
-    </div>
-  )
+  // Rendering is handled by the HTML splash in index.html (no second page)
+  return null
 }
