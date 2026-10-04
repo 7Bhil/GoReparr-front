@@ -1,46 +1,54 @@
-import { ShieldCheck, Clock, DollarSign, Star, Users, TrendingUp, BadgeCheck, Zap } from 'lucide-react'
+import { 
+  ReceiptText, 
+  UserCheck2, 
+  Timer, 
+  Award, 
+  Smartphone, 
+  Headset, 
+  Users2, 
+  CheckCircle2, 
+  Sparkles, 
+  CalendarClock 
+} from 'lucide-react'
 
-/* ─── Static Stat Card (no fake animated counters) ─── */
+/* ─── Static Stat Card (Clean corporate metric design) ─── */
 function StatCard({ value, label, icon: Icon }) {
   return (
-    <div className="group flex flex-col items-center gap-3 p-7 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-[#FD6D00]/40 transition-all duration-500">
-      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FD6D00] to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/30 group-hover:scale-110 transition-transform duration-300">
-        <Icon className="w-7 h-7 text-white" />
+    <div className="group flex flex-col items-center gap-3 p-6 sm:p-7 rounded-2xl bg-white/[0.04] border border-white/10 hover:bg-white/[0.08] hover:border-[#FD6D00]/40 transition-all duration-300">
+      <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-[#FD6D00] group-hover:scale-105 group-hover:bg-[#FD6D00] group-hover:text-white transition-all duration-300 shadow-sm">
+        <Icon className="w-6 h-6 stroke-[2]" />
       </div>
-      <p className="text-5xl font-black text-white tracking-tight leading-none font-heading">
+      <p className="text-4xl sm:text-5xl font-black text-white tracking-tight leading-none font-heading">
         {value}
       </p>
-      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest text-center">
+      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center">
         {label}
       </p>
     </div>
   )
 }
 
-/* ─── Feature Card ─── */
-function FeatureCard({ icon: Icon, title, description, accent }) {
+/* ─── Feature Card (Clean institutional style: subtle borders, crisp corporate icon badges) ─── */
+function FeatureCard({ icon: Icon, title, description }) {
   return (
-    <div className="group relative flex flex-col gap-5 p-7 rounded-2xl border border-slate-200/80 bg-white hover:border-[#0E3864]/20 hover:shadow-xl hover:shadow-[#0E3864]/6 transition-all duration-500">
-      {/* Subtle top-left glow on hover */}
-      <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#0E3864]/0 to-transparent group-hover:from-[#0E3864]/3 transition-all duration-500 pointer-events-none" />
-
-      {/* Icon */}
-      <div className={`relative z-10 w-14 h-14 rounded-2xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300 ${accent}`}>
-        <Icon className="w-7 h-7 text-white" />
+    <div className="group relative flex flex-col gap-5 p-7 rounded-2xl border border-slate-200/90 bg-white hover:border-[#0E3864]/30 hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
+      {/* Icon Badge: Professional solid dark navy with warm accent border */}
+      <div className="w-13 h-13 w-12 h-12 rounded-xl bg-[#0E3864]/5 border border-[#0E3864]/15 flex items-center justify-center text-[#0E3864] group-hover:bg-[#0E3864] group-hover:text-white group-hover:border-[#0E3864] transition-all duration-300 shadow-2xs">
+        <Icon className="w-6 h-6 stroke-[2]" />
       </div>
 
       {/* Content */}
-      <div className="relative z-10 space-y-2">
-        <h3 className="text-[17px] font-extrabold text-[#0E3864] leading-snug font-heading">
+      <div className="space-y-2">
+        <h3 className="text-base font-extrabold text-[#0E3864] leading-snug font-heading group-hover:text-slate-900 transition-colors">
           {title}
         </h3>
-        <p className="text-sm text-slate-500 leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
           {description}
         </p>
       </div>
 
-      {/* Bottom accent line on hover */}
-      <div className="absolute bottom-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-[#FD6D00]/60 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-500 rounded-full" />
+      {/* Bottom accent indicator */}
+      <div className="absolute bottom-0 left-7 right-7 h-[2px] bg-[#FD6D00] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left rounded-full" />
     </div>
   )
 }
@@ -49,49 +57,43 @@ function FeatureCard({ icon: Icon, title, description, accent }) {
 export default function WhyUs() {
   const features = [
     {
-      icon: DollarSign,
-      title: 'Prix fixé avant l\'intervention',
-      description: "Le devis est confirmé avant que l'artisan se déplace. Pas de négociation sur place, pas de mauvaise surprise sur la facture.",
-      accent: 'bg-gradient-to-br from-[#0E3864] to-[#1a5a9e]',
+      icon: ReceiptText,
+      title: 'Tarif officiel & transparent',
+      description: "Le barème est fixé et communiqué avant l'intervention. Aucun marchandage sur place, aucune mauvaise surprise sur votre facture.",
     },
     {
-      icon: ShieldCheck,
-      title: 'Artisans certifiés sur dossier',
-      description: 'Chaque artisan est sélectionné après vérification de son identité, de ses diplômes et de ses références. Seul 1 candidat sur 3 est retenu.',
-      accent: 'bg-gradient-to-br from-[#FD6D00] to-amber-500',
+      icon: UserCheck2,
+      title: 'Artisans certifiés et vérifiés',
+      description: "Identité vérifiée (CNI béninoise), qualifications professionnelles contrôlées et charte de qualité signée avant toute mise en relation.",
     },
     {
-      icon: Zap,
-      title: 'Intervention en moins de 20 min',
-      description: "Notre système de dispatch intelligent localise l'artisan disponible le plus proche et le mobilise immédiatement pour les urgences.",
-      accent: 'bg-gradient-to-br from-[#0E3864] to-[#1a5a9e]',
+      icon: Timer,
+      title: 'Prise en charge express',
+      description: "Mise en relation rapide avec les artisans géographiquement disponibles dans votre zone (Cotonou, Calavi et environs).",
     },
     {
-      icon: Star,
-      title: 'Garantie satisfaction 30 jours',
-      description: "Résultat insatisfaisant ? Nous organisons une reprise gratuite ou un remboursement intégral — sans discussion ni délai.",
-      accent: 'bg-gradient-to-br from-[#FD6D00] to-amber-500',
+      icon: Award,
+      title: 'Garantie d\'intervention 30 jours',
+      description: "En cas d'anomalie post-dépannage, GoRéparr prend en charge la révision du travail ou le règlement du litige dans le cadre de notre garantie.",
     },
     {
-      icon: BadgeCheck,
-      title: 'Paiement Mobile Money sécurisé',
-      description: "Payez via MTN MoMo ou Moov Flooz. Votre règlement reste en séquestre jusqu'à la validation de la prestation par vos soins.",
-      accent: 'bg-gradient-to-br from-[#0E3864] to-[#1a5a9e]',
+      icon: Smartphone,
+      title: 'Règlement Mobile Money sécurisé',
+      description: "Paiement via MTN MoMo, Moov Money ou Celtiis Cash. Les fonds sont sécurisés jusqu'à la finalisation constatée de la prestation.",
     },
     {
-      icon: Clock,
-      title: 'Disponible 7j/7, urgences 24h/24',
-      description: "Fuite d'eau, panne électrique, serrure bloquée... des artisans d'astreinte répondent même la nuit et les week-ends.",
-      accent: 'bg-gradient-to-br from-[#FD6D00] to-amber-500',
+      icon: Headset,
+      title: 'Assistance client dédiée au Bénin',
+      description: "Notre équipe locale de régulation et de support vous accompagne par appel ou WhatsApp pour suivre vos interventions.",
     },
   ]
 
-  // ⚠️ Mettez à jour ces chiffres avec vos vraies données dans siteConfig.js
+  // ⚠️ Chiffres indicatifs de la plateforme
   const stats = [
-    { value: '—',    label: 'Artisans actifs',          icon: Users },
-    { value: '—',    label: 'Interventions réalisées',   icon: TrendingUp },
-    { value: '—',    label: 'Note moyenne client',       icon: Star },
-    { value: '7j/7', label: 'Disponibilité',             icon: Clock },
+    { value: '—',    label: 'Artisans certifiés',         icon: Users2 },
+    { value: '—',    label: 'Interventions suivies',      icon: CheckCircle2 },
+    { value: '—',    label: 'Indice de satisfaction',     icon: Sparkles },
+    { value: '7j/7', label: 'Disponibilité du service',   icon: CalendarClock },
   ]
 
   return (
