@@ -78,7 +78,7 @@ export default function DashboardLayout() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
-        <img src={logo8Img} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
+        <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
         <div className="text-xs font-bold text-slate-300">Chargement de votre espace GoRéparr...</div>
       </div>
     )
