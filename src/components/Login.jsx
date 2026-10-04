@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Mail, Lock, ArrowRight, User, Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Mail, Lock, ArrowRight, ArrowLeft, User, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/logo sans bg.png'
@@ -73,11 +73,24 @@ export default function Login() {
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
 
           <div className="relative z-10">
+            {/* Top Navigation Row: Back Button */}
+            <div className="mb-4">
+              <Link 
+                to="/" 
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors group px-3 py-1.5 rounded-xl hover:bg-slate-100/80 -ml-2"
+              >
+                <ArrowLeft className="w-4 h-4 text-slate-400 group-hover:-translate-x-0.5 group-hover:text-slate-800 transition-all" />
+                <span>Retour à l'accueil</span>
+              </Link>
+            </div>
+
             {/* Header */}
             <div className="text-center mb-8">
-              <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain mx-auto mb-4" />
-              <h1 className="text-3xl font-bold text-[#1E3A5F] mb-2">Connexion</h1>
-              <p className="text-gray-600">Connectez-vous à votre compte GoRéparr</p>
+              <Link to="/" className="inline-block">
+                <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain mx-auto mb-4 hover:scale-105 transition-transform" />
+              </Link>
+              <h1 className="text-3xl font-bold text-[#1E3A5F] mb-2 font-heading">Connexion</h1>
+              <p className="text-gray-600 text-sm">Connectez-vous à votre compte GoRéparr</p>
             </div>
 
             {/* Form */}
