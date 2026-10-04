@@ -70,6 +70,7 @@ import OfflineBanner from '@/components/ui/OfflineBanner'
 import SplashScreen from '@/components/ui/SplashScreen'
 import BirthDateModal from '@/components/ui/BirthDateModal'
 import ScrollToTop from '@/components/ScrollToTop'
+import AppLoader from '@/components/ui/AppLoader'
 
 function LandingPage() {
   return (
@@ -93,10 +94,7 @@ function App() {
       <BirthDateModal />
       <Router>
         <Suspense fallback={
-          <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
-            <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />
-            <div className="text-xs font-bold text-slate-300">Chargement de GoRéparr...</div>
-          </div>
+          <AppLoader />
         }>
           <Routes>
             <Route path="/" element={<LandingPage />} />
