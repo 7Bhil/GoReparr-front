@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext'
 import { api, getToken } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
+import AppLoader from '@/components/ui/AppLoader'
 
 export default function FinanceLayout() {
   const location = useLocation()
@@ -69,10 +70,7 @@ export default function FinanceLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0E3864] flex flex-col items-center justify-center p-6 text-white font-sans">
-        <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain animate-pulse mb-4" />
-        <div className="text-xs font-bold text-slate-300">Vérification de la session Direction Financière...</div>
-      </div>
+      <AppLoader message="Vérification de la session Direction Financière..." />
     )
   }
 
