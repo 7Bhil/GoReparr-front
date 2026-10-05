@@ -55,7 +55,7 @@ export default function DashboardOrders() {
             id: o.artisan.id,
             name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
             specialty: o.artisan.trade || 'Spécialiste Certifié',
-            phone: o.artisan.whatsapp_number || '+229 97 00 00 00',
+            phone: o.artisan.whatsapp_number || '+229 01 46 04 64 06',
             rating: o.artisan.rating || 5.0,
             avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
           } : null,
