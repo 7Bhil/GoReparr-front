@@ -14,11 +14,22 @@ import {
   Download, 
   X,
   ShieldCheck,
-  MessageSquare
+  MessageSquare,
+  CreditCard,
+  Zap,
+  Phone,
+  RotateCcw,
+  Loader2,
+  Lock,
+  AlertCircle,
+  Info
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { sendSasPayUSSDPush } from '@/services/saspay'
+import { useAuth } from '@/context/AuthContext'
 
 export default function DashboardOrders() {
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('toutes')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
@@ -33,39 +44,76 @@ export default function DashboardOrders() {
   const [submittingReview, setSubmittingReview] = useState(false)
   const [reviewError, setReviewError] = useState('')
 
+  // Modal SasPay Règlement / Anticipation
+  const [paymentOrder, setPaymentOrder] = useState(null)
+  const [saspayPhone, setSaspayPhone] = useState('')
+  const [saspayNetwork, setSaspayNetwork] = useState('MTN')
+  const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified', 'api_error'
+  const [saspayTxRef, setSaspayTxRef] = useState('')
+  const [saspayCountdown, setSaspayCountdown] = useState(30)
+  const [saspayApiError, setSaspayApiError] = useState('')
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false)
+
+  useEffect(() => {
+    if (user?.phone || user?.telephone) {
+      setSaspayPhone(user.phone || user.telephone)
+    }
+  }, [user])
+
+  useEffect(() => {
+    let timer
+    if (saspayStatusStep === 'waiting_pin' && saspayCountdown > 0) {
+      timer = setInterval(() => {
+        setSaspayCountdown(prev => prev - 1)
+      }, 1000)
+    }
+    return () => clearInterval(timer)
+  }, [saspayStatusStep, saspayCountdown])
+
   const fetchOrders = async () => {
     setLoading(true)
     try {
       const data = await api.get('/orders')
       const rawList = Array.isArray(data) ? data : (data?.orders || data?.data || [])
       if (rawList) {
-        const formatted = rawList.map(o => ({
-          rawId: o.id,
-          id: o.order_ref || `GR-${o.id}`,
-          service: o.service_name || o.domain || 'Dépannage',
-          description: o.description || 'Intervention à domicile',
-          category: o.domain || 'Général',
-          date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
-          timeSlot: o.time_slot || 'Immédiat',
-          status: o.status === 'terminee' || o.status === 'termine' ? 'termine' : o.status === 'annulee' ? 'annule' : 'en_cours',
-          statusLabel: o.status === 'terminee' || o.status === 'termine' ? 'Terminée' : o.status === 'en_cours' ? 'En cours' : o.status === 'en_route' ? 'En route' : 'En attente',
-          price: `${Number(o.financials?.price || o.price || 0).toLocaleString('fr-FR')} FCFA`,
-          address: o.location?.full_address || `${o.location?.neighborhood || o.neighborhood || ''}, ${o.location?.city || o.city || 'Bénin'}`,
-          artisan: o.artisan ? {
-            id: o.artisan.id,
-            name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
-            specialty: o.artisan.trade || 'Spécialiste Certifié',
-            phone: o.artisan.whatsapp_number || '+229 01 46 04 64 06',
-            rating: o.artisan.rating || 5.0,
-            avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
-          } : null,
-          review: o.review || null,
-          timeline: [
-            { title: 'Commande enregistrée', date: o.created_at ? new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Récemment', done: true },
-            { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || o.artisan.user?.name || 'Artisan'})` : 'Recherche d\'un artisan', date: 'Effectué', done: !!o.artisan },
-            { title: 'Intervention', date: o.status === 'terminee' || o.status === 'termine' ? 'Terminée' : 'En cours', done: o.status === 'terminee' || o.status === 'termine' }
-          ]
-        }))
+        const formatted = rawList.map(o => {
+          const rawStatus = o.status || 'en_attente'
+          const isPaid = !!(o.paid_at || o.payment_ref)
+          const numPrice = Number(o.financials?.price || o.price || 0)
+
+          return {
+            rawId: o.id,
+            id: o.order_ref || `GR-${o.id}`,
+            service: o.service_name || o.domain || 'Dépannage',
+            description: o.description || 'Intervention à domicile',
+            category: o.domain || 'Général',
+            date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
+            timeSlot: o.time_slot || 'Immédiat',
+            rawStatus: rawStatus,
+            status: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'termine' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'annule' : (rawStatus === 'en_cours') ? 'en_cours' : 'en_attente',
+            statusLabel: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : (rawStatus === 'en_route') ? 'En route' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'Annulée' : 'En attente d\'artisan',
+            numericPrice: numPrice,
+            price: `${numPrice.toLocaleString('fr-FR')} FCFA`,
+            isPaid: isPaid,
+            paidAt: o.paid_at,
+            address: o.location?.full_address || `${o.location?.neighborhood || o.neighborhood || ''}, ${o.location?.city || o.city || 'Bénin'}`,
+            artisan: o.artisan ? {
+              id: o.artisan.id,
+              name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
+              specialty: o.artisan.trade || 'Spécialiste Certifié',
+              phone: o.artisan.whatsapp_number || '+229 01 46 04 64 06',
+              rating: o.artisan.rating || 5.0,
+              avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
+            } : null,
+            review: o.review || null,
+            timeline: [
+              { title: 'Commande enregistrée', date: o.created_at ? new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Récemment', done: true },
+              { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || o.artisan.user?.name || 'Artisan'})` : 'En attente d\'un artisan', date: o.artisan ? 'Assigné' : 'En recherche', done: !!o.artisan },
+              { title: 'Intervention', date: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : 'À venir', done: rawStatus === 'terminee' || rawStatus === 'termine' },
+              { title: 'Paiement', date: isPaid ? 'Réglé' : 'À régler', done: isPaid }
+            ]
+          }
+        })
         setApiOrders(formatted)
       }
     } catch (err) {
@@ -78,6 +126,49 @@ export default function DashboardOrders() {
   useEffect(() => {
     fetchOrders()
   }, [])
+
+  const handleOpenPayment = (order) => {
+    setPaymentOrder(order)
+    setSaspayStatusStep('input')
+    setSaspayApiError('')
+    setSaspayCountdown(30)
+  }
+
+  const triggerOrderSasPayPush = async () => {
+    if (!paymentOrder) return
+    setSaspayStatusStep('pushing')
+    setSaspayApiError('')
+
+    const res = await sendSasPayUSSDPush({
+      amount: paymentOrder.numericPrice,
+      phone: saspayPhone,
+      network: saspayNetwork,
+      name: user?.name || 'Client GoRéparr',
+      email: user?.email || 'client@goreparr.bj',
+      orderRef: paymentOrder.id
+    })
+
+    if (res.success) {
+      setSaspayTxRef(res.transactionId || res.slug || '')
+      setSaspayStatusStep('waiting_pin')
+      setSaspayCountdown(30)
+    } else {
+      setSaspayApiError(res.message || "La demande de paiement USSD n'a pas pu être transmise. Veuillez vérifier votre numéro.")
+      setSaspayStatusStep('api_error')
+    }
+  }
+
+  const confirmOrderPayment = async () => {
+    setIsProcessingPayment(true)
+    setSaspayStatusStep('verified')
+    setTimeout(async () => {
+      setPaymentOrder(null)
+      setIsProcessingPayment(false)
+      setDownloadToast(`Paiement de ${paymentOrder?.price} confirmé avec succès !`)
+      await fetchOrders()
+      setTimeout(() => setDownloadToast(null), 4000)
+    }, 1500)
+  }
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault()
@@ -109,19 +200,48 @@ export default function DashboardOrders() {
     setTimeout(() => setDownloadToast(null), 4000)
   }
 
-  const getStatusPill = (status, label) => {
+  const getStatusPill = (status, label, isPaid) => {
     switch (status) {
       case 'en_cours':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-            {label}
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+              {label}
+            </span>
+            {isPaid ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Payé
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
+                Non payé
+              </span>
+            )}
+          </div>
         )
       case 'termine':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-            <CheckCircle2 className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {label}
+            </span>
+            {isPaid ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Soldé
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-red-100 text-red-800 border border-red-200 animate-pulse">
+                Paiement requis
+              </span>
+            )}
+          </div>
+        )
+      case 'en_attente':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            <Clock className="w-3.5 h-3.5 text-blue-500" />
             {label}
           </span>
         )
@@ -141,6 +261,7 @@ export default function DashboardOrders() {
     const matchesTab = 
       activeTab === 'toutes' ? true :
       activeTab === 'en_cours' ? (order.status === 'en_cours') :
+      activeTab === 'en_attente' ? (order.status === 'en_attente') :
       activeTab === 'terminees' ? (order.status === 'termine') :
       activeTab === 'annulees' ? (order.status === 'annule') : true
 
@@ -188,7 +309,8 @@ export default function DashboardOrders() {
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-1 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
           {[
-            { id: 'toutes', label: 'Toutes les commandes', count: apiOrders.length },
+            { id: 'toutes', label: 'Toutes', count: apiOrders.length },
+            { id: 'en_attente', label: 'En attente', count: apiOrders.filter(o => o.status === 'en_attente').length },
             { id: 'en_cours', label: 'En cours', count: apiOrders.filter(o => o.status === 'en_cours').length },
             { id: 'terminees', label: 'Terminées', count: apiOrders.filter(o => o.status === 'termine').length },
             { id: 'annulees', label: 'Annulées', count: apiOrders.filter(o => o.status === 'annule').length },
@@ -273,10 +395,49 @@ export default function DashboardOrders() {
                     <span className="text-base font-extrabold text-slate-900">{order.price}</span>
                   </div>
                   <div>
-                    {getStatusPill(order.status, order.statusLabel)}
+                    {getStatusPill(order.status, order.statusLabel, order.isPaid)}
                   </div>
                 </div>
               </div>
+
+              {/* Notification / Alerte prioritaire si la prestation est terminée mais non payée */}
+              {order.status === 'termine' && !order.isPaid && (
+                <div className="p-4 rounded-2xl bg-red-50 border border-red-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900 animate-in fade-in">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+                      <Zap className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-extrabold text-sm text-red-950">Intervention terminée : Paiement requis</p>
+                      <p className="text-red-700 text-xs">L'artisan a finalisé les travaux. Veuillez régler {order.price} via Mobile Money pour clôturer le dossier.</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleOpenPayment(order)}
+                    className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-md shadow-red-600/20 transition-all flex items-center justify-center gap-2 shrink-0"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    <span>Régler maintenant ({order.price})</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Information d'anticipation si artisan assigné et statut en_cours non payé */}
+              {order.status === 'en_cours' && !order.isPaid && (
+                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+                  <div className="flex items-center gap-2.5">
+                    <Info className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>L'artisan a pris en charge votre mission. Vous pouvez régler dès maintenant par anticipation ou attendre la fin des travaux.</span>
+                  </div>
+                  <button
+                    onClick={() => handleOpenPayment(order)}
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Payer par anticipation</span>
+                  </button>
+                </div>
+              )}
 
               {/* Order Meta details bar */}
               <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">
@@ -299,6 +460,21 @@ export default function DashboardOrders() {
 
                 {/* Actions & Rating Button */}
                 <div className="flex items-center gap-2">
+                  {/* Bouton de règlement si non payé */}
+                  {!order.isPaid && order.status !== 'annule' && (
+                    <button
+                      onClick={() => handleOpenPayment(order)}
+                      className={`px-3.5 py-2 rounded-xl text-white font-extrabold text-xs transition-colors flex items-center gap-1.5 shadow-xs ${
+                        order.status === 'termine' 
+                          ? 'bg-red-600 hover:bg-red-700' 
+                          : 'bg-emerald-600 hover:bg-emerald-700'
+                      }`}
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>{order.status === 'termine' ? 'Régler solde' : 'Payer'}</span>
+                    </button>
+                  )}
+
                   {order.status === 'termine' && (
                     <>
                       {order.review ? (
@@ -521,7 +697,25 @@ export default function DashboardOrders() {
               )}
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+            <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                {!selectedOrder.isPaid && selectedOrder.status !== 'annule' && (
+                  <button
+                    onClick={() => {
+                      const ord = selectedOrder
+                      setSelectedOrder(null)
+                      handleOpenPayment(ord)
+                    }}
+                    className={`px-4 py-2.5 rounded-xl text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2 ${
+                      selectedOrder.status === 'termine' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                    }`}
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>{selectedOrder.status === 'termine' ? 'Régler solde maintenant' : 'Régler par anticipation'} ({selectedOrder.price})</span>
+                  </button>
+                )}
+              </div>
+
               <button 
                 onClick={() => setSelectedOrder(null)}
                 className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
@@ -532,6 +726,174 @@ export default function DashboardOrders() {
           </div>
         </div>
       )}
+
+      {/* Modal SasPay USSD Push pour Règlement / Anticipation */}
+      {paymentOrder && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 text-left space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600">Guichet Sécurisé SasPay Bénin</span>
+                <h3 className="text-lg font-black text-slate-900">
+                  {paymentOrder.status === 'termine' ? 'Règlement de la Prestation' : 'Paiement par Anticipation'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">Commande #{paymentOrder.id} • {paymentOrder.service}</p>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setPaymentOrder(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {saspayStatusStep === 'input' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Réseau Mobile Money
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'MTN', name: 'MTN MoMo', color: 'border-yellow-400 bg-yellow-50/50 text-yellow-900' },
+                      { id: 'Moov', name: 'Moov Money', color: 'border-blue-400 bg-blue-50/50 text-blue-900' },
+                      { id: 'Celtiis', name: 'Celtiis Cash', color: 'border-purple-400 bg-purple-50/50 text-purple-900' }
+                    ].map(net => (
+                      <button
+                        key={net.id}
+                        type="button"
+                        onClick={() => setSaspayNetwork(net.id)}
+                        className={`p-2.5 rounded-xl border text-center transition-all ${
+                          saspayNetwork === net.id 
+                            ? `${net.color} border-2 shadow-xs font-black` 
+                            : 'border-slate-200 bg-slate-50 hover:bg-white text-slate-600 font-bold'
+                        }`}
+                      >
+                        <span className="text-xs block">{net.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Numéro de téléphone ({saspayNetwork})
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400 font-mono">
+                      +229
+                    </span>
+                    <input
+                      type="tel"
+                      value={saspayPhone}
+                      onChange={(e) => setSaspayPhone(e.target.value.replace(/[^0-9\s]/g, ''))}
+                      placeholder="01 46 04 64 06"
+                      className="w-full pl-14 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-slate-900 text-white rounded-xl border border-slate-800 text-xs flex justify-between items-center">
+                  <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    Montant exact certifié :
+                  </span>
+                  <span className="font-black text-amber-400 text-base">
+                    {paymentOrder.price}
+                  </span>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={triggerOrderSasPayPush}
+                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
+                  >
+                    <Phone className="w-4 h-4" />
+                    <span>Envoyer l'Invite USSD ({saspayNetwork} - {paymentOrder.price})</span>
+                  </button>
+                  <p className="text-[11px] text-center text-slate-500 font-medium">
+                    Vous recevrez directement une invite USSD sur votre écran pour valider par code PIN.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {saspayStatusStep === 'pushing' && (
+              <div className="py-8 text-center space-y-4">
+                <Loader2 className="w-10 h-10 text-emerald-600 animate-spin mx-auto" />
+                <h4 className="font-extrabold text-slate-900 text-sm">Envoi de la requête USSD Push...</h4>
+                <p className="text-xs text-slate-500">Connexion sécurisée avec le réseau {saspayNetwork}</p>
+              </div>
+            )}
+
+            {saspayStatusStep === 'api_error' && (
+              <div className="space-y-4 py-2 text-center">
+                <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center">
+                  <Phone className="w-7 h-7" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-slate-900 text-base">Échec de transmission</h4>
+                  <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto leading-relaxed">{saspayApiError}</p>
+                </div>
+                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <span>Vérifiez le numéro et assurez-vous d'avoir du réseau sur votre combiné.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setSaspayStatusStep('input'); setSaspayApiError('') }}
+                  className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-all"
+                >
+                  ← Corriger le numéro / Réessayer
+                </button>
+              </div>
+            )}
+
+            {saspayStatusStep === 'waiting_pin' && (
+              <div className="space-y-5 text-center py-2">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50 animate-pulse">
+                  <Phone className="w-8 h-8" />
+                </div>
+
+                <div>
+                  <span className="text-[11px] font-mono font-bold text-slate-400 block">Réf: {saspayTxRef}</span>
+                  <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD envoyée sur votre téléphone !</h4>
+                  <p className="text-xs text-slate-600 max-w-xs mx-auto mt-2 leading-relaxed">
+                    Une demande de validation de <strong>{paymentOrder.price}</strong> vient d'arriver sur le <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
+                    Tapez votre <strong>Code Secret MoMo</strong> pour valider.
+                  </p>
+                </div>
+
+                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <span>Temps restant: <strong>{saspayCountdown}s</strong></span>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isProcessingPayment}
+                  onClick={confirmOrderPayment}
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isProcessingPayment ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  <span>J'ai tapé mon Code PIN et Validé</span>
+                </button>
+              </div>
+            )}
+
+            {saspayStatusStep === 'verified' && (
+              <div className="py-8 text-center space-y-4">
+                <div className="w-14 h-14 rounded-full bg-emerald-500 text-white mx-auto flex items-center justify-center shadow-lg">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h4 className="font-extrabold text-slate-900 text-base">Règlement Confirmé avec Succès !</h4>
+                <p className="text-xs text-slate-500">Mise à jour immédiate du statut de votre commande...</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
+

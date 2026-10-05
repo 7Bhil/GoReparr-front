@@ -369,13 +369,7 @@ export default function DashboardOrder() {
   const handleCompleteOrder = async (e) => {
     e.preventDefault()
     setValidationError('')
-    if (ENABLE_SASPAY) {
-      setShowSasPayModal(true)
-      setSaspayStatusStep('input')
-    } else {
-      // 🚀 Mode test/désactivé temporairement : validation directe de la commande sans débit
-      await finalizeOrderSubmission()
-    }
+    await finalizeOrderSubmission()
   }
 
   return (
@@ -401,7 +395,7 @@ export default function DashboardOrder() {
               { num: 1, title: '1. Domaine' },
               { num: 2, title: '2. Détails' },
               { num: 3, title: '3. Planning' },
-              { num: 4, title: ENABLE_SASPAY ? '4. Validation SasPay' : '4. Confirmation' }
+              { num: 4, title: '4. Confirmation' }
             ].map(step => (
               <div key={step.num} className="relative">
                 <div className={`h-2 rounded-full mb-2 transition-all ${
@@ -756,9 +750,7 @@ export default function DashboardOrder() {
           <div>
             <h2 className="text-lg font-black text-slate-900 mb-1">Récapitulatif de votre demande</h2>
             <p className="text-xs text-slate-500">
-              {ENABLE_SASPAY 
-                ? 'Vérifiez les détails avant le paiement officiel via la passerelle SasPay Bénin.' 
-                : 'Vérifiez les informations de votre intervention avant de confirmer la demande.'}
+              Vérifiez les informations de votre intervention avant de confirmer la demande. Aucun paiement n'est exigé immédiatement.
             </p>
           </div>
 
@@ -780,42 +772,26 @@ export default function DashboardOrder() {
               <span className="font-bold text-slate-900">{date} à {timeSlot}</span>
             </div>
             <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
-              <span className="font-bold text-slate-700">Montant exact de la prestation :</span>
+              <span className="font-bold text-slate-700">Tarif de l'intervention :</span>
               <span className="font-black text-emerald-600 text-lg">
                 {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA
               </span>
             </div>
           </div>
 
-          {/* SasPay Info Banner (Only when active) */}
-          {ENABLE_SASPAY ? (
-            <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                  <Zap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-900">Passerelle Officielle SasPay Bénin</h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">Paiement Mobile Money USSD Push (MTN, Moov, Celtiis) ou Carte Bancaire</p>
-                </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-emerald-200 text-emerald-900">
-                Paiement Exclusif
+          <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200 flex items-center gap-3 text-xs text-blue-900">
+            <Info className="w-5 h-5 text-blue-600 shrink-0" />
+            <div>
+              <span className="font-bold">Paiement sécurisé après prestation :</span>
+              <span className="text-blue-800 ml-1">
+                L'artisan doit d'abord accepter votre mission. Vous réglerez via Mobile Money (SasPay) une fois les travaux terminés, ou vous pourrez anticiper le règlement dès validation de l'artisan.
               </span>
             </div>
-          ) : (
-            <div className="p-4 rounded-2xl bg-orange-50/80 border border-orange-200 flex items-center gap-3 text-xs text-orange-900">
-              <Info className="w-5 h-5 text-orange-600 shrink-0" />
-              <div>
-                <span className="font-bold">Mode Confirmation Directe Activé :</span>
-                <span className="text-orange-800 ml-1">Votre demande sera immédiatement enregistrée et transmise à un artisan. Le règlement se fera selon les modalités de la mission.</span>
-              </div>
-            </div>
-          )}
+          </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3 text-slate-700 text-xs font-medium">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Garantie 100% Satisfait : Votre demande est garantie par le service qualité GoRéparr.</span>
+            <span>Garantie 100% Satisfait : Votre demande est encadrée par le service qualité GoRéparr.</span>
           </div>
 
           <div className="pt-4 flex items-center justify-between border-t border-slate-100">
@@ -830,26 +806,17 @@ export default function DashboardOrder() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`px-8 py-3.5 rounded-2xl text-white font-black text-xs shadow-lg transition-all flex items-center gap-2 ${
-                ENABLE_SASPAY 
-                  ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25' 
-                  : 'bg-orange-500 hover:bg-orange-600 shadow-orange-500/25'
-              } disabled:opacity-50`}
+              className="px-8 py-3.5 rounded-2xl text-white font-black text-xs shadow-lg transition-all flex items-center gap-2 bg-orange-500 hover:bg-orange-600 shadow-orange-500/25 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>
                   <RotateCcw className="w-4 h-4 animate-spin" />
-                  <span>Enregistrement en cours...</span>
-                </>
-              ) : ENABLE_SASPAY ? (
-                <>
-                  <Zap className="w-4 h-4" />
-                  <span>Valider et Payer avec SasPay ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                  <span>Envoi de votre demande...</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirmer la commande ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                  <span>Confirmer la demande ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
                 </>
               )}
             </button>
@@ -865,10 +832,10 @@ export default function DashboardOrder() {
           </div>
 
           <div>
-            <span className="text-xs font-mono font-bold text-slate-400">Commande #{submittedOrderId}</span>
-            <h2 className="text-2xl font-black text-slate-900 mt-1">Demande confirmée avec succès !</h2>
+            <span className="text-xs font-mono font-bold text-slate-400">Demande #{submittedOrderId}</span>
+            <h2 className="text-2xl font-black text-slate-900 mt-1">Demande transmise aux artisans !</h2>
             <p className="text-sm text-slate-600 max-w-md mx-auto mt-2 leading-relaxed">
-              Un artisan partenaire certifié dans le domaine <strong>{selectedCategory}</strong> est en route vers votre localisation.
+              Votre demande a été diffusée aux artisans qualifiés dans le domaine <strong>{selectedCategory}</strong>. Dès qu'un artisan valide, vous recevrez une confirmation et pourrez suivre son intervention.
             </p>
           </div>
 
@@ -882,7 +849,7 @@ export default function DashboardOrder() {
               <span className="font-bold">{address}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Montant réglé:</span>
+              <span className="text-slate-400">Montant à régler à terme:</span>
               <span className="font-bold text-emerald-600">{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</span>
             </div>
           </div>
