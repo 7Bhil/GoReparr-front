@@ -475,8 +475,8 @@ export default function DashboardOrder() {
                   <Clock className="w-5 h-5 animate-pulse" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Urgence Immédiate (&lt; 20 min)</h4>
-                  <p className="text-xs text-slate-500">Un artisan en patrouille est dépêché en priorité.</p>
+                  <h4 className="font-bold text-slate-900 text-sm">Urgence Immédiate (&lt; 30 min)</h4>
+                  <p className="text-xs text-slate-500">Un artisan en patrouille est notifié en priorité.</p>
                 </div>
               </div>
 
