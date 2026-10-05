@@ -18,6 +18,7 @@ export default function ArtisanRequests() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState(null)
+  const [actionFeedback, setActionFeedback] = useState(null)
 
   const fetchOrders = async () => {
     setLoading(true)
@@ -38,13 +39,29 @@ export default function ArtisanRequests() {
 
   const handleUpdateStatus = async (orderId, newStatus) => {
     setUpdatingId(orderId)
+    setActionFeedback(null)
     try {
       await api.patch(`/orders/${orderId}/status`, { status: newStatus })
+      setActionFeedback({
+        type: 'success',
+        message: newStatus === 'en_cours' 
+          ? 'Mission acceptée avec succès ! Vous êtes assigné à ce dépannage.' 
+          : 'Mission marquée comme terminée. Le client a été invité à solder le paiement.'
+      })
       await fetchOrders()
     } catch (err) {
       console.error('Error updating order status:', err)
+      const errorMsg = err.response?.data?.message || err.message || 'Impossible d\'accepter cette mission.'
+      setActionFeedback({
+        type: 'error',
+        message: errorMsg.includes('déjà été acceptée') 
+          ? 'Cette mission vient d\'être prise en charge par un autre artisan.'
+          : errorMsg
+      })
+      await fetchOrders()
     } finally {
       setUpdatingId(null)
+      setTimeout(() => setActionFeedback(null), 6000)
     }
   }
 
@@ -70,6 +87,22 @@ export default function ArtisanRequests() {
           </p>
         </div>
       </div>
+
+      {/* Action feedback toast / alert */}
+      {actionFeedback && (
+        <div className={`p-4 rounded-2xl flex items-center gap-3 text-xs font-bold animate-in fade-in duration-200 ${
+          actionFeedback.type === 'success' 
+            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
+            : 'bg-red-50 text-red-800 border border-red-200'
+        }`}>
+          {actionFeedback.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          ) : (
+            <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+          )}
+          <span>{actionFeedback.message}</span>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-center gap-4">

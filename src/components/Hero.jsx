@@ -108,7 +108,7 @@ export default function Hero() {
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.1] font-heading">
                 Un problème ? <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FD6D00] via-amber-400 to-[#FD6D00]">
-                  Un artisan chez vous en 20 min.
+                  Un artisan chez vous en 30 min.
                 </span>
               </h1>
 
@@ -256,7 +256,7 @@ export default function Hero() {
               {/* Floating Top Badge: Express Dispatch */}
               <div className="absolute top-5 right-5 bg-slate-900/90 backdrop-blur-xl px-3.5 py-2 rounded-xl border border-slate-700/80 shadow-xl flex items-center gap-2 text-xs font-bold text-white">
                 <Zap className="w-4 h-4 text-amber-400 fill-amber-400/20" />
-                <span>Arrivée &lt; 20 min</span>
+                <span>Arrivée &lt; 30 min</span>
               </div>
 
               {/* Floating Glassmorphic Artisan Info Overlay */}
