@@ -63,7 +63,7 @@ export default function ArtisanEarnings() {
       await api.post('/artisan/payouts', {
         amount: Number(amount),
         provider: network,
-        momo_number: momoNumber || user?.phone || '97000000'
+        momo_number: momoNumber || user?.phone || '0146046406'
       })
       setWithdrawSuccess(true)
       fetchEarnings()

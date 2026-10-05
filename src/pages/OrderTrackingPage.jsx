@@ -24,7 +24,7 @@ export default function OrderTrackingPage() {
       trade: 'Mécanicien Moto',
       rating: 4.8,
       reviewsCount: 230,
-      phone: '+229 97 00 11 22',
+      phone: '+229 01 46 04 64 06',
       vehicle: 'Yamaha Crypton BE 1234',
       avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80'
     },
@@ -122,7 +122,7 @@ export default function OrderTrackingPage() {
                 </button>
               </a>
               <a 
-                href={`https://wa.me/22997001122?text=${encodeURIComponent('Bonjour, je vous contacte au sujet de ma commande GoRéparr #GR-2024-9042')}`}
+                href={`https://wa.me/2290146046406?text=${encodeURIComponent('Bonjour, je vous contacte au sujet de ma commande GoRéparr #GR-2024-9042')}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-1"

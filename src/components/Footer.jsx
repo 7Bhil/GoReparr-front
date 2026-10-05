@@ -84,7 +84,7 @@ export default function Footer() {
                 <div className="bg-slate-800 border border-slate-700 p-2 rounded-lg text-orange-400">
                   <Phone className="w-4 h-4 flex-shrink-0" />
                 </div>
-                <span className="text-slate-300">{siteConfig.contact?.phone || '+229 97 00 00 00'}</span>
+                <span className="text-slate-300">{siteConfig.contact?.phone || '+229 01 46 04 64 06'}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="bg-slate-800 border border-slate-700 p-2 rounded-lg text-orange-400">

@@ -9,7 +9,9 @@ export const siteConfig = {
 
   // Coordonnées de contact
   contact: {
-    phone: "+229 97 00 00 00",
+    phone: "+229 01 46 04 64 06",
+    rawPhone: "+2290146046406",
+    displayPhone: "01 46 04 64 06",
     email: "contact@goreparr.com",
     address: "Porto-Novo, Bénin",
     website: "https://goreparr.com"

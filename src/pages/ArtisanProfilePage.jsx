@@ -39,7 +39,7 @@ export default function ArtisanProfilePage() {
       'Diagnostic'
     ],
     avatarUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80',
-    phone: '+229 97 00 11 22'
+    phone: '+229 01 46 04 64 06'
   }
 
   useEffect(() => {

@@ -25,7 +25,7 @@ describe('Passerelle de Paiement SasPay Integration Unit Tests', () => {
     const res = await initializeSasPayPayment({
       amount: 15000,
       orderRef: 'GR-2026-8899',
-      customerPhone: '+229 97 00 11 22',
+      customerPhone: '+229 01 46 04 64 06',
       customerName: 'Client Porto-Novo'
     })
 
