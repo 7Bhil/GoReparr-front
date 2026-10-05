@@ -109,7 +109,7 @@ export default function ArtisanRequests() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-mono font-bold text-slate-400">#{req.order_ref || req.id}</span>
-                      {req.urgency === 'urgent' && (
+                      {String(req.urgency).toLowerCase() === 'urgent' && (
                         <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold flex items-center gap-1">
                           <Zap className="w-3 h-3 fill-red-500" /> Dépannage Urgent
                         </span>

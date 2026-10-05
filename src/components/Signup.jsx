@@ -4,10 +4,12 @@ import { beninData } from '@/data/benin'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/logo sans bg.png'
+import TermsModal from '@/components/ui/TermsModal'
 
 export default function Signup() {
   const [step, setStep] = useState(1)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [showTerms, setShowTerms] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const navigate = useNavigate()
@@ -182,6 +184,11 @@ export default function Signup() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
+      <TermsModal
+        open={showTerms}
+        onClose={() => setShowTerms(false)}
+        onAccept={() => { setFormData(prev => ({ ...prev, acceptTerms: true })); setErrors(prev => ({ ...prev, acceptTerms: '' })) }}
+      />
       <div className="w-full max-w-lg">
         {/* Back Button */}
         <div className="mb-4">
@@ -706,7 +713,7 @@ export default function Signup() {
                         }`}
                       />
                       <span className="text-xs sm:text-sm text-gray-600 select-none leading-relaxed">
-                        J'ai lu et j'accepte les <a href="#conditions" className="text-[#F97316] font-semibold hover:underline">conditions générales d'utilisation</a> et la politique de confidentialité de GoRéparr *
+                        J'ai lu et j'accepte les <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowTerms(true) }} className="text-[#F97316] font-semibold hover:underline">conditions générales d'utilisation</button> et la politique de confidentialité de GoRéparr *
                       </span>
                     </label>
                     {errors.acceptTerms && (

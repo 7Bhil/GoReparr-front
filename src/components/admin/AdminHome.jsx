@@ -203,7 +203,7 @@ export default function AdminHome() {
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-xs text-slate-900">{order.order_ref || `GR-${order.id}`}</span>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          order.urgency === 'urgent' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
+                          String(order.urgency).toLowerCase() === 'urgent' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
                         }`}>
                           {order.urgency || 'Normal'}
                         </span>

@@ -41,8 +41,8 @@ export default function DashboardOrder() {
   // Step state: 1 (Category & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
   const [currentStep, setCurrentStep] = useState(1)
 
-  // 🔹 Interrupteur temporaire SasPay : mettre à true pour réactiver le paiement réel
-  const ENABLE_SASPAY = false
+  // Paiement SasPay actif
+  const ENABLE_SASPAY = true
 
   // Form states
   const preselectedService = searchParams.get('service') || ''
@@ -73,7 +73,7 @@ export default function DashboardOrder() {
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
   
-  const [date, setDate] = useState('2026-08-29')
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -331,7 +331,7 @@ export default function DashboardOrder() {
         if (coords.lat) payload.append('latitude', coords.lat)
         if (coords.lng) payload.append('longitude', coords.lng)
         payload.append('price', realAmount)
-        payload.append('urgency', urgency === 'urgente' ? 'urgent' : 'normal')
+        payload.append('urgency', urgency === 'urgente' ? 'Urgent' : 'Normal')
         payload.append('scheduled_date', date)
         payload.append('time_slot', timeSlot)
         payload.append('photo', photoFile)
@@ -346,7 +346,7 @@ export default function DashboardOrder() {
           latitude: coords.lat,
           longitude: coords.lng,
           price: realAmount,
-          urgency: urgency === 'urgente' ? 'urgent' : 'normal',
+          urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
           scheduled_date: date,
           time_slot: timeSlot
         }
@@ -354,11 +354,17 @@ export default function DashboardOrder() {
 
       const data = await api.post('/orders', payload)
       if (data.order?.order_ref) orderRef = data.order.order_ref
-    } catch (e) {
-      console.log('API call fallback for local order:', e.message)
-    } finally {
       setSubmittedOrderId(orderRef)
       setCurrentStep(5)
+    } catch (e) {
+      // Ne jamais afficher un faux succès : la commande n'a pas été enregistrée
+      const detail = e?.errors ? Object.values(e.errors).flat().join(' ') : ''
+      setValidationError(
+        `Votre commande n'a pas pu être enregistrée. ${detail || e.message || ''} ` +
+        (ENABLE_SASPAY ? 'Si un paiement a été débité, contactez le support avec votre référence de transaction.' : 'Veuillez réessayer.')
+      )
+      setCurrentStep(4)
+    } finally {
       setIsSubmitting(false)
     }
   }
