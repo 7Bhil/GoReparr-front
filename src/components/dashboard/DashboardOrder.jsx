@@ -293,9 +293,6 @@ export default function DashboardOrder() {
 
     if (res.success) {
       setSaspayTxRef(res.transactionId || res.slug || '')
-      if (res.checkoutUrl && !res.checkoutUrl.includes('link.saspay.me')) {
-        window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer')
-      }
       setSaspayStatusStep('waiting_pin')
       setSaspayCountdown(30)
     } else {
