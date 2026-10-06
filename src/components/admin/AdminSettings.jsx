@@ -129,6 +129,142 @@ export default function AdminSettings() {
 
       </form>
 
+      {/* Security & Admin Password Update */}
+      <AdminPasswordSection />
+
+    </div>
+  )
+}
+
+function AdminPasswordSection() {
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [isUpdating, setIsUpdating] = useState(false)
+  const [successMsg, setSuccessMsg] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault()
+    setErrorMsg('')
+    setSuccessMsg('')
+
+    if (newPassword.length < 8) {
+      setErrorMsg('Le nouveau mot de passe doit comporter au moins 8 caractères.')
+      return
+    }
+
+    if (newPassword !== confirmPassword) {
+      setErrorMsg('La confirmation du mot de passe ne correspond pas.')
+      return
+    }
+
+    setIsUpdating(true)
+    try {
+      const res = await api.put('/auth/password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+        new_password_confirmation: confirmPassword
+      })
+
+      if (res?.success) {
+        setSuccessMsg(res.message || 'Votre mot de passe a été mis à jour avec succès.')
+        setCurrentPassword('')
+        setNewPassword('')
+        setConfirmPassword('')
+        setTimeout(() => setSuccessMsg(''), 4000)
+      } else {
+        setErrorMsg(res?.message || 'Erreur lors du changement de mot de passe.')
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Impossible de modifier le mot de passe. Vérifiez votre mot de passe actuel.')
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
+  return (
+    <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+      <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+        <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold">
+          <Lock className="w-4 h-4" />
+        </div>
+        <div>
+          <h2 className="text-base font-extrabold text-slate-900">Sécurité & Mot de Passe Administrateur</h2>
+          <p className="text-xs text-slate-500">Mettez à jour le mot de passe de votre compte Super-Admin</p>
+        </div>
+      </div>
+
+      {successMsg && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-red-500" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <form onSubmit={handlePasswordSubmit} className="space-y-4 pt-2">
+        <div>
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            Mot de passe actuel <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Entrez votre mot de passe actuel"
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Nouveau mot de passe <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 8 caractères"
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Confirmer le nouveau mot de passe <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Répétez le nouveau mot de passe"
+              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 flex justify-end">
+          <button
+            type="submit"
+            disabled={isUpdating}
+            className="px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>{isUpdating ? 'Mise à jour en cours...' : 'Modifier mon mot de passe'}</span>
+          </button>
+        </div>
+      </form>
     </div>
   )
 }
