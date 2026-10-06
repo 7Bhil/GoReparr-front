@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { 
   Wrench, 
@@ -27,7 +27,8 @@ import {
   Lock,
   Info,
   Compass,
-  RotateCcw
+  RotateCcw,
+  ExternalLink
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
@@ -70,6 +71,7 @@ export default function DashboardOrder() {
   const [saspayNetwork, setSaspayNetwork] = useState('MTN') // MTN, Moov, Celtis
   const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified', 'api_error'
   const [saspayTxRef, setSaspayTxRef] = useState('')
+  const [saspayCheckoutUrl, setSaspayCheckoutUrl] = useState('')
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
   
@@ -276,28 +278,37 @@ export default function DashboardOrder() {
     setCurrentStep(4)
   }
 
+  const isPushingRef = useRef(false)
+
   const triggerSasPayPush = async () => {
+    if (isPushingRef.current || saspayStatusStep === 'pushing') return
+    isPushingRef.current = true
     setSaspayStatusStep('pushing')
     setSaspayApiError('')
 
-    const realAmount = getCategoryNumericPrice()
+    try {
+      const realAmount = getCategoryNumericPrice()
 
-    const res = await sendSasPayUSSDPush({
-      amount: realAmount,
-      phone: saspayPhone,
-      network: saspayNetwork,
-      name: user?.name || 'Client GoRéparr',
-      email: user?.email || 'client@goreparr.bj',
-      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    })
+      const res = await sendSasPayUSSDPush({
+        amount: realAmount,
+        phone: saspayPhone,
+        network: saspayNetwork,
+        name: user?.name || 'Client GoRéparr',
+        email: user?.email || 'client@goreparr.bj',
+        orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
+      })
 
-    if (res.success) {
-      setSaspayTxRef(res.transactionId || res.slug || '')
-      setSaspayStatusStep('waiting_pin')
-      setSaspayCountdown(30)
-    } else {
-      setSaspayApiError(res.message || "La demande de paiement USSD n'a pas pu être transmise. Veuillez vérifier votre numéro.")
-      setSaspayStatusStep('api_error')
+      if (res.success) {
+        setSaspayTxRef(res.transactionId || res.slug || '')
+        setSaspayCheckoutUrl(res.checkoutUrl || '')
+        setSaspayStatusStep('waiting_pin')
+        setSaspayCountdown(45)
+      } else {
+        setSaspayApiError(res.message || "La demande de paiement USSD n'a pas pu être transmise. Veuillez vérifier votre numéro.")
+        setSaspayStatusStep('api_error')
+      }
+    } finally {
+      isPushingRef.current = false
     }
   }
 
@@ -950,14 +961,24 @@ export default function DashboardOrder() {
                 <div className="space-y-2">
                   <button
                     type="button"
+                    disabled={saspayStatusStep === 'pushing'}
                     onClick={triggerSasPayPush}
-                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
                   >
-                    <Phone className="w-4 h-4" />
-                    <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                    {saspayStatusStep === 'pushing' ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Transmission de l'invite USSD en cours...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Phone className="w-4 h-4" />
+                        <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                      </>
+                    )}
                   </button>
-                  <p className="text-[11px] text-center text-slate-500 font-medium">
-                    Montant fixe garanti : vous recevrez une invitation officielle sur votre téléphone pour valider avec votre code secret.
+                  <p className="text-[11px] text-center text-slate-500 font-medium leading-relaxed">
+                    Montant exact garanti : exactement <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> sera retiré de votre compte. Zéro frais supplémentaire : les frais SasPay sont entièrement pris en charge par GoRéparr.
                   </p>
                 </div>
               </div>
@@ -997,22 +1018,52 @@ export default function DashboardOrder() {
             )}
 
             {saspayStatusStep === 'waiting_pin' && (
-              <div className="space-y-5 text-center py-2">
+              <div className="space-y-4 text-center py-2">
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50 animate-pulse">
                   <Phone className="w-8 h-8" />
                 </div>
 
                 <div>
                   <span className="text-[11px] font-mono font-bold text-slate-400 block">Réf: {saspayTxRef}</span>
-                  <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD envoyée sur votre Téléphone !</h4>
-                  <p className="text-xs text-slate-600 max-w-xs mx-auto mt-2 leading-relaxed">
-                    Une demande de confirmation de <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> vient de s'afficher sur votre téléphone <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
-                    Saisissez votre <strong>Code Secret MoMo</strong> pour valider le montant.
+                  <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD transmise sur votre Téléphone !</h4>
+                  <p className="text-xs text-slate-600 max-w-xs mx-auto mt-1 leading-relaxed">
+                    Une demande de confirmation de <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> a été envoyée vers le <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
                   </p>
                 </div>
 
-                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-xs font-semibold">
-                  <span>Temps restant pour taper votre code secret: <strong>{saspayCountdown}s</strong></span>
+                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <span>Temps de réponse estimé: <strong>{saspayCountdown}s</strong></span>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-left text-xs space-y-2">
+                  <div className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Invite non reçue sur votre écran ?</span>
+                  </div>
+                  <ul className="text-slate-600 space-y-1 pl-4 list-disc text-[11px] leading-relaxed">
+                    {saspayNetwork.toLowerCase().includes('moov') && (
+                      <li>Moov Money : Composez <strong>*133#</strong> (ou <strong>*133*5#</strong>) pour valider la transaction en attente.</li>
+                    )}
+                    {saspayNetwork.toLowerCase().includes('mtn') && (
+                      <li>MTN MoMo : Composez <strong>*124#</strong> / <strong>*138#</strong> ou ouvrez l'application <strong>MTN MoMo</strong> pour valider.</li>
+                    )}
+                    {saspayNetwork.toLowerCase().includes('celt') && (
+                      <li>Celtiis Cash : Composez <strong>*888#</strong> pour valider la transaction en attente.</li>
+                    )}
+                  </ul>
+                  {saspayCheckoutUrl && (
+                    <div className="pt-1.5 text-center">
+                      <a
+                        href={saspayCheckoutUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm transition-all"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Valider via le Guichet Web Secours</span>
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 <button
