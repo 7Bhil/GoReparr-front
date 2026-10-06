@@ -138,7 +138,7 @@ export default function DashboardOrders() {
 
   const isPushingRef = useRef(false)
 
-  const triggerOrderSasPayPush = async () => {
+  const triggerOrderSasPayPush = async (forceRetry = false) => {
     if (!paymentOrder || isPushingRef.current || saspayStatusStep === 'pushing') return
     isPushingRef.current = true
     setSaspayStatusStep('pushing')
@@ -151,7 +151,8 @@ export default function DashboardOrders() {
         network: saspayNetwork,
         name: user?.name || 'Client GoRéparr',
         email: user?.email || 'client@goreparr.bj',
-        orderRef: paymentOrder.id
+        orderRef: paymentOrder.id,
+        force_retry: forceRetry
       })
 
       if (res.success) {

@@ -280,7 +280,7 @@ export default function DashboardOrder() {
 
   const isPushingRef = useRef(false)
 
-  const triggerSasPayPush = async () => {
+  const triggerSasPayPush = async (forceRetry = false) => {
     if (isPushingRef.current || saspayStatusStep === 'pushing') return
     isPushingRef.current = true
     setSaspayStatusStep('pushing')
@@ -295,7 +295,8 @@ export default function DashboardOrder() {
         network: saspayNetwork,
         name: user?.name || 'Client GoRéparr',
         email: user?.email || 'client@goreparr.bj',
-        orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
+        orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        force_retry: forceRetry
       })
 
       if (res.success) {
