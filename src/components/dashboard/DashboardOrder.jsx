@@ -940,7 +940,7 @@ export default function DashboardOrder() {
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirmer la demande ({getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                  <span>Confirmer la demande ({getServicePrice().toLocaleString('fr-FR')} FCFA)</span>
                 </>
               )}
             </button>
@@ -959,14 +959,14 @@ export default function DashboardOrder() {
             <span className="text-xs font-mono font-bold text-slate-400">Demande #{submittedOrderId}</span>
             <h2 className="text-2xl font-black text-slate-900 mt-1">Demande transmise aux artisans !</h2>
             <p className="text-sm text-slate-600 max-w-md mx-auto mt-2 leading-relaxed">
-              Votre demande a été diffusée aux artisans qualifiés dans le domaine <strong>{selectedCategory}</strong>. Dès qu'un artisan valide, vous recevrez une confirmation et pourrez suivre son intervention.
+              Votre demande a été diffusée aux artisans qualifiés dans le domaine <strong>{selectedService?.category || currentDomainObj?.name}</strong>. Dès qu'un artisan valide, vous recevrez une confirmation et pourrez suivre son intervention.
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 max-w-md mx-auto text-xs text-slate-700 space-y-2 border border-slate-200/70">
             <div className="flex justify-between">
               <span className="text-slate-400">Domaine d'intervention:</span>
-              <span className="font-bold">{selectedCategory}</span>
+              <span className="font-bold">{selectedService?.category || currentDomainObj?.name}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Lieu:</span>
@@ -974,7 +974,7 @@ export default function DashboardOrder() {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Montant à régler à terme:</span>
-              <span className="font-bold text-emerald-600">{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</span>
+              <span className="font-bold text-emerald-600">{getServicePrice().toLocaleString('fr-FR')} FCFA</span>
             </div>
           </div>
 
@@ -1067,7 +1067,7 @@ export default function DashboardOrder() {
                     Montant de la prestation :
                   </span>
                   <span className="font-black text-amber-400 text-base">
-                    {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA
+                    {getServicePrice().toLocaleString('fr-FR')} FCFA
                   </span>
                 </div>
 
@@ -1086,12 +1086,12 @@ export default function DashboardOrder() {
                     ) : (
                       <>
                         <Phone className="w-4 h-4" />
-                        <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                        <span>Envoyer la Demande USSD ({saspayNetwork} - {getServicePrice().toLocaleString('fr-FR')} FCFA)</span>
                       </>
                     )}
                   </button>
                   <p className="text-[11px] text-center text-slate-500 font-medium leading-relaxed">
-                    Montant exact garanti : exactement <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> sera retiré de votre compte. Zéro frais supplémentaire : les frais SasPay sont entièrement pris en charge par GoRéparr.
+                    Montant exact garanti : exactement <strong>{getServicePrice().toLocaleString('fr-FR')} FCFA</strong> sera retiré de votre compte. Zéro frais supplémentaire : les frais SasPay sont entièrement pris en charge par GoRéparr.
                   </p>
                 </div>
               </div>
@@ -1140,7 +1140,7 @@ export default function DashboardOrder() {
                   <span className="text-[11px] font-mono font-bold text-slate-400 block">Réf: {saspayTxRef}</span>
                   <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD transmise sur votre Téléphone !</h4>
                   <p className="text-xs text-slate-600 max-w-xs mx-auto mt-1 leading-relaxed">
-                    Une demande de confirmation de <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> a été envoyée vers le <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
+                    Une demande de confirmation de <strong>{getServicePrice().toLocaleString('fr-FR')} FCFA</strong> a été envoyée vers le <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
                   </p>
                 </div>
 
