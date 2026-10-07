@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   Layers, 
   Wrench, 
@@ -9,520 +9,440 @@ import {
   ShoppingBag, 
   Edit3, 
   CheckCircle2, 
-  Plus,
-  Trash2,
-  X
+  Plus, 
+  Trash2, 
+  X, 
+  Search,
+  Clock,
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react'
+import { api } from '@/services/api'
+import { DOMAINS_CONFIG } from '@/data/servicesCatalog'
 
 export default function AdminServices() {
-  const [officialDomains, setOfficialDomains] = useState([
-    {
-      id: 'batiment',
-      name: 'Bâtiment, Dépannage & Maintenance',
-      subtitle: 'Urgences & rénovations',
-      services: ['Électricité', 'Plomberie', 'Maçonnerie', 'Peinture', 'Menuiserie', 'Froid & Clim', 'Serrurerie'],
-      basePrice: '3 000 FCFA',
-      icon: Wrench,
-      active: true
-    },
-    {
-      id: 'beaute',
-      name: 'Mode, Beauté & Bien-être',
-      subtitle: 'À domicile',
-      services: ['Coiffure', 'Esthétique', 'Couture', 'Stylisme', 'Cordonnerie'],
-      basePrice: '2 000 FCFA',
-      icon: Scissors,
-      active: true
-    },
-    {
-      id: 'entretien',
-      name: 'Entretien, Nettoyage & Confort',
-      subtitle: 'Propreté & jardin',
-      services: ['Ménage', 'Blanchisserie', 'Jardinage', 'Lavage auto/moto'],
-      basePrice: '2 500 FCFA',
-      icon: Brush,
-      active: true
-    },
-    {
-      id: 'mecanique',
-      name: 'Mécanique & Mobilité',
-      subtitle: 'Assistance route',
-      services: ['Mécanique auto/moto', 'Vulcanisation', 'Remorquage'],
-      basePrice: '2 000 FCFA',
-      icon: Car,
-      active: true
-    },
-    {
-      id: 'electronique',
-      name: 'Services Électroniques & Numériques',
-      subtitle: 'High-tech & réseaux',
-      services: ['Réparation électronique', 'Installation d’équipements', 'Dépannage PC/TV'],
-      basePrice: '4 000 FCFA',
-      icon: Tv,
-      active: true
-    },
-    {
-      id: 'courses',
-      name: 'Courses & Autres Services',
-      subtitle: 'Conciergerie locale',
-      services: ['Achat de médicaments', 'Livraison de gaz', 'Courses express'],
-      basePrice: '1 500 FCFA',
-      icon: ShoppingBag,
-      active: true
-    }
-  ])
-
-  // Create Domain Modal State
-  const [creatingDomain, setCreatingDomain] = useState(false)
-  const [newDomainId, setNewDomainId] = useState('')
-  const [newDomainName, setNewDomainName] = useState('')
-  const [newDomainSubtitle, setNewDomainSubtitle] = useState('')
-  const [newDomainBasePrice, setNewDomainBasePrice] = useState('2 500 FCFA')
-  const [newDomainServicesList, setNewDomainServicesList] = useState([])
-  const [newDomainSubText, setNewDomainSubText] = useState('')
-
-  // Edit Modal State
-  const [editingDomain, setEditingDomain] = useState(null)
-  const [editName, setEditName] = useState('')
-  const [editSubtitle, setEditSubtitle] = useState('')
-  const [editBasePrice, setEditBasePrice] = useState('')
-  const [editServicesList, setEditServicesList] = useState([])
-  const [newSubServiceText, setNewSubServiceText] = useState('')
-
+  const [services, setServices] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedDomainFilter, setSelectedDomainFilter] = useState('Tous')
+  const [searchQuery, setSearchQuery] = useState('')
   const [toastMessage, setToastMessage] = useState(null)
 
-  const toggleDomainActive = (id) => {
-    setOfficialDomains(officialDomains.map(d => d.id === id ? { ...d, active: !d.active } : d))
+  // Edit Service Modal State
+  const [editingService, setEditingService] = useState(null)
+  const [editName, setEditName] = useState('')
+  const [editCategory, setEditCategory] = useState('')
+  const [editPrice, setEditPrice] = useState('')
+  const [editEstTime, setEditEstTime] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  // Create Service Modal State
+  const [creatingService, setCreatingService] = useState(false)
+  const [newDomain, setNewDomain] = useState('batiment')
+  const [newCategory, setNewCategory] = useState('')
+  const [newName, setNewName] = useState('')
+  const [newPrice, setNewPrice] = useState('')
+  const [newEstTime, setNewEstTime] = useState('30-45 min')
+  const [newDescription, setNewDescription] = useState('')
+  const [savingCreate, setSavingCreate] = useState(false)
+
+  const domainIconMap = {
+    batiment: Wrench,
+    beaute: Scissors,
+    entretien: Brush,
+    mecanique: Car,
+    electronique: Tv,
+    courses: ShoppingBag,
   }
 
-  const handleOpenEditModal = (domain) => {
-    setEditingDomain(domain)
-    setEditName(domain.name)
-    setEditSubtitle(domain.subtitle)
-    setEditBasePrice(domain.basePrice)
-    setEditServicesList([...domain.services])
-    setNewSubServiceText('')
+  const showToast = (msg) => {
+    setToastMessage(msg)
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
-  const handleAddSubService = () => {
-    if (!newSubServiceText.trim()) return
-    if (!editServicesList.includes(newSubServiceText.trim())) {
-      setEditServicesList([...editServicesList, newSubServiceText.trim()])
-    }
-    setNewSubServiceText('')
-  }
-
-  const handleRemoveSubService = (serviceToRemove) => {
-    setEditServicesList(editServicesList.filter(s => s !== serviceToRemove))
-  }
-
-  const handleCreateDomain = (e) => {
-    e.preventDefault()
-    if (!newDomainName.trim()) return
-
-    const generatedId = newDomainId.trim() || newDomainName.toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]/g, '_')
-      .replace(/_+/g, '_')
-      .slice(0, 30)
-
-    const newDomainObj = {
-      id: generatedId,
-      name: newDomainName.trim(),
-      subtitle: newDomainSubtitle.trim() || 'Prestations spécialisées',
-      services: newDomainServicesList.length > 0 ? newDomainServicesList : ['Service général'],
-      basePrice: newDomainBasePrice.trim() || '2 500 FCFA',
-      icon: Layers,
-      active: true
-    }
-
-    setOfficialDomains([...officialDomains, newDomainObj])
-    setCreatingDomain(false)
-    setNewDomainId('')
-    setNewDomainName('')
-    setNewDomainSubtitle('')
-    setNewDomainBasePrice('2 500 FCFA')
-    setNewDomainServicesList([])
-    setNewDomainSubText('')
-    setToastMessage(`Nouveau domaine "${newDomainName}" créé avec succès !`)
-    setTimeout(() => setToastMessage(null), 4000)
-  }
-
-  const handleAddNewDomainSubService = () => {
-    if (!newDomainSubText.trim()) return
-    if (!newDomainServicesList.includes(newDomainSubText.trim())) {
-      setNewDomainServicesList([...newDomainServicesList, newDomainSubText.trim()])
-    }
-    setNewDomainSubText('')
-  }
-
-  const handleSaveDomainChanges = (e) => {
-    e.preventDefault()
-    if (!editingDomain) return
-
-    setOfficialDomains(officialDomains.map(d => {
-      if (d.id === editingDomain.id) {
-        return {
-          ...d,
-          name: editName,
-          subtitle: editSubtitle,
-          basePrice: editBasePrice,
-          services: editServicesList
-        }
+  const fetchServices = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await api.get('/admin/services')
+      if (res?.data) {
+        setServices(res.data)
       }
-      return d
-    }))
-
-    setEditingDomain(null)
-    setToastMessage(`Domaine "${editName}" mis à jour avec succès !`)
-    setTimeout(() => setToastMessage(null), 4000)
+    } catch (err) {
+      console.error("Erreur lors de la récupération des services :", err)
+      setError("Impossible de charger les prestations depuis le serveur.")
+    } finally {
+      setLoading(false)
+    }
   }
+
+  useEffect(() => {
+    fetchServices()
+  }, [])
+
+  const handleOpenEdit = (service) => {
+    setEditingService(service)
+    setEditName(service.name)
+    setEditCategory(service.category)
+    setEditPrice(service.base_price)
+    setEditEstTime(service.estimated_time || '')
+    setEditDescription(service.description || '')
+  }
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault()
+    if (!editPrice || isNaN(editPrice)) {
+      alert("Veuillez saisir un tarif numérique valide en FCFA.")
+      return
+    }
+
+    setSavingEdit(true)
+    try {
+      const res = await api.put(`/admin/services/${editingService.id}`, {
+        name: editName,
+        category: editCategory,
+        base_price: parseFloat(editPrice),
+        estimated_time: editEstTime,
+        description: editDescription
+      })
+
+      if (res?.data) {
+        setServices(services.map(s => s.id === editingService.id ? res.data : s))
+        setEditingService(null)
+        showToast("Prestation et tarif mis à jour avec succès en base !")
+      }
+    } catch (err) {
+      alert(err.message || "Erreur lors de la mise à jour de la prestation.")
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const handleToggleActive = async (service) => {
+    try {
+      const res = await api.patch(`/admin/services/${service.id}/toggle-active`, {})
+      if (res?.data) {
+        setServices(services.map(s => s.id === service.id ? res.data : s))
+        showToast(res.message || "Statut de la prestation modifié.")
+      }
+    } catch (err) {
+      alert(err.message || "Impossible de changer le statut.")
+    }
+  }
+
+  const handleDeleteService = async (service) => {
+    if (!window.confirm(`Confirmez-vous la suppression de la prestation "${service.name}" ?`)) return
+
+    try {
+      await api.delete(`/admin/services/${service.id}`)
+      setServices(services.filter(s => s.id !== service.id))
+      showToast("Prestation supprimée avec succès.")
+    } catch (err) {
+      alert(err.message || "Erreur lors de la suppression.")
+    }
+  }
+
+  const handleCreateService = async (e) => {
+    e.preventDefault()
+    if (!newName.trim() || !newCategory.trim() || !newPrice) {
+      alert("Veuillez remplir tous les champs obligatoires (domaine, catégorie, intitulé, tarif).")
+      return
+    }
+
+    setSavingCreate(true)
+    try {
+      const res = await api.post('/admin/services', {
+        domain: newDomain,
+        category: newCategory.trim(),
+        name: newName.trim(),
+        base_price: parseFloat(newPrice),
+        estimated_time: newEstTime.trim(),
+        description: newDescription.trim()
+      })
+
+      if (res?.data) {
+        setServices([res.data, ...services])
+        setCreatingService(false)
+        setNewName('')
+        setNewCategory('')
+        setNewPrice('')
+        setNewDescription('')
+        showToast("Nouvelle prestation ajoutée avec succès au catalogue !")
+      }
+    } catch (err) {
+      alert(err.message || "Erreur lors de la création de la prestation.")
+    } finally {
+      setSavingCreate(false)
+    }
+  }
+
+  const filteredServices = services.filter(s => {
+    const matchDomain = selectedDomainFilter === 'Tous' || s.domain === selectedDomainFilter
+    const q = searchQuery.toLowerCase().trim()
+    const matchSearch = !q || 
+      s.name.toLowerCase().includes(q) || 
+      s.category.toLowerCase().includes(q) ||
+      (s.description && s.description.toLowerCase().includes(q))
+    return matchDomain && matchSearch
+  })
 
   return (
     <div className="space-y-6 text-left">
-      {/* Notification Toast */}
+      
+      {/* Toast */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-300">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-          <span className="text-sm font-semibold">{toastMessage}</span>
+        <div className="fixed top-5 right-5 z-50 bg-emerald-600 text-white text-xs font-bold px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 animate-in fade-in duration-200">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Configuration des Domaines & Prestations</h1>
-          <p className="text-xs text-slate-500 mt-1">Gérez, ajoutez de nouveaux domaines, ajustez la tarification de référence et les prestations.</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Gestion des Prestations & Tarifs</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Modifiez en temps réel les tarifs en FCFA, activez/désactivez des prestations et ajoutez de nouveaux services en base de données.
+          </p>
         </div>
+
         <button
-          type="button"
-          onClick={() => setCreatingDomain(true)}
-          className="px-4 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md shadow-orange-500/20 transition-all flex items-center gap-2 self-start sm:self-auto cursor-pointer"
+          onClick={() => setCreatingService(true)}
+          className="px-5 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>Ajouter un domaine</span>
+          <span>Ajouter une prestation</span>
         </button>
       </div>
 
-      {/* Domain Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {officialDomains.map((domain) => {
-          const Icon = domain.icon
-          return (
-            <div 
-              key={domain.id}
-              className={`p-6 rounded-3xl border transition-all flex flex-col justify-between ${
-                domain.active 
-                  ? 'bg-white border-slate-200 shadow-xs hover:border-orange-500' 
-                  : 'bg-slate-100 border-slate-300 opacity-60'
-              }`}
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-11 h-11 rounded-2xl bg-orange-500/10 text-orange-600 flex items-center justify-center font-extrabold shadow-sm">
-                    <Icon className="w-6 h-6 text-orange-500" />
-                  </div>
-                  <button
-                    onClick={() => toggleDomainActive(domain.id)}
-                    className={`px-3 py-1 rounded-full text-[10px] font-extrabold border transition-all ${
-                      domain.active 
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                        : 'bg-slate-200 text-slate-600 border-slate-300'
-                    }`}
-                  >
-                    {domain.active ? 'Actif sur la plateforme' : 'Désactivé'}
-                  </button>
-                </div>
+      {/* Search & Domain Filter Toolbar */}
+      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
+        {/* Domain selector tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none">
+          <button
+            onClick={() => setSelectedDomainFilter('Tous')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+              selectedDomainFilter === 'Tous'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Tous ({services.length})
+          </button>
+          {DOMAINS_CONFIG.map((d) => {
+            const count = services.filter(s => s.domain === d.id).length
+            return (
+              <button
+                key={d.id}
+                onClick={() => setSelectedDomainFilter(d.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+                  selectedDomainFilter === d.id
+                    ? 'bg-orange-500 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {d.name.split(',')[0]} ({count})
+              </button>
+            )
+          })}
+        </div>
 
-                <div>
-                  <h3 className="font-extrabold text-slate-900 text-base">{domain.name}</h3>
-                  <p className="text-xs text-orange-600 font-semibold mt-0.5">{domain.subtitle}</p>
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Services inclus ({domain.services.length}) :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {domain.services.map(s => (
-                      <span key={s} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-medium border border-slate-200/70">
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-slate-400 block font-medium">Tarif plancher</span>
-                  <span className="text-sm font-black text-slate-900">{domain.basePrice}</span>
-                </div>
-                <button 
-                  onClick={() => handleOpenEditModal(domain)}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-orange-400" />
-                  Éditer
-                </button>
-              </div>
-            </div>
-          )
-        })}
+        {/* Search Input */}
+        <div className="relative w-full md:w-64">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filtrer une prestation..."
+            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 font-medium"
+          />
+        </div>
       </div>
 
-      {/* Create Domain Modal */}
-      {creatingDomain && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 text-left space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <span className="text-xs font-bold text-orange-500 uppercase tracking-wider">Administration GoRéparr</span>
-                <h3 className="text-lg font-black text-slate-900">Créer un Nouveau Domaine d'Activité</h3>
-              </div>
-              <button 
-                type="button"
-                onClick={() => setCreatingDomain(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateDomain} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Nom du Domaine *
-                </label>
-                <input
-                  type="text"
-                  value={newDomainName}
-                  onChange={(e) => setNewDomainName(e.target.value)}
-                  placeholder="Ex: Énergies Renouvelables, Serrurerie..."
-                  required
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Identifiant technique (Code système)
-                </label>
-                <input
-                  type="text"
-                  value={newDomainId}
-                  onChange={(e) => setNewDomainId(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                  placeholder="Laisser vide pour génération automatique (ex: energies_renouvelables)"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Sous-titre / Spécialités associées
-                </label>
-                <input
-                  type="text"
-                  value={newDomainSubtitle}
-                  onChange={(e) => setNewDomainSubtitle(e.target.value)}
-                  placeholder="Ex: Panneaux solaires, groupes électrogènes..."
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Tarif Plancher Indicatif (FCFA)
-                </label>
-                <input
-                  type="text"
-                  value={newDomainBasePrice}
-                  onChange={(e) => setNewDomainBasePrice(e.target.value)}
-                  placeholder="Ex: 3 500 FCFA"
-                  required
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                />
-              </div>
-
-              {/* Sub-services Manager */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Sous-prestations incluses ({newDomainServicesList.length})
-                </label>
-                
-                <div className="flex items-center gap-2 mb-3">
-                  <input
-                    type="text"
-                    value={newDomainSubText}
-                    onChange={(e) => setNewDomainSubText(e.target.value)}
-                    placeholder="Ex: Pose onduleur, Remplacement batterie..."
-                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddNewDomainSubService}
-                    className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1 shrink-0 shadow-xs"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Ajouter
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-200/80 max-h-48 overflow-y-auto">
-                  {newDomainServicesList.length === 0 ? (
-                    <span className="text-xs text-slate-400 italic">Ajoutez au moins une sous-prestation indicative pour ce domaine.</span>
-                  ) : (
-                    newDomainServicesList.map((service) => (
-                      <span key={service} className="px-3 py-1 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-200 flex items-center gap-2 shadow-2xs">
-                        <span>{service}</span>
-                        <button
-                          type="button"
-                          onClick={() => setNewDomainServicesList(newDomainServicesList.filter(s => s !== service))}
-                          className="text-slate-400 hover:text-red-500 transition-colors"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+      {/* Table / Grid of Services */}
+      {loading ? (
+        <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
+          <RotateCcw className="w-6 h-6 animate-spin text-orange-500 mx-auto mb-2" />
+          <p className="text-xs text-slate-500 font-medium">Chargement des prestations depuis la base Neon...</p>
+        </div>
+      ) : error ? (
+        <div className="bg-amber-50 p-6 rounded-3xl border border-amber-200 text-amber-900 text-xs flex items-center justify-between">
+          <span>{error}</span>
+          <button onClick={fetchServices} className="font-bold underline">Réessayer</button>
+        </div>
+      ) : filteredServices.length === 0 ? (
+        <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
+          <p className="text-xs font-bold text-slate-700">Aucune prestation ne correspond à vos filtres.</p>
+        </div>
+      ) : (
+        <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th className="py-3.5 px-4">Prestation</th>
+                  <th className="py-3.5 px-4">Corps de métier</th>
+                  <th className="py-3.5 px-4">Tarif (FCFA)</th>
+                  <th className="py-3.5 px-4">Temps Estimé</th>
+                  <th className="py-3.5 px-4">Statut</th>
+                  <th className="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {filteredServices.map((srv) => (
+                  <tr key={srv.id} className="hover:bg-slate-50/60 transition-colors">
+                    <td className="py-3.5 px-4 font-extrabold text-slate-900 max-w-xs">
+                      <div>{srv.name}</div>
+                      {srv.description && (
+                        <div className="text-[10px] text-slate-400 font-normal truncate mt-0.5">{srv.description}</div>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                        {srv.category}
                       </span>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setCreatingDomain(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Créer le domaine</span>
-                </button>
-              </div>
-            </form>
+                    </td>
+                    <td className="py-3.5 px-4 font-black text-emerald-600 text-sm">
+                      {srv.formatted_price || Number(srv.base_price).toLocaleString('fr-FR') + ' FCFA'}
+                    </td>
+                    <td className="py-3.5 px-4 text-slate-500 font-medium">
+                      {srv.estimated_time || '—'}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <button
+                        onClick={() => handleToggleActive(srv)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all ${
+                          srv.is_active
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        {srv.is_active ? 'Actif' : 'Désactivé'}
+                      </button>
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleOpenEdit(srv)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-orange-600 hover:bg-orange-50 transition-colors"
+                          title="Modifier le prix / infos"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteService(srv)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          title="Supprimer la prestation"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      {/* Edit Domain Modal */}
-      {editingDomain && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 text-left space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <span className="text-xs font-bold text-orange-500 uppercase tracking-wider">Édition Administrateur</span>
-                <h3 className="text-lg font-black text-slate-900">{editingDomain.name}</h3>
-              </div>
+      {/* MODAL: EDIT SERVICE */}
+      {editingService && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-black text-slate-900 text-base">Modifier la Prestation</h3>
               <button 
-                onClick={() => setEditingDomain(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl"
+                onClick={() => setEditingService(null)} 
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveDomainChanges} className="space-y-4">
+            <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Nom du Domaine
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Nom de la prestation
                 </label>
                 <input
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                   required
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Corps de métier
+                  </label>
+                  <input
+                    type="text"
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Tarif en FCFA <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-black text-emerald-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Temps d'intervention estimé
+                </label>
+                <input
+                  type="text"
+                  value={editEstTime}
+                  onChange={(e) => setEditEstTime(e.target.value)}
+                  placeholder="Ex: 30-45 min, 1h-2h"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Sous-titre / Description Courte
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Description de la prestation
                 </label>
-                <input
-                  type="text"
-                  value={editSubtitle}
-                  onChange={(e) => setEditSubtitle(e.target.value)}
-                  required
+                <textarea
+                  rows={3}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Tarif Plancher Indicatif (FCFA)
-                </label>
-                <input
-                  type="text"
-                  value={editBasePrice}
-                  onChange={(e) => setEditBasePrice(e.target.value)}
-                  required
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                />
-              </div>
-
-              {/* Sub-services Manager */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Sous-prestations incluses ({editServicesList.length})
-                </label>
-                
-                <div className="flex items-center gap-2 mb-3">
-                  <input
-                    type="text"
-                    value={newSubServiceText}
-                    onChange={(e) => setNewSubServiceText(e.target.value)}
-                    placeholder="Ex: Nettoyage Vitres, Diagnostic..."
-                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddSubService}
-                    className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1 shrink-0 shadow-xs"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Ajouter
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-200/80 max-h-48 overflow-y-auto">
-                  {editServicesList.length === 0 ? (
-                    <span className="text-xs text-slate-400 italic">Aucune sous-prestation. Ajoute en une ci-dessus.</span>
-                  ) : (
-                    editServicesList.map((service) => (
-                      <span key={service} className="px-3 py-1 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-200 flex items-center gap-2 shadow-2xs">
-                        <span>{service}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSubService(service)}
-                          className="text-slate-400 hover:text-red-500 transition-colors"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingDomain(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+                  onClick={() => setEditingService(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
+                  disabled={savingEdit}
+                  className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  {savingEdit ? <RotateCcw className="w-3.5 h-3.5 animate-spin" /> : null}
                   <span>Enregistrer les modifications</span>
                 </button>
               </div>
@@ -530,6 +450,129 @@ export default function AdminServices() {
           </div>
         </div>
       )}
+
+      {/* MODAL: CREATE SERVICE */}
+      {creatingService && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-black text-slate-900 text-base">Ajouter une Prestation au Répertoire</h3>
+              <button 
+                onClick={() => setCreatingService(false)} 
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateService} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Grand Domaine d'intervention
+                </label>
+                <select
+                  value={newDomain}
+                  onChange={(e) => setNewDomain(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                >
+                  {DOMAINS_CONFIG.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Corps de métier <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    placeholder="Ex: Électricité, Coiffure"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Tarif officiel en FCFA <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={newPrice}
+                    onChange={(e) => setNewPrice(e.target.value)}
+                    placeholder="Ex: 3500"
+                    className="w-full px-4 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-black text-emerald-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Nom exact de la prestation <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Ex: Pose de ventilateur au plafond"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Temps moyen estimé
+                </label>
+                <input
+                  type="text"
+                  value={newEstTime}
+                  onChange={(e) => setNewEstTime(e.target.value)}
+                  placeholder="Ex: 30-45 min"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Description détaillée
+                </label>
+                <textarea
+                  rows={2}
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="Précisions sur la nature des travaux compris dans ce tarif..."
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCreatingService(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCreate}
+                  className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {savingCreate ? <RotateCcw className="w-3.5 h-3.5 animate-spin" /> : null}
+                  <span>Ajouter la prestation</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }

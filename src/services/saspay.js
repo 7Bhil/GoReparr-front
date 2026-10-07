@@ -53,10 +53,11 @@ export async function initializeSasPayPayment({
  */
 export async function sendSasPayUSSDPush({ amount = 15000, phone, network = 'MTN', name = 'Client GoRéparr', email = 'client@goreparr.bj', orderRef = '' }) {
   const cleanPhone = phone ? String(phone).replace(/\D/g, '') : ''
+  const integerAmount = Math.round(Number(amount))
 
   try {
     const data = await api.post('/payments/saspay/push', {
-      amount: Number(amount),
+      amount: integerAmount,
       phone: cleanPhone,
       network: getSasPayNetworkCode(network),
       name: name,

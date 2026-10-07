@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { 
   Wrench, 
@@ -27,30 +27,49 @@ import {
   Lock,
   Info,
   Compass,
-  RotateCcw
+  RotateCcw,
+  ExternalLink
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
 import { useAuth } from '@/context/AuthContext'
+import { 
+  DOMAINS_CONFIG, 
+  SERVICES_CATALOG, 
+  getServicesByDomain, 
+  getCategoriesByDomain, 
+  findServiceById, 
+  findDomainById 
+} from '@/data/servicesCatalog'
 
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  // Step state: 1 (Category & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
+  // Step state: 1 (Prestation Selection & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
   const [currentStep, setCurrentStep] = useState(1)
 
   // Paiement SasPay actif
   const ENABLE_SASPAY = true
 
   // Form states
-  const preselectedService = searchParams.get('service') || ''
+  const preselectedServiceParam = searchParams.get('service') || ''
   const preselectedArtisan = searchParams.get('artisan') || ''
 
-  const [selectedCategory, setSelectedCategory] = useState(preselectedService || 'Bâtiment, Dépannage & Maintenance')
+  // Trouver prestation initiale éventuelle depuis URL
+  const initialService = SERVICES_CATALOG.find(
+    s => s.name.toLowerCase() === preselectedServiceParam.toLowerCase() || 
+         s.id.toString() === preselectedServiceParam ||
+         s.slug === preselectedServiceParam
+  ) || SERVICES_CATALOG[0]
+
+  const [selectedDomain, setSelectedDomain] = useState(initialService.domain)
+  const [selectedSubCategory, setSelectedSubCategory] = useState(initialService.category || 'Toutes')
+  const [selectedService, setSelectedService] = useState(initialService)
+  const [serviceSearch, setServiceSearch] = useState('')
+
   const [urgency, setUrgency] = useState('urgente') // 'urgente' or 'programme'
-  const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [address, setAddress] = useState('Quartier Djassin, Villa 12, Porto-Novo')
   const [coords, setCoords] = useState({ lat: null, lng: null })
@@ -70,6 +89,7 @@ export default function DashboardOrder() {
   const [saspayNetwork, setSaspayNetwork] = useState('MTN') // MTN, Moov, Celtis
   const [saspayStatusStep, setSaspayStatusStep] = useState('input') // 'input', 'pushing', 'waiting_pin', 'verified', 'api_error'
   const [saspayTxRef, setSaspayTxRef] = useState('')
+  const [saspayCheckoutUrl, setSaspayCheckoutUrl] = useState('')
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
   
@@ -106,69 +126,30 @@ export default function DashboardOrder() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [showGpsModal])
 
-  const officialCategories = [
-    { 
-      id: 'batiment', 
-      name: 'Bâtiment, Dépannage & Maintenance', 
-      desc: 'Électricité, plomberie, maçonnerie, peinture, clim...', 
-      icon: Wrench, 
-      price: '3.000 FCFA', 
-      numericPrice: 3000,
-      estTime: '15-30 min' 
-    },
-    { 
-      id: 'beaute', 
-      name: 'Mode, Beauté & Bien-être', 
-      desc: 'Coiffure, esthétique, couture, stylisme, cordonnerie...', 
-      icon: Scissors, 
-      price: '2.000 FCFA', 
-      numericPrice: 2000,
-      estTime: '30-45 min' 
-    },
-    { 
-      id: 'entretien', 
-      name: 'Entretien, Nettoyage & Confort', 
-      desc: 'Ménage, blanchisserie, jardinage, lavage auto/moto...', 
-      icon: Brush, 
-      price: '2.500 FCFA', 
-      numericPrice: 2500,
-      estTime: '20-40 min' 
-    },
-    { 
-      id: 'mecanique', 
-      name: 'Mécanique & Mobilité', 
-      desc: 'Mécanique auto/moto, vulcanisation, assistance...', 
-      icon: Car, 
-      price: '2.000 FCFA', 
-      numericPrice: 2000,
-      estTime: '15-20 min' 
-    },
-    { 
-      id: 'electronique', 
-      name: 'Services Électroniques & Numériques', 
-      desc: 'Réparation électronique, installation d’équipements...', 
-      icon: Tv, 
-      price: '4.000 FCFA', 
-      numericPrice: 4000,
-      estTime: '30 min' 
-    },
-    { 
-      id: 'courses', 
-      name: 'Courses & Autres Services', 
-      desc: 'Achat de médicaments, livraison de gaz, courses...', 
-      icon: ShoppingBag, 
-      price: '1.500 FCFA', 
-      numericPrice: 1500,
-      estTime: '15-25 min' 
-    }
-  ]
-
-  const getSelectedCatObject = () => {
-    return officialCategories.find(c => c.name === selectedCategory || c.id === selectedCategory) || officialCategories[0]
+  const domainIconMap = {
+    batiment: Wrench,
+    beaute: Scissors,
+    entretien: Brush,
+    mecanique: Car,
+    electronique: Tv,
+    courses: ShoppingBag,
   }
 
-  const getCategoryNumericPrice = () => {
-    return getSelectedCatObject().numericPrice
+  const currentDomainObj = findDomainById(selectedDomain)
+
+  const availableCategoriesForDomain = ['Toutes', ...getCategoriesByDomain(selectedDomain)]
+
+  const filteredServicesForStep1 = SERVICES_CATALOG.filter(s => {
+    const matchDomain = s.domain === selectedDomain
+    const matchCategory = selectedSubCategory === 'Toutes' || s.category === selectedSubCategory
+    const matchSearch = !serviceSearch.trim() || 
+      s.name.toLowerCase().includes(serviceSearch.toLowerCase()) || 
+      (s.description && s.description.toLowerCase().includes(serviceSearch.toLowerCase()))
+    return matchDomain && matchCategory && matchSearch
+  })
+
+  const getServicePrice = () => {
+    return selectedService?.numericPrice || 2500
   }
 
   const handlePhotoChange = (e) => {
@@ -233,8 +214,8 @@ export default function DashboardOrder() {
 
   // Navigation handlers with mandatory validation checks
   const handleGoToStep2 = () => {
-    if (!selectedCategory) {
-      setValidationError("Veuillez choisir un domaine d'intervention.")
+    if (!selectedService) {
+      setValidationError("Veuillez sélectionner une prestation précise dans la liste.")
       return
     }
     setValidationError('')
@@ -242,14 +223,6 @@ export default function DashboardOrder() {
   }
 
   const handleGoToStep3 = () => {
-    if (!title.trim()) {
-      setValidationError("L'intitulé du besoin est obligatoire.")
-      return
-    }
-    if (!description.trim()) {
-      setValidationError("La description détaillée de votre demande est obligatoire.")
-      return
-    }
     if (!address.trim()) {
       setValidationError("L'adresse de l'intervention est obligatoire.")
       return
@@ -276,28 +249,38 @@ export default function DashboardOrder() {
     setCurrentStep(4)
   }
 
-  const triggerSasPayPush = async () => {
+  const isPushingRef = useRef(false)
+
+  const triggerSasPayPush = async (forceRetry = false) => {
+    if (isPushingRef.current || saspayStatusStep === 'pushing') return
+    isPushingRef.current = true
     setSaspayStatusStep('pushing')
     setSaspayApiError('')
 
-    const realAmount = getCategoryNumericPrice()
+    try {
+      const realAmount = getServicePrice()
 
-    const res = await sendSasPayUSSDPush({
-      amount: realAmount,
-      phone: saspayPhone,
-      network: saspayNetwork,
-      name: user?.name || 'Client GoRéparr',
-      email: user?.email || 'client@goreparr.bj',
-      orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    })
+      const res = await sendSasPayUSSDPush({
+        amount: realAmount,
+        phone: saspayPhone,
+        network: saspayNetwork,
+        name: user?.name || 'Client GoRéparr',
+        email: user?.email || 'client@goreparr.bj',
+        orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        force_retry: forceRetry
+      })
 
-    if (res.success) {
-      setSaspayTxRef(res.transactionId || res.slug || '')
-      setSaspayStatusStep('waiting_pin')
-      setSaspayCountdown(30)
-    } else {
-      setSaspayApiError(res.message || "La demande de paiement USSD n'a pas pu être transmise. Veuillez vérifier votre numéro.")
-      setSaspayStatusStep('api_error')
+      if (res.success) {
+        setSaspayTxRef(res.transactionId || res.slug || '')
+        setSaspayCheckoutUrl(res.checkoutUrl || '')
+        setSaspayStatusStep('waiting_pin')
+        setSaspayCountdown(45)
+      } else {
+        setSaspayApiError(res.message || "La demande de paiement USSD n'a pas pu être transmise. Veuillez vérifier votre numéro.")
+        setSaspayStatusStep('api_error')
+      }
+    } finally {
+      isPushingRef.current = false
     }
   }
 
@@ -312,16 +295,17 @@ export default function DashboardOrder() {
   const finalizeOrderSubmission = async () => {
     setIsSubmitting(true)
     let orderRef = `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    const catObj = getSelectedCatObject()
-    const realAmount = getCategoryNumericPrice()
+    const realAmount = getServicePrice()
+    const serviceTitle = selectedService?.name || 'Prestation GoRéparr'
+    const finalDescription = description.trim() || `Prestation demandée : ${serviceTitle} (${selectedService?.category})`
 
     try {
       let payload
       if (photoFile) {
         payload = new FormData()
-        payload.append('domain', catObj.id)
-        payload.append('service_name', title.trim() || selectedCategory)
-        payload.append('description', description.trim())
+        payload.append('domain', selectedDomain)
+        payload.append('service_name', serviceTitle)
+        payload.append('description', finalDescription)
         payload.append('city', 'Porto-Novo')
         payload.append('neighborhood', 'Djassin')
         payload.append('full_address', address.trim())
@@ -334,9 +318,9 @@ export default function DashboardOrder() {
         payload.append('photo', photoFile)
       } else {
         payload = {
-          domain: catObj.id,
-          service_name: title.trim() || selectedCategory,
-          description: description.trim(),
+          domain: selectedDomain,
+          service_name: serviceTitle,
+          description: finalDescription,
           city: 'Porto-Novo',
           neighborhood: 'Djassin',
           full_address: address.trim(),
@@ -418,47 +402,168 @@ export default function DashboardOrder() {
         </div>
       )}
 
-      {/* STEP 1: CATEGORY & URGENCY */}
+      {/* STEP 1: PRESTATION & TARIFICATION OFFICIELLE */}
       {currentStep === 1 && (
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
           <div>
-            <h2 className="text-lg font-black text-slate-900 mb-1">Sélectionnez le domaine d'intervention</h2>
-            <p className="text-xs text-slate-500">Choisissez parmi les 6 grands domaines officiels GoRéparr</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200">
+                  Tarification forfaitaire par prestation
+                </span>
+                <h2 className="text-xl font-black text-slate-900 mt-1">Choisissez votre prestation</h2>
+                <p className="text-xs text-slate-500">
+                  Sélectionnez directement l'intervention requise. Le tarif est fixé à l'avance en FCFA.
+                </p>
+              </div>
+
+              {/* Recherche rapide de prestation */}
+              <div className="relative w-full sm:w-72">
+                <input
+                  type="text"
+                  value={serviceSearch}
+                  onChange={(e) => setServiceSearch(e.target.value)}
+                  placeholder="Rechercher (ex: ventilateur, fuite, vidange)..."
+                  className="w-full pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-medium"
+                />
+                {serviceSearch && (
+                  <button 
+                    onClick={() => setServiceSearch('')}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Sélecteur des 6 grands domaines */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2">
+              {DOMAINS_CONFIG.map((dom) => {
+                const isSelected = selectedDomain === dom.id
+                const IconComponent = domainIconMap[dom.id] || Wrench
+                return (
+                  <button
+                    key={dom.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDomain(dom.id)
+                      setSelectedSubCategory('Toutes')
+                      setValidationError('')
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all flex flex-col items-center justify-center text-center gap-1.5 ${
+                      isSelected
+                        ? 'border-orange-500 bg-orange-50/70 shadow-xs'
+                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                      isSelected ? 'bg-orange-500 text-white shadow' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      <IconComponent className="w-4 h-4" />
+                    </div>
+                    <span className={`text-[11px] font-bold leading-tight line-clamp-1 ${
+                      isSelected ? 'text-orange-900' : 'text-slate-700'
+                    }`}>
+                      {dom.name.split(',')[0]}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {officialCategories.map((cat) => {
-              const isSelected = selectedCategory === cat.name || selectedCategory === cat.id
-              const Icon = cat.icon
+          {/* Sous-catégories (Corps de métier) */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+            {availableCategoriesForDomain.map((subCat) => {
+              const isActive = selectedSubCategory === subCat
               return (
-                <div
-                  key={cat.id}
-                  onClick={() => { setSelectedCategory(cat.name); setValidationError(''); }}
-                  className={`p-5 rounded-3xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    isSelected
-                      ? 'border-orange-500 bg-orange-50/40 shadow-sm'
-                      : 'border-slate-200/80 hover:border-slate-300 hover:bg-slate-50'
+                <button
+                  key={subCat}
+                  type="button"
+                  onClick={() => setSelectedSubCategory(subCat)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${
-                      isSelected ? 'bg-orange-500 text-white shadow' : 'bg-slate-100 text-slate-700'
-                    }`}>
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    {isSelected && <CheckCircle2 className="w-5 h-5 text-orange-600" />}
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-900 text-sm">{cat.name}</h3>
-                    <p className="text-xs text-slate-500 mt-1">{cat.desc}</p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span className="font-extrabold text-orange-600">Tarif: {cat.price}</span>
-                    <span className="text-slate-400">ETA {cat.estTime}</span>
-                  </div>
-                </div>
+                  {subCat}
+                </button>
               )
             })}
+          </div>
+
+          {/* Liste des Prestations disponibles avec prix en FCFA */}
+          <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+            {filteredServicesForStep1.length === 0 ? (
+              <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200">
+                <p className="text-xs font-bold text-slate-700">Aucune prestation trouvée pour votre recherche.</p>
+                <button
+                  onClick={() => { setServiceSearch(''); setSelectedSubCategory('Toutes'); }}
+                  className="mt-2 text-[11px] font-bold text-orange-600 hover:underline"
+                >
+                  Réinitialiser la recherche
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredServicesForStep1.map((srv) => {
+                  const isSelected = selectedService?.id === srv.id
+                  return (
+                    <div
+                      key={srv.id}
+                      onClick={() => {
+                        setSelectedService(srv)
+                        setValidationError('')
+                      }}
+                      className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
+                        isSelected
+                          ? 'border-orange-500 bg-orange-50/50 shadow-sm ring-1 ring-orange-500/30'
+                          : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                            {srv.category}
+                          </span>
+                          <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm mt-0.5 leading-snug">
+                            {srv.name}
+                          </h4>
+                          {srv.description && (
+                            <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">
+                              {srv.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="shrink-0">
+                          {isSelected ? (
+                            <div className="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center">
+                              <CheckCircle2 className="w-4 h-4" />
+                            </div>
+                          ) : (
+                            <div className="w-6 h-6 rounded-full border border-slate-300" />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span className="font-black text-emerald-600 text-sm">
+                          {srv.formattedPrice}
+                        </span>
+                        {srv.estimated_time && (
+                          <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {srv.estimated_time}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           {/* Urgency Level */}
@@ -497,12 +602,17 @@ export default function DashboardOrder() {
             </div>
           </div>
 
-          <div className="pt-4 flex justify-end">
+          <div className="pt-4 flex items-center justify-between border-t border-slate-100">
+            <div className="text-xs">
+              <span className="text-slate-500">Prestation choisie : </span>
+              <strong className="text-slate-900 font-extrabold">{selectedService?.name}</strong>
+              <span className="text-emerald-600 font-black ml-2">({selectedService?.formattedPrice})</span>
+            </div>
             <button
               onClick={handleGoToStep2}
               className="px-6 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
             >
-              <span>Continuer (Détails)</span>
+              <span>Continuer (Adresse & Détails)</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -513,33 +623,41 @@ export default function DashboardOrder() {
       {currentStep === 2 && (
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
           <div>
-            <h2 className="text-lg font-black text-slate-900 mb-1">Détails de la prestation & Adresse</h2>
-            <p className="text-xs text-slate-500">Tous les champs ci-dessous sont obligatoires pour valider l'intervention</p>
+            <h2 className="text-lg font-black text-slate-900 mb-1">Localisation & Précisions</h2>
+            <p className="text-xs text-slate-500">
+              Vérifiez la prestation sélectionnée et indiquez l'adresse exacte d'intervention.
+            </p>
           </div>
 
           <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Intitulé du besoin <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => { setTitle(e.target.value); setValidationError(''); }}
-                placeholder="Ex: Réparation fuite évier, coiffure homme, vidange moto..."
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold"
-              />
+            {/* Prestation sélectionnée rappel */}
+            <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-200 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-orange-600 block">
+                  Prestation retenue
+                </span>
+                <h3 className="font-extrabold text-slate-900 text-sm mt-0.5">
+                  {selectedService?.name}
+                </h3>
+                <p className="text-xs text-slate-500">{currentDomainObj.name} • {selectedService?.category}</p>
+              </div>
+              <div className="text-right">
+                <span className="text-xs font-bold text-slate-400 block">Tarif officiel</span>
+                <span className="font-black text-base text-emerald-600">
+                  {selectedService?.formattedPrice}
+                </span>
+              </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Description détaillée <span className="text-red-500">*</span>
+                Précisions complémentaires (Optionnel)
               </label>
               <textarea
-                rows={4}
+                rows={3}
                 value={description}
                 onChange={(e) => { setDescription(e.target.value); setValidationError(''); }}
-                placeholder="Précisez la nature de la panne, les spécificités du matériel ou vos exigences..."
+                placeholder="Ex: Marque de l'appareil, consignes d'accès particulières, étage..."
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold"
               />
             </div>
@@ -756,13 +874,19 @@ export default function DashboardOrder() {
 
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
             <div className="flex justify-between text-xs">
-              <span className="text-slate-500">Intitulé de l'intervention :</span>
-              <span className="font-bold text-slate-900">{title}</span>
+              <span className="text-slate-500">Prestation demandée :</span>
+              <span className="font-extrabold text-slate-900">{selectedService?.name}</span>
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-slate-500">Domaine d'activité :</span>
-              <span className="font-bold text-slate-900">{selectedCategory}</span>
+              <span className="text-slate-500">Corps de métier & Domaine :</span>
+              <span className="font-bold text-slate-700">{selectedService?.category} ({currentDomainObj.name})</span>
             </div>
+            {description.trim() && (
+              <div className="flex justify-between text-xs">
+                <span className="text-slate-500">Précisions :</span>
+                <span className="font-medium text-slate-700 max-w-[65%] text-right">{description}</span>
+              </div>
+            )}
             <div className="flex justify-between text-xs">
               <span className="text-slate-500">Adresse de passage :</span>
               <span className="font-bold text-slate-900">{address}</span>
@@ -774,7 +898,7 @@ export default function DashboardOrder() {
             <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
               <span className="font-bold text-slate-700">Tarif de l'intervention :</span>
               <span className="font-black text-emerald-600 text-lg">
-                {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA
+                {selectedService?.formattedPrice}
               </span>
             </div>
           </div>
@@ -950,14 +1074,24 @@ export default function DashboardOrder() {
                 <div className="space-y-2">
                   <button
                     type="button"
+                    disabled={saspayStatusStep === 'pushing'}
                     onClick={triggerSasPayPush}
-                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
                   >
-                    <Phone className="w-4 h-4" />
-                    <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                    {saspayStatusStep === 'pushing' ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Transmission de l'invite USSD en cours...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Phone className="w-4 h-4" />
+                        <span>Envoyer la Demande USSD ({saspayNetwork} - {getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA)</span>
+                      </>
+                    )}
                   </button>
-                  <p className="text-[11px] text-center text-slate-500 font-medium">
-                    Montant fixe garanti : vous recevrez une invitation officielle sur votre téléphone pour valider avec votre code secret.
+                  <p className="text-[11px] text-center text-slate-500 font-medium leading-relaxed">
+                    Montant exact garanti : exactement <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> sera retiré de votre compte. Zéro frais supplémentaire : les frais SasPay sont entièrement pris en charge par GoRéparr.
                   </p>
                 </div>
               </div>
@@ -997,22 +1131,52 @@ export default function DashboardOrder() {
             )}
 
             {saspayStatusStep === 'waiting_pin' && (
-              <div className="space-y-5 text-center py-2">
+              <div className="space-y-4 text-center py-2">
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center ring-8 ring-emerald-50 animate-pulse">
                   <Phone className="w-8 h-8" />
                 </div>
 
                 <div>
                   <span className="text-[11px] font-mono font-bold text-slate-400 block">Réf: {saspayTxRef}</span>
-                  <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD envoyée sur votre Téléphone !</h4>
-                  <p className="text-xs text-slate-600 max-w-xs mx-auto mt-2 leading-relaxed">
-                    Une demande de confirmation de <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> vient de s'afficher sur votre téléphone <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
-                    Saisissez votre <strong>Code Secret MoMo</strong> pour valider le montant.
+                  <h4 className="font-black text-slate-900 text-base mt-1">Invite USSD transmise sur votre Téléphone !</h4>
+                  <p className="text-xs text-slate-600 max-w-xs mx-auto mt-1 leading-relaxed">
+                    Une demande de confirmation de <strong>{getCategoryNumericPrice().toLocaleString('fr-FR')} FCFA</strong> a été envoyée vers le <strong>+229 {saspayPhone}</strong> ({saspayNetwork}).
                   </p>
                 </div>
 
-                <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-xs font-semibold">
-                  <span>Temps restant pour taper votre code secret: <strong>{saspayCountdown}s</strong></span>
+                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800 text-xs font-semibold">
+                  <span>Temps de réponse estimé: <strong>{saspayCountdown}s</strong></span>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-left text-xs space-y-2">
+                  <div className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Invite non reçue sur votre écran ?</span>
+                  </div>
+                  <ul className="text-slate-600 space-y-1 pl-4 list-disc text-[11px] leading-relaxed">
+                    {saspayNetwork.toLowerCase().includes('moov') && (
+                      <li>Moov Money : Composez <strong>*133#</strong> (ou <strong>*133*5#</strong>) pour valider la transaction en attente.</li>
+                    )}
+                    {saspayNetwork.toLowerCase().includes('mtn') && (
+                      <li>MTN MoMo : Composez <strong>*124#</strong> / <strong>*138#</strong> ou ouvrez l'application <strong>MTN MoMo</strong> pour valider.</li>
+                    )}
+                    {saspayNetwork.toLowerCase().includes('celt') && (
+                      <li>Celtiis Cash : Composez <strong>*888#</strong> pour valider la transaction en attente.</li>
+                    )}
+                  </ul>
+                  {saspayCheckoutUrl && (
+                    <div className="pt-1.5 text-center">
+                      <a
+                        href={saspayCheckoutUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm transition-all"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Valider via le Guichet Web Secours</span>
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 <button

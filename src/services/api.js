@@ -84,12 +84,12 @@ async function request(endpoint, options = {}, retries = 2) {
 }
 
 export const api = {
-  get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }),
+  get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }, options.retries ?? 2),
   post: (endpoint, body, options = {}) => 
-    request(endpoint, { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }),
+    request(endpoint, { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
   patch: (endpoint, body, options = {}) => 
-    request(endpoint, { ...options, method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body) }),
+    request(endpoint, { ...options, method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
   put: (endpoint, body, options = {}) => 
-    request(endpoint, { ...options, method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body) }),
-  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: 'DELETE' })
+    request(endpoint, { ...options, method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
+  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: 'DELETE' }, options.retries ?? 0)
 }
