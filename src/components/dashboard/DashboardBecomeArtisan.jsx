@@ -24,6 +24,7 @@ import {
 import { beninData } from '@/data/benin'
 import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
+import { DOMAINS_CONFIG, getCategoriesByDomain } from '@/data/servicesCatalog'
 
 export default function DashboardBecomeArtisan() {
   const { user } = useAuth()
@@ -96,38 +97,11 @@ export default function DashboardBecomeArtisan() {
       })
   }, [user])
 
-  const officialDomains = [
-    {
-      id: 'batiment',
-      name: 'Bâtiment, Dépannage & Maintenance',
-      trades: ['Électricité', 'Plomberie', 'Maçonnerie', 'Peinture', 'Menuiserie', 'Froid & Clim', 'Serrurerie']
-    },
-    {
-      id: 'beaute',
-      name: 'Mode, Beauté & Bien-être',
-      trades: ['Coiffure', 'Esthétique', 'Couture', 'Stylisme', 'Cordonnerie']
-    },
-    {
-      id: 'entretien',
-      name: 'Entretien, Nettoyage & Confort',
-      trades: ['Ménage', 'Blanchisserie', 'Jardinage', 'Lavage auto/moto']
-    },
-    {
-      id: 'mecanique',
-      name: 'Mécanique & Mobilité',
-      trades: ['Mécanique Auto', 'Mécanique Moto', 'Vulcanisation', 'Remorquage']
-    },
-    {
-      id: 'electronique',
-      name: 'Services Électroniques & Numériques',
-      trades: ['Réparation Électronique', 'Installation Équipements', 'Dépannage PC / TV / Réseaux']
-    },
-    {
-      id: 'courses',
-      name: 'Courses & Autres Services',
-      trades: ['Livraison de gaz', 'Achat de médicaments', 'Courses & Conciergerie']
-    }
-  ]
+  const officialDomains = DOMAINS_CONFIG.map(domain => ({
+    id: domain.id,
+    name: domain.name,
+    trades: getCategoriesByDomain(domain.id)
+  }))
 
   const workingHourOptions = [
     '08:00 - 18:00 (Standard)',

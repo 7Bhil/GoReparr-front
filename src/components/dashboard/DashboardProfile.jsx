@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContext'
+import { api } from '@/services/api'
 import { 
   User, 
   Mail, 
@@ -11,15 +12,19 @@ import {
   CreditCard, 
   Smartphone, 
   CheckCircle2, 
+  AlertCircle,
   Plus, 
   Trash2, 
-  Save
+  Save,
+  Loader2
 } from 'lucide-react'
 
 export default function DashboardProfile() {
-  const { user } = useAuth()
+  const { user, updateUserState } = useAuth()
   const [activeTab, setActiveTab] = useState('personal')
   const [toastMessage, setToastMessage] = useState(null)
+  const [errorMessage, setErrorMessage] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
 
   // Profile Form States
   const [fullName, setFullName] = useState(user?.name || '')
@@ -48,10 +53,40 @@ export default function DashboardProfile() {
     { id: 1, title: 'Domicile Principale', address: 'Porto-Novo, Bénin', isDefault: true }
   ])
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault()
-    setToastMessage('Modifications enregistrées avec succès !')
-    setTimeout(() => setToastMessage(null), 3000)
+    setIsSaving(true)
+    setErrorMessage(null)
+
+    try {
+      const res = await api.put('/auth/profile', {
+        name: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim()
+      })
+
+      if (res && res.user) {
+        updateUserState(res.user)
+      } else {
+        // Fallback si pas de structure enveloppée
+        updateUserState({
+          ...user,
+          name: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim()
+        })
+      }
+
+      setToastMessage('Modifications enregistrées avec succès !')
+      setTimeout(() => setToastMessage(null), 3000)
+    } catch (err) {
+      const msg = err?.errors 
+        ? Object.values(err.errors).flat().join(' ')
+        : (err.message || 'Erreur lors de l\'enregistrement du profil.')
+      setErrorMessage(msg)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -129,6 +164,13 @@ export default function DashboardProfile() {
             <p className="text-xs text-slate-500">Ces informations seront partagées avec l'artisan lors de chaque intervention.</p>
           </div>
 
+          {errorMessage && (
+            <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs font-semibold text-red-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Nom complet</label>
@@ -186,10 +228,20 @@ export default function DashboardProfile() {
           <div className="pt-4 flex justify-end border-t border-slate-100">
             <button
               type="submit"
-              className="px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow transition-all flex items-center gap-2"
+              disabled={isSaving}
+              className="px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-xs shadow transition-all flex items-center gap-2"
             >
-              <Save className="w-4 h-4 text-orange-400" />
-              <span>Enregistrer les modifications</span>
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-orange-400" />
+                  <span>Enregistrement...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 text-orange-400" />
+                  <span>Enregistrer les modifications</span>
+                </>
+              )}
             </button>
           </div>
         </form>
