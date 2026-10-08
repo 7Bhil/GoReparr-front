@@ -46,6 +46,7 @@ const AdminUsers = lazy(() => import('@/components/admin/AdminUsers'))
 const AdminServices = lazy(() => import('@/components/admin/AdminServices'))
 const AdminPayments = lazy(() => import('@/components/admin/AdminPayments'))
 const AdminSettings = lazy(() => import('@/components/admin/AdminSettings'))
+const AdminProfile = lazy(() => import('@/components/admin/AdminProfile'))
 
 // Moderation Space
 const ModerationLayout = lazy(() => import('@/components/moderation/ModerationLayout'))
@@ -148,6 +149,7 @@ function App() {
               <Route path="complaints" element={<AdminComplaints />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="settings" element={<AdminSettings />} />
+              <Route path="profile" element={<AdminProfile />} />
             </Route>
 
             {/* Moderation Portal Space */}

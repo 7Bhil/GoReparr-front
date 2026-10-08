@@ -125,7 +125,8 @@ export default function AdminOrders() {
                   const clientName = order.client?.name || 'Client GoRéparr'
                   const clientPhone = order.client?.phone || 'N/A'
                   const artisanName = order.artisan?.user?.name || order.artisan?.workshop_name || 'Non assigné'
-                  const priceFormatted = `${Number(order.price || 0).toLocaleString('fr-FR')} FCFA`
+                  const rawPrice = order.financials?.price ?? order.price ?? 0
+                  const priceFormatted = `${Number(rawPrice).toLocaleString('fr-FR')} FCFA`
                   
                   return (
                     <tr key={order.id} className="hover:bg-slate-50/60 transition-colors">
@@ -208,7 +209,9 @@ export default function AdminOrders() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Montant total:</span>
-                  <span className="font-extrabold text-orange-600 text-sm">{Number(selectedOrder.price || 0).toLocaleString('fr-FR')} FCFA</span>
+                  <span className="font-extrabold text-orange-600 text-sm">
+                    {Number(selectedOrder.financials?.price ?? selectedOrder.price ?? 0).toLocaleString('fr-FR')} FCFA
+                  </span>
                 </div>
               </div>
             </div>

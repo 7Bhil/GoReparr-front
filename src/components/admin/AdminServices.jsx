@@ -18,7 +18,7 @@ import {
   AlertCircle
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { DOMAINS_CONFIG } from '@/data/servicesCatalog'
+import { DOMAINS_CONFIG, SERVICES_CATALOG } from '@/data/servicesCatalog'
 
 export default function AdminServices() {
   const [services, setServices] = useState([])
@@ -66,12 +66,26 @@ export default function AdminServices() {
     setError('')
     try {
       const res = await api.get('/admin/services')
-      if (res?.data) {
+      if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
         setServices(res.data)
+      } else {
+        // Fallback résilient : charger le catalogue officiel des 150 prestations
+        setServices(SERVICES_CATALOG.map(s => ({
+          ...s,
+          is_active: true,
+          base_price: s.numericPrice || parseFloat(s.base_price) || 0,
+          formatted_price: s.formattedPrice
+        })))
       }
     } catch (err) {
-      console.error("Erreur lors de la récupération des services :", err)
-      setError("Impossible de charger les prestations depuis le serveur.")
+      console.warn("API Prestations indisponible, chargement du catalogue local :", err)
+      // Fallback sur le catalogue officiel complet
+      setServices(SERVICES_CATALOG.map(s => ({
+        ...s,
+        is_active: true,
+        base_price: s.numericPrice || parseFloat(s.base_price) || 0,
+        formatted_price: s.formattedPrice
+      })))
     } finally {
       setLoading(false)
     }

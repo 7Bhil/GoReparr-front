@@ -14,12 +14,14 @@ import {
   Car,
   Home,
   AlertTriangle,
+  AlertCircle,
   Zap,
   Check,
   Building2,
   DollarSign,
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
+  Loader2
 } from 'lucide-react'
 import { beninData } from '@/data/benin'
 import { api } from '@/services/api'
@@ -183,7 +185,8 @@ export default function DashboardBecomeArtisan() {
           await api.post('/artisan/onboard', payload)
           setApplicationSubmitted(true)
         } catch (err) {
-          setApiError(err.message || 'Erreur lors de l\'envoi du dossier. Veuillez vérifier vos informations.')
+          const detail = err?.errors ? Object.values(err.errors).flat().join(' ') : ''
+          setApiError(detail || err.message || 'Erreur lors de l\'envoi du dossier. Veuillez vérifier vos informations.')
         } finally {
           setIsSubmitting(false)
         }
@@ -253,6 +256,14 @@ export default function DashboardBecomeArtisan() {
 
           <form onSubmit={(e) => { e.preventDefault(); handleNextStep(); }} className="p-6 sm:p-8 space-y-8">
             
+            {/* Global API Error Alert Banner */}
+            {apiError && (
+              <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2.5 animate-in fade-in duration-200">
+                <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />
+                <span>{apiError}</span>
+              </div>
+            )}
+
             {/* STEP 1: Atelier & Métier */}
             {currentStep === 1 && (
               <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -622,11 +633,21 @@ export default function DashboardBecomeArtisan() {
 
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={handleNextStep}
-                className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/20 transition-all flex items-center gap-2"
+                className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-lg shadow-orange-500/20 transition-all flex items-center gap-2"
               >
-                <span>{currentStep === 3 ? 'Soumettre le dossier complet' : 'Étape suivante'}</span>
-                {currentStep < 3 ? <ArrowRight className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Transmission du dossier...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{currentStep === 3 ? 'Soumettre le dossier complet' : 'Étape suivante'}</span>
+                    {currentStep < 3 ? <ArrowRight className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                  </>
+                )}
               </button>
             </div>
 

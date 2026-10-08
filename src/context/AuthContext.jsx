@@ -55,6 +55,31 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     fetchCurrentUser()
 
+    // Vérification de l'expiration 4h pour la session administrateur
+    const checkAdminSessionExpiry = () => {
+      try {
+        const storedUser = localStorage.getItem('goreparr_user')
+        const adminLoginTime = localStorage.getItem('goreparr_admin_login_at')
+        if (storedUser && adminLoginTime) {
+          const parsed = JSON.parse(storedUser)
+          if (parsed?.role === 'admin') {
+            const elapsedMs = Date.now() - Number(adminLoginTime)
+            const fourHoursMs = 4 * 60 * 60 * 1000 // 4 heures = 14 400 000 ms
+            if (elapsedMs >= fourHoursMs) {
+              console.warn('[Security] Session administrateur expirée après 4h. Déconnexion automatique.')
+              logout()
+            }
+          }
+        }
+      } catch (err) {
+        // En cas d'erreur de parsing, ignorer
+      }
+    }
+
+    // Vérifier immédiatement puis toutes les minutes
+    checkAdminSessionExpiry()
+    const expiryInterval = setInterval(checkAdminSessionExpiry, 60000)
+
     const handleUnauthorized = () => {
       updateUserState(null)
     }
@@ -64,6 +89,7 @@ export function AuthProvider({ children }) {
     }
 
     return () => {
+      clearInterval(expiryInterval)
       if (typeof window !== 'undefined') {
         window.removeEventListener('goreparr:unauthorized', handleUnauthorized)
       }
@@ -81,6 +107,11 @@ export function AuthProvider({ children }) {
       if (token) {
         setToken(token)
         updateUserState(currentUser)
+        if (currentUser?.role === 'admin') {
+          localStorage.setItem('goreparr_admin_login_at', String(Date.now()))
+        } else {
+          localStorage.removeItem('goreparr_admin_login_at')
+        }
       }
       return data
     } catch (err) {
@@ -117,6 +148,7 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     // 1. Purge locale immédiate : l'interface réagit à la milliseconde sans attente
     removeToken()
+    localStorage.removeItem('goreparr_admin_login_at')
     updateUserState(null)
 
     // 2. Notification au serveur en arrière-plan (sans bloquer l'utilisateur)

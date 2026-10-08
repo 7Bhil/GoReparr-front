@@ -315,6 +315,7 @@ export default function DashboardOrder() {
         payload.append('urgency', urgency === 'urgente' ? 'Urgent' : 'Normal')
         payload.append('scheduled_date', date)
         payload.append('time_slot', timeSlot)
+        if (saspayTxRef) payload.append('payment_ref', saspayTxRef)
         payload.append('photo', photoFile)
       } else {
         payload = {
@@ -329,7 +330,8 @@ export default function DashboardOrder() {
           price: realAmount,
           urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
           scheduled_date: date,
-          time_slot: timeSlot
+          time_slot: timeSlot,
+          ...(saspayTxRef ? { payment_ref: saspayTxRef } : {})
         }
       }
 
