@@ -19,7 +19,9 @@ import {
   Activity,
   AlertTriangle,
   Clock,
-  HelpCircle
+  HelpCircle,
+  User,
+  KeyRound
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -149,6 +151,7 @@ export default function AdminLayout() {
       badgeColor: 'bg-orange-500 text-white font-bold'
     },
     { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
+    { path: '/go/profile', label: 'Mon Profil & Sécurité', icon: User },
   ]
 
   const mockAdminNotifications = [
@@ -430,7 +433,10 @@ export default function AdminLayout() {
                     </span>
                   </div>
                   <div className="py-1">
-                    <Link to="/admin/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    <Link to="/go/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <KeyRound className="w-4 h-4 text-orange-500" /> Mon Profil & Mot de passe
+                    </Link>
+                    <Link to="/go/settings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <Settings className="w-4 h-4 text-slate-400" /> Configuration Système
                     </Link>
                   </div>
