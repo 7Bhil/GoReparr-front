@@ -85,23 +85,29 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
         return '/dashboard/support'
       }
 
-      // 1. Fetch User / Artisan Orders
-      const orderRes = await api.get(user.role === 'artisan' ? '/artisan/requests' : '/orders').catch(() => null)
+      // 1. Fetch User / Artisan / Admin Orders
+      const orderRes = await api.get('/orders').catch(() => null)
       const orderList = Array.isArray(orderRes) ? orderRes : (orderRes?.orders || orderRes?.requests || orderRes?.data || [])
       
       orderList.forEach((order) => {
         const id = `order-${order.id}`
         const defaultUnread = order.status === 'en_cours' || order.status === 'en_attente' || order.status === 'pending'
-        const rawDate = order.created_at || order.updated_at || new Date().toISOString()
+        const rawDate = order.timeline?.created_at || order.created_at || order.updated_at || new Date().toISOString()
+        const city = order.location?.city || order.city || ''
+        const neighborhood = order.location?.neighborhood || order.neighborhood || ''
+        const sectorLabel = [city, neighborhood].filter(Boolean).join(' • ')
+        const timeSlot = order.schedule?.time_slot || order.time_slot || ''
+
         newNotifs.push({
           id,
           category: 'orders',
           title: `Intervention #${order.order_ref || order.id} — ${
             order.status === 'en_cours' ? 'En cours' : 
             order.status === 'terminee' ? 'Terminée' : 
-            order.status === 'annulee' ? 'Annulée' : 'Nouvelle commande'
+            order.status === 'annulee' ? 'Annulée' : 
+            user.role === 'artisan' ? 'Nouvelle demande dans votre secteur' : 'Nouvelle commande'
           }`,
-          description: `${order.title || order.service_name || 'Dépannage GoRéparr'} - Statut : ${order.status}`,
+          description: `${order.title || order.service_name || 'Dépannage GoRéparr'}${sectorLabel ? ` (${sectorLabel})` : ''}${timeSlot ? ` • Créneau : ${timeSlot}` : ''}`,
           date: rawDate,
           time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
           unread: readIds.includes(id) || readIds.includes(`ord-${order.id}`) ? false : defaultUnread,
