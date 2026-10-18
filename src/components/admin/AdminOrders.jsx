@@ -416,13 +416,13 @@ export default function AdminOrders() {
                 <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
                   <span className="text-[10px] text-orange-400 block">GoRéparr (15%)</span>
                   <span className="font-extrabold text-orange-400 text-sm">
-                    {Number(selectedOrder.financials?.commission_amount ?? Math.round((selectedOrder.price || 0) * 0.15)).toLocaleString('fr-FR')} FCFA
+                    {Number(selectedOrder.financials?.commission_amount ?? ((selectedOrder.price || 0) - Math.ceil((selectedOrder.price || 0) * 0.85))).toLocaleString('fr-FR')} FCFA
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
                   <span className="text-[10px] text-emerald-400 block">Net Artisan (85%)</span>
                   <span className="font-extrabold text-emerald-400 text-sm">
-                    {Number(selectedOrder.financials?.artisan_payout_amount ?? Math.round((selectedOrder.price || 0) * 0.85)).toLocaleString('fr-FR')} FCFA
+                    {Number(selectedOrder.financials?.artisan_payout_amount ?? Math.ceil((selectedOrder.price || 0) * 0.85)).toLocaleString('fr-FR')} FCFA
                   </span>
                 </div>
               </div>

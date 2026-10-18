@@ -44,8 +44,8 @@ export default function ArtisanHome() {
   const completedJobs = orders.filter(o => o.status === 'terminee' || o.status === 'termine')
 
   const totalEarnings = completedJobs.reduce((acc, o) => {
-    const val = Number(o.financials?.price || o.price || 0)
-    return acc + (val * 0.85) // 85% after 15% commission
+    const val = Number(o.financials?.artisan_payout_amount || o.artisan_payout_amount || Math.ceil((o.financials?.price || o.price || 0) * 0.85))
+    return acc + val
   }, 0)
 
   const artisanName = user?.name || artisan?.workshop_name || 'Artisan GoRéparr'

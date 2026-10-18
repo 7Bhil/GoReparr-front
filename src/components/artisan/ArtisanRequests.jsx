@@ -179,7 +179,7 @@ export default function ArtisanRequests() {
             const clientName = req.client?.name || 'Client GoRéparr'
             const clientPhone = req.client?.phone || req.phone || null
             const price = req.financials?.price ?? req.price
-            const netArtisan = req.financials?.artisan_payout_amount ?? (price ? Math.round(Number(price) * 0.85) : null)
+            const netArtisan = req.financials?.artisan_payout_amount ?? (price ? Math.ceil(Number(price) * 0.85) : null)
             const photoUrl = req.photo_url || null
             const mapsUrl = buildGoogleMapsUrl(req)
             const whatsappUrl = buildWhatsAppUrl(clientPhone, req.order_ref || req.id, req.service_name || req.domain)

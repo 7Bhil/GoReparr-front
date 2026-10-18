@@ -86,15 +86,6 @@ export default function AdminHome() {
       color: 'text-purple-600', 
       bgColor: 'bg-purple-50 border-purple-200' 
     },
-    { 
-      label: 'Commission Nette (15%)', 
-      value: statsObj?.financials ? `${Number(statsObj.financials.net_commission_goreparr || 0).toLocaleString('fr-FR')} FCFA` : '0 FCFA', 
-      change: statsObj?.financials ? `Volume: ${Number(statsObj.financials.gmv_total || 0).toLocaleString('fr-FR')} FCFA` : 'Volume: 0 FCFA', 
-      isUp: true, 
-      icon: CreditCard, 
-      color: 'text-orange-600', 
-      bgColor: 'bg-orange-50 border-orange-200' 
-    },
     {
       label: 'Solde En Direct SasPay',
       value: saspayWallet?.available_amount !== undefined 

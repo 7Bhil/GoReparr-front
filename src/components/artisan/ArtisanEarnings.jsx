@@ -257,6 +257,9 @@ export default function ArtisanEarnings() {
                   <p className="text-[11px] text-slate-500">
                     Seuil minimum de retrait Mobile Money : <strong className="text-slate-800">2 500 FCFA</strong>.
                   </p>
+                  <p className="text-[11px] text-emerald-700 font-medium">
+                    Frais de transfert MoMo pris en charge par GoRéparr : vous recevez 100% de la somme demandée.
+                  </p>
                   {(stats.available_balance || 0) < 2500 && (
                     <p className="text-[11px] text-amber-700 font-semibold pt-1">
                       Votre solde actuel est inférieur au seuil de 2 500 FCFA. Il augmentera dès vos prochaines interventions terminées.
