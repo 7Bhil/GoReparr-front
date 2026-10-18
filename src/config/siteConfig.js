@@ -83,10 +83,12 @@ export const siteConfig = {
     contact: "#contact"
   },
 
-  // Informations légales
+  // Informations légales & Gouvernance
   legalInfo: {
-    copyright: "© 2026 GoRéparr. Tous droits réservés.",
-    companyType: "SARL",
+    copyright: "© 2026 GoRéparr Bénin. Tous droits réservés.",
+    companyType: "SAS / SARL",
+    ceo: "Amen KOUDADJOU",
+    cto: "Bhilal CHTOU",
     siret: "",
     rcs: ""
   }
