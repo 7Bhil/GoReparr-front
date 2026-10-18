@@ -51,8 +51,9 @@ export default function InstallPWAPrompt() {
     setShowPrompt(false)
   }
 
-  // Floating prompt disabled in compliance with GEMINI.md anti-floating widgets rule
-  return null
+  if (!showPrompt) return null
+
+  return (
     <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md bg-slate-900/95 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl border border-slate-700/80 z-[9990] flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
       <div className="flex items-center gap-3">
         <div className="w-12 h-12 rounded-xl bg-slate-800 p-1.5 flex items-center justify-center border border-slate-700 shrink-0">
