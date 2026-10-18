@@ -189,34 +189,53 @@ export default function DashboardOrder() {
     setIsLocating(true)
     setLocationError('')
 
+    const onPositionSuccess = (pos) => {
+      const lat = pos.coords.latitude
+      const lng = pos.coords.longitude
+      setCoords({ lat, lng })
+      setIsLocating(false)
+      setShowGpsModal(false)
+      setLocationError('')
+      const gpsTag = `(GPS : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E)`
+      setAddress(prev => {
+        const trimmed = prev?.trim() || ''
+        if (!trimmed || trimmed.startsWith('Repère GPS')) {
+          return `Repère GPS Haute Précision : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`
+        }
+        if (trimmed.includes('(GPS :')) {
+          return trimmed.replace(/\(GPS : [^)]+\)/, gpsTag)
+        }
+        return `${trimmed} ${gpsTag}`
+      })
+    }
+
+    const onPositionError = (err) => {
+      // Si la haute précision échoue ou timeout sur mobile (antenne GPS lente), réessayer avec le réseau/antennes relais
+      if (err.code === 3 || err.code === 2) {
+        navigator.geolocation.getCurrentPosition(
+          onPositionSuccess,
+          () => {
+            setIsLocating(false)
+            setGpsModalStep('blocked')
+            setShowGpsModal(true)
+            setLocationError("Impossible de capturer votre position GPS. Veuillez vérifier que la localisation de votre smartphone est activée.")
+          },
+          { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 }
+        )
+        return
+      }
+
+      setIsLocating(false)
+      // Code 1 = PERMISSION_DENIED
+      setGpsModalStep('blocked')
+      setShowGpsModal(true)
+      setLocationError("Accès GPS refusé ou non disponible. Cliquez ici pour débloquer en 1 clic.")
+    }
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude
-        const lng = pos.coords.longitude
-        setCoords({ lat, lng })
-        setIsLocating(false)
-        setShowGpsModal(false)
-        setLocationError('')
-        const gpsTag = `(GPS : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E)`
-        setAddress(prev => {
-          const trimmed = prev?.trim() || ''
-          if (!trimmed || trimmed.startsWith('Repère GPS')) {
-            return `Repère GPS Haute Précision : ${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`
-          }
-          if (trimmed.includes('(GPS :')) {
-            return trimmed.replace(/\(GPS : [^)]+\)/, gpsTag)
-          }
-          return `${trimmed} ${gpsTag}`
-        })
-      },
-      (err) => {
-        setIsLocating(false)
-        // Code 1 = PERMISSION_DENIED, Code 2 = POSITION_UNAVAILABLE (GPS éteint)
-        setGpsModalStep('blocked')
-        setShowGpsModal(true)
-        setLocationError("Accès GPS non disponible ou bloqué. Cliquez ici pour débloquer en 1 clic.")
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      onPositionSuccess,
+      onPositionError,
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
     )
   }
 
