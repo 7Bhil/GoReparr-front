@@ -236,8 +236,8 @@ export default function ArtisanEarnings() {
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h4 className="text-lg font-black text-slate-900">Demande de retrait soumise à l'administration</h4>
-                <p className="text-xs text-slate-600">Votre demande de {Number(amount).toLocaleString('fr-FR')} FCFA vers le numéro {momoNumber || 'MoMo'} ({network}) a été transmise à l'administrateur pour validation et virement.</p>
+                <h4 className="text-lg font-black text-slate-900">Virement Mobile Money validé</h4>
+                <p className="text-xs text-slate-600">Votre virement de {Number(amount).toLocaleString('fr-FR')} FCFA vers le numéro {momoNumber || 'MoMo'} ({network}) a été approuvé. Le transfert est en cours d'acheminement vers votre compte.</p>
               </div>
             ) : (
               <form onSubmit={handleWithdrawSubmit} className="space-y-4">
