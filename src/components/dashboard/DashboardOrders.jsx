@@ -411,66 +411,35 @@ export default function DashboardOrders() {
                 </div>
               </div>
 
-              {/* Notification / Alerte prioritaire si la prestation est terminée mais non payée */}
-              {order.status === 'termine' && !order.isPaid && (
-                <div className="p-4 rounded-2xl bg-red-50 border border-red-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-900 animate-in fade-in">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
-                      <Zap className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="font-extrabold text-sm text-red-950">Intervention terminée : Paiement requis</p>
-                      <p className="text-red-700 text-xs">L'artisan a finalisé les travaux. Veuillez régler {order.price} via Mobile Money pour clôturer le dossier.</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleOpenPayment(order)}
-                    className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow-md shadow-red-600/20 transition-all flex items-center justify-center gap-2 shrink-0"
-                  >
-                    <CreditCard className="w-4 h-4" />
-                    <span>Régler maintenant ({order.price})</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Information d'anticipation si artisan assigné et statut en_cours non payé */}
-              {order.status === 'en_cours' && !order.isPaid && (
-                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
-                  <div className="flex items-center gap-2.5">
-                    <Info className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>L'artisan a pris en charge votre mission. Vous pouvez régler dès maintenant par anticipation ou attendre la fin des travaux.</span>
-                  </div>
-                  <button
-                    onClick={() => handleOpenPayment(order)}
-                    className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 shrink-0"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>Payer par anticipation</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Order Meta details bar */}
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-600">
+              {/* Order quick summary bar */}
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 bg-slate-50/70 p-3 rounded-2xl border border-slate-100">
                 <div className="flex flex-wrap items-center gap-4">
-                  <span className="flex items-center gap-1.5 text-slate-500">
-                    <Clock className="w-4 h-4 text-slate-400" />
-                    {order.date} ({order.timeSlot})
+                  <span className="flex items-center gap-1.5 text-slate-700 font-medium">
+                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    {order.date} <span className="text-orange-600 font-bold">({order.timeSlot})</span>
                   </span>
-                  <span className="flex items-center gap-1.5 text-slate-500">
-                    <MapPin className="w-4 h-4 text-slate-400" />
+                  <span className="flex items-center gap-1.5 text-slate-700 font-medium">
+                    <MapPin className="w-3.5 h-3.5 text-orange-500" />
                     {order.address}
                   </span>
                   {order.artisan && (
-                    <span className="flex items-center gap-1.5 font-medium text-slate-800">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      Artisan: {order.artisan.name}
+                    <span className="flex items-center gap-1.5 font-bold text-slate-900">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      {order.artisan.name}
                     </span>
                   )}
                 </div>
 
-                {/* Actions & Rating Button */}
-                <div className="flex items-center gap-2">
+                {/* Statut paiement rapide si terminé */}
+                {order.status === 'termine' && !order.isPaid && (
+                  <span className="text-[11px] font-extrabold text-red-600 bg-red-50 px-2.5 py-0.5 rounded-full border border-red-200 flex items-center gap-1">
+                    <Zap className="w-3 h-3 fill-red-500" /> Paiement en attente
+                  </span>
+                )}
+              </div>
+
+              {/* Actions & Rating Button */}
+              <div className="pt-1 flex items-center justify-end gap-2">
                   {/* Bouton de règlement si non payé */}
                   {!order.isPaid && order.status !== 'annule' && (
                     <button
@@ -519,8 +488,7 @@ export default function DashboardOrders() {
                   </button>
                 </div>
               </div>
-            </div>
-          ))
+            ))
         )}
       </div>
 

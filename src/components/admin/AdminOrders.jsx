@@ -4,7 +4,21 @@ import {
   MapPin, 
   XCircle, 
   Wrench,
-  Eye
+  Eye,
+  Calendar,
+  Clock,
+  Zap,
+  Navigation,
+  ExternalLink,
+  Phone,
+  MessageSquare,
+  Image as ImageIcon,
+  User,
+  CheckCircle2,
+  AlertCircle,
+  CreditCard,
+  DollarSign,
+  X
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -12,6 +26,7 @@ export default function AdminOrders() {
   const [selectedTab, setSelectedTab] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState(null)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -179,51 +194,277 @@ export default function AdminOrders() {
         )}
       </div>
 
-      {/* Inspect Order Modal */}
+      {/* Inspect Order Modal - Detailed view aligned with artisan perspective */}
       {selectedOrder && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200 my-8">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
-                <span className="text-xs font-mono font-bold text-orange-600">Commande {selectedOrder.order_ref || `GR-${selectedOrder.id}`}</span>
-                <h3 className="text-lg font-black text-slate-900">Détails de l'intervention</h3>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-orange-600">Commande #{selectedOrder.order_ref || selectedOrder.id}</span>
+                  {String(selectedOrder.urgency).toLowerCase() === 'urgent' ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold flex items-center gap-1">
+                      <Zap className="w-3 h-3 fill-red-500" /> Urgence (&lt; 30 min)
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold flex items-center gap-1">
+                      <Calendar className="w-3 h-3" /> Rendez-vous Programmé
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-xl font-black text-slate-900 mt-1">
+                  {selectedOrder.service_name || selectedOrder.domain || 'Intervention de dépannage'}
+                </h3>
               </div>
-              <button onClick={() => setSelectedOrder(null)} className="p-1 text-slate-400 hover:text-slate-900">
-                <XCircle className="w-6 h-6" />
+              <button onClick={() => setSelectedOrder(null)} className="p-1.5 text-slate-400 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors">
+                <X className="w-6 h-6" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Client:</span>
-                  <span className="font-bold text-slate-900">{selectedOrder.client?.name || 'Client'} ({selectedOrder.client?.phone || 'N/A'})</span>
+            {/* Description & Photo Section */}
+            {(selectedOrder.description || selectedOrder.photo_url) && (
+              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 space-y-3 text-xs">
+                {selectedOrder.description && (
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 block mb-1">
+                      Description du problème par le client
+                    </span>
+                    <p className="text-slate-800 font-medium leading-relaxed bg-white p-3 rounded-xl border border-amber-200/60">
+                      "{selectedOrder.description}"
+                    </p>
+                  </div>
+                )}
+
+                {selectedOrder.photo_url && (
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 block mb-1.5">
+                      Photo de la panne transmise
+                    </span>
+                    <div 
+                      onClick={() => setZoomedPhotoUrl(selectedOrder.photo_url)}
+                      className="inline-flex items-center gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-100/50 transition-all group"
+                    >
+                      <img 
+                        src={selectedOrder.photo_url} 
+                        alt="Panne" 
+                        className="w-14 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs group-hover:scale-105 transition-transform" 
+                      />
+                      <div className="text-left">
+                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                          <ImageIcon className="w-3.5 h-3.5 text-orange-500" /> Agrandir la photo
+                        </span>
+                        <span className="text-[10px] text-slate-400 block">Cliquer pour zoomer en plein écran</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Location & Scheduling Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {/* Left Column: Location & Google Maps */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                      Lieu d'intervention
+                    </span>
+                    <p className="font-extrabold text-slate-900 text-sm">
+                      {selectedOrder.location?.city || selectedOrder.city || 'Porto-Novo'} 
+                      {(selectedOrder.location?.neighborhood || selectedOrder.neighborhood) ? ` • ${selectedOrder.location?.neighborhood || selectedOrder.neighborhood}` : ''}
+                    </p>
+                    <p className="text-slate-700 font-semibold mt-0.5 leading-relaxed">
+                      {selectedOrder.location?.full_address || selectedOrder.full_address || 'Adresse non spécifiée'}
+                    </p>
+                    {(selectedOrder.location?.latitude || selectedOrder.latitude) && (
+                      <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
+                        <Navigation className="w-3 h-3" /> Coordonnées GPS disponibles
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Artisan:</span>
-                  <span className="font-bold text-slate-900">{selectedOrder.artisan?.user?.name || selectedOrder.artisan?.workshop_name || 'Non assigné'}</span>
+
+                {/* Google Maps Action */}
+                <div className="pt-1">
+                  <a
+                    href={
+                      (selectedOrder.location?.latitude || selectedOrder.latitude)
+                        ? `https://www.google.com/maps/dir/?api=1&destination=${selectedOrder.location?.latitude || selectedOrder.latitude},${selectedOrder.location?.longitude || selectedOrder.longitude}`
+                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedOrder.location?.full_address || selectedOrder.full_address || ''}, ${selectedOrder.location?.city || selectedOrder.city || 'Bénin'}`)}`
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-extrabold text-xs shadow-xs transition-all w-full justify-center"
+                  >
+                    <Navigation className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Ouvrir sur Google Maps</span>
+                    <ExternalLink className="w-3 h-3 opacity-80" />
+                  </a>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Adresse:</span>
-                  <span className="font-bold text-slate-900">{selectedOrder.full_address || selectedOrder.city || 'Porto-Novo'}</span>
+              </div>
+
+              {/* Right Column: Date, Slot & Status */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <Calendar className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                      Programmation
+                    </span>
+                    <p className="font-extrabold text-slate-900 text-sm">
+                      {selectedOrder.schedule?.date || selectedOrder.scheduled_date || 'Aujourd\'hui'}
+                    </p>
+                    <p className="text-orange-600 font-extrabold mt-0.5 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" /> Créneau : {selectedOrder.schedule?.time_slot || selectedOrder.time_slot || 'Dès que possible'}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Montant total:</span>
-                  <span className="font-extrabold text-orange-600 text-sm">
-                    {Number(selectedOrder.financials?.price ?? selectedOrder.price ?? 0).toLocaleString('fr-FR')} FCFA
+
+                <div className="pt-1 border-t border-slate-200/80">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+                    Statut actuel
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold inline-block ${
+                    selectedOrder.status === 'en_cours' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                    selectedOrder.status === 'en_attente' ? 'bg-red-100 text-red-700 border border-red-200' :
+                    'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                  }`}>
+                    {selectedOrder.status === 'en_cours' ? 'Intervention en cours' :
+                     selectedOrder.status === 'en_attente' ? 'En attente d\'artisan' : 'Mission terminée'}
                   </span>
                 </div>
               </div>
             </div>
 
+            {/* Parties : Client & Artisan contacts */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {/* Client Info */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                  Donneur d'ordre (Client)
+                </span>
+                <p className="font-bold text-slate-900 text-sm">{selectedOrder.client?.name || 'Client'}</p>
+                {selectedOrder.client?.phone ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href={`tel:${selectedOrder.client.phone}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-800 font-bold text-xs"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>{selectedOrder.client.phone}</span>
+                    </a>
+                    <a
+                      href={`https://wa.me/${selectedOrder.client.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Bonjour ${selectedOrder.client.name}, assistance GoRéparr concernant votre commande #${selectedOrder.order_ref || selectedOrder.id}.`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-2xs"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
+                    </a>
+                  </div>
+                ) : (
+                  <span className="text-slate-400">Numéro non renseigné</span>
+                )}
+              </div>
+
+              {/* Artisan Info */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                  Prestataire (Artisan assigné)
+                </span>
+                <p className="font-bold text-slate-900 text-sm">
+                  {selectedOrder.artisan?.user?.name || selectedOrder.artisan?.workshop_name || 'Aucun artisan pour l\'instant'}
+                </p>
+                {selectedOrder.artisan?.user?.phone ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href={`tel:${selectedOrder.artisan.user.phone}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-800 font-bold text-xs"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>{selectedOrder.artisan.user.phone}</span>
+                    </a>
+                    <a
+                      href={`https://wa.me/${selectedOrder.artisan.user.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Bonjour, support GoRéparr concernant la mission #${selectedOrder.order_ref || selectedOrder.id}.`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-2xs"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
+                    </a>
+                  </div>
+                ) : (
+                  <span className="text-slate-400 text-xs">En attente d'assignation</span>
+                )}
+              </div>
+            </div>
+
+            {/* Financial Breakdown (15% platform / 85% artisan) */}
+            <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 text-xs">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-400 block">
+                Ventilation Financière Officielle
+              </span>
+              <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                  <span className="text-[10px] text-slate-400 block">Prix Client Total</span>
+                  <span className="font-extrabold text-white text-sm">
+                    {Number(selectedOrder.financials?.price ?? selectedOrder.price ?? 0).toLocaleString('fr-FR')} FCFA
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                  <span className="text-[10px] text-orange-400 block">GoRéparr (15%)</span>
+                  <span className="font-extrabold text-orange-400 text-sm">
+                    {Number(selectedOrder.financials?.commission_amount ?? ((selectedOrder.price || 0) - Math.ceil((selectedOrder.price || 0) * 0.85))).toLocaleString('fr-FR')} FCFA
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                  <span className="text-[10px] text-emerald-400 block">Net Artisan (85%)</span>
+                  <span className="font-extrabold text-emerald-400 text-sm">
+                    {Number(selectedOrder.financials?.artisan_payout_amount ?? Math.ceil((selectedOrder.price || 0) * 0.85)).toLocaleString('fr-FR')} FCFA
+                  </span>
+                </div>
+              </div>
+
+              {selectedOrder.payment_ref && (
+                <div className="text-[11px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800">
+                  <span>Réf. Transaction : <span className="font-mono text-white">{selectedOrder.payment_ref}</span></span>
+                  <span className="text-emerald-400 font-bold">{selectedOrder.paid_at ? 'Payé' : 'En attente'}</span>
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center justify-end gap-3 pt-2">
               <button 
                 onClick={() => setSelectedOrder(null)}
-                className="px-5 py-2.5 rounded-2xl border border-slate-200 font-bold text-slate-700 text-xs hover:bg-slate-50"
+                className="px-6 py-2.5 rounded-2xl bg-slate-900 text-white font-extrabold text-xs hover:bg-slate-800 transition-all shadow-sm"
               >
-                Fermer
+                Fermer l'inspection
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Zoom Photo */}
+      {zoomedPhotoUrl && (
+        <div 
+          onClick={() => setZoomedPhotoUrl(null)}
+          className="fixed inset-0 bg-black/80 backdrop-blur-md z-60 flex items-center justify-center p-4 animate-in fade-in duration-200 cursor-zoom-out"
+        >
+          <div className="relative max-w-3xl max-h-[90vh] p-2 bg-white/10 rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <img 
+              src={zoomedPhotoUrl} 
+              alt="Panne zoomée" 
+              className="max-h-[80vh] w-auto rounded-2xl object-contain shadow-2xl" 
+            />
+            <button
+              onClick={() => setZoomedPhotoUrl(null)}
+              className="absolute -top-3 -right-3 p-2 rounded-full bg-white text-slate-900 shadow-xl hover:bg-slate-100"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
       )}

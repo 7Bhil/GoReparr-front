@@ -11,7 +11,8 @@ import {
   Wrench,
   ChevronRight,
   ArrowUpRight,
-  AlertCircle
+  AlertCircle,
+  Wallet
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -54,7 +55,8 @@ export default function AdminHome() {
     return () => { isMounted = false }
   }, [])
 
-  const statsObj = stats?.data || stats
+  const statsObj = stats?.data?.data || stats?.data || stats
+  const saspayWallet = statsObj?.financials?.saspay_wallet
 
   const kpis = [
     { 
@@ -84,14 +86,18 @@ export default function AdminHome() {
       color: 'text-purple-600', 
       bgColor: 'bg-purple-50 border-purple-200' 
     },
-    { 
-      label: 'Commission Nette (15%)', 
-      value: statsObj?.financials ? `${Number(statsObj.financials.net_commission_goreparr || 0).toLocaleString('fr-FR')} FCFA` : '0 FCFA', 
-      change: statsObj?.financials ? `GMV: ${Number(statsObj.financials.gmv_total || 0).toLocaleString('fr-FR')} FCFA` : 'Volume: 0 FCFA', 
-      isUp: true, 
-      icon: CreditCard, 
-      color: 'text-orange-600', 
-      bgColor: 'bg-orange-50 border-orange-200' 
+    {
+      label: 'Solde En Direct SasPay',
+      value: saspayWallet?.available_amount !== undefined 
+        ? `${Number(saspayWallet.available_amount).toLocaleString('fr-FR')} FCFA` 
+        : 'Non synchronisé',
+      change: saspayWallet?.pending_amount > 0 
+        ? `En cours: ${Number(saspayWallet.pending_amount).toLocaleString('fr-FR')} FCFA` 
+        : (saspayWallet ? 'Compte Séquestre Bénin (BJ)' : 'En attente clé SasPay'),
+      isUp: true,
+      icon: Wallet,
+      color: 'text-amber-600',
+      bgColor: 'bg-amber-50 border-amber-200'
     }
   ]
 
@@ -122,7 +128,7 @@ export default function AdminHome() {
         </div>
 
         <div className="relative z-10 flex items-center gap-3">
-          <Link to="/admin/artisans">
+          <Link to="/go/artisans">
             <button className="px-4 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2">
               <UserCheck className="w-4 h-4" />
               <span>Valider les artisans ({pendingArtisans.length})</span>
@@ -132,7 +138,7 @@ export default function AdminHome() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
         {kpis.map((kpi, idx) => {
           const Icon = kpi.icon
           return (

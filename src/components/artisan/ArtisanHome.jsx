@@ -44,8 +44,8 @@ export default function ArtisanHome() {
   const completedJobs = orders.filter(o => o.status === 'terminee' || o.status === 'termine')
 
   const totalEarnings = completedJobs.reduce((acc, o) => {
-    const val = Number(o.financials?.price || o.price || 0)
-    return acc + (val * 0.85) // 85% after 15% commission
+    const val = Number(o.financials?.artisan_payout_amount || o.artisan_payout_amount || Math.ceil((o.financials?.price || o.price || 0) * 0.85))
+    return acc + val
   }, 0)
 
   const artisanName = user?.name || artisan?.workshop_name || 'Artisan GoRéparr'
@@ -164,13 +164,18 @@ export default function ArtisanHome() {
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">En cours</span>
                     </div>
                     <p className="text-sm font-extrabold text-slate-900">{job.service_name || job.domain}</p>
-                    <p className="text-xs text-slate-500">{job.location?.city || job.city || 'Bénin'} {job.location?.neighborhood ? `(${job.location.neighborhood})` : ''}</p>
+                    <p className="text-xs text-slate-600 font-semibold">
+                      {job.location?.city || job.city || 'Bénin'} {job.location?.neighborhood ? `• ${job.location.neighborhood}` : ''} — {job.location?.full_address || job.full_address || ''}
+                    </p>
+                    <p className="text-[11px] text-orange-600 font-bold mt-0.5">
+                      Créneau : {job.schedule?.date || job.scheduled_date || 'Aujourd\'hui'} ({job.schedule?.time_slot || job.time_slot || 'Immédiat'})
+                    </p>
                   </div>
                 </div>
 
-                <Link to="/artisan-dashboard/requests">
+                <Link to="/artisans/requests">
                   <button className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs">
-                    Gérer l'intervention
+                    Voir Fiche & Itinéraire GPS
                   </button>
                 </Link>
               </div>

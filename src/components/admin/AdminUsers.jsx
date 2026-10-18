@@ -447,7 +447,13 @@ export default function AdminUsers() {
 
                     <div className="flex items-center justify-between text-slate-700 pt-1">
                       <span className="text-slate-500 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-400" /> Localisation</span>
-                      <span className="font-semibold text-slate-800">{selectedUser.city || 'Porto-Novo'} {selectedUser.neighborhood ? `(${selectedUser.neighborhood})` : ''}</span>
+                      <span className="font-semibold text-slate-800">
+                        {selectedUser.commune || selectedUser.department ? (
+                          [selectedUser.commune, selectedUser.department].filter(Boolean).join(' • ')
+                        ) : (
+                          selectedUser.city || 'Non renseignée'
+                        )}
+                      </span>
                     </div>
                   </div>
                 </div>

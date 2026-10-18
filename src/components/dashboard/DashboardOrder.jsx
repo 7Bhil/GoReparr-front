@@ -41,6 +41,12 @@ import {
   findServiceById, 
   findDomainById 
 } from '@/data/servicesCatalog'
+import LocationMapPicker from '@/components/ui/LocationMapPicker'
+import { beninData } from '@/data/benin'
+
+const ALL_BENIN_CITIES = Array.from(
+  new Set(beninData.departments.flatMap(d => d.communes))
+).sort()
 
 export default function DashboardOrder() {
   const [searchParams] = useSearchParams()
@@ -71,7 +77,9 @@ export default function DashboardOrder() {
 
   const [urgency, setUrgency] = useState('urgente') // 'urgente' or 'programme'
   const [description, setDescription] = useState('')
-  const [address, setAddress] = useState('Quartier Djassin, Villa 12, Porto-Novo')
+  const [city, setCity] = useState('Cotonou')
+  const [neighborhood, setNeighborhood] = useState('Haie Vive')
+  const [address, setAddress] = useState('')
   const [coords, setCoords] = useState({ lat: null, lng: null })
   const [isLocating, setIsLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
@@ -306,8 +314,8 @@ export default function DashboardOrder() {
         payload.append('domain', selectedDomain)
         payload.append('service_name', serviceTitle)
         payload.append('description', finalDescription)
-        payload.append('city', 'Porto-Novo')
-        payload.append('neighborhood', 'Djassin')
+        payload.append('city', city.trim() || 'Cotonou')
+        payload.append('neighborhood', neighborhood.trim() || 'Centre')
         payload.append('full_address', address.trim())
         if (coords.lat) payload.append('latitude', coords.lat)
         if (coords.lng) payload.append('longitude', coords.lng)
@@ -322,8 +330,8 @@ export default function DashboardOrder() {
           domain: selectedDomain,
           service_name: serviceTitle,
           description: finalDescription,
-          city: 'Porto-Novo',
-          neighborhood: 'Djassin',
+          city: city.trim() || 'Cotonou',
+          neighborhood: neighborhood.trim() || 'Centre',
           full_address: address.trim(),
           latitude: coords.lat,
           longitude: coords.lng,
@@ -664,10 +672,39 @@ export default function DashboardOrder() {
               />
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Ville / Commune <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={city}
+                  onChange={(e) => { setCity(e.target.value); setValidationError(''); }}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold text-slate-800"
+                >
+                  {ALL_BENIN_CITIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Quartier <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={neighborhood}
+                  onChange={(e) => { setNeighborhood(e.target.value); setValidationError(''); }}
+                  placeholder="Ex: Haie Vive, Zogbo, Tankpè, Djassin..."
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-semibold text-slate-800"
+                />
+              </div>
+            </div>
+
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Adresse de l'intervention <span className="text-red-500">*</span>
+                  Adresse & Repère précis (Maison, Von, Portail...) <span className="text-red-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -685,20 +722,43 @@ export default function DashboardOrder() {
                   type="text"
                   value={address}
                   onChange={(e) => { setAddress(e.target.value); setValidationError(''); }}
-                  placeholder="Ex: Cotonou, Sainte-Rita, Carré 12, face pharmacie..."
+                  placeholder="Ex: En face de la pharmacie Camp Guezo, 2ème von à gauche, portail gris..."
                   className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange font-semibold text-slate-800"
                 />
               </div>
 
+              {/* Carte interactive avec Marqueur déplaçable + Lien Google Maps */}
+              <div className="mt-3">
+                <LocationMapPicker
+                  city={city}
+                  coords={coords}
+                  onSelectCoords={(newCoords) => {
+                    setCoords(newCoords)
+                    setLocationError('')
+                  }}
+                  onAddressFound={({ formattedAddress, neighborhood: foundNeighborhood, city: foundCity }) => {
+                    if (foundNeighborhood) setNeighborhood(foundNeighborhood)
+                    if (foundCity && ALL_BENIN_CITIES.includes(foundCity)) setCity(foundCity)
+                    setAddress((prev) => {
+                      const trimmed = prev.trim()
+                      if (!trimmed || trimmed.startsWith('Repère GPS') || trimmed.startsWith('Point carte :')) {
+                        return `Point carte : ${formattedAddress}`
+                      }
+                      return prev
+                    })
+                  }}
+                />
+              </div>
+
               {coords.lat && coords.lng && (
-                <div className="mt-2 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center justify-between shadow-2xs">
+                <div className="mt-2 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex flex-wrap items-center justify-between gap-2 shadow-2xs">
                   <span className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
                     <span>Position GPS Haute Précision : <strong>{coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E</strong></span>
                   </span>
                   <span className="text-[10px] bg-emerald-200/80 px-2.5 py-1 rounded-lg font-bold text-emerald-950 flex items-center gap-1">
                     <ShieldCheck className="w-3 h-3 text-emerald-700" />
-                    Itinéraire Dépanneur Activé
+                    Itinéraire Google Maps prêt pour l'artisan
                   </span>
                 </div>
               )}
@@ -707,7 +767,7 @@ export default function DashboardOrder() {
                 <div className="mt-2 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Signal GPS non reçu (capteur désactivé ou permission bloquée).</span>
+                    <span>Signal GPS automatique bloqué — vous pouvez simplement déplacer le pointeur orange sur la carte ci-dessus !</span>
                   </div>
                   <button
                     type="button"
@@ -715,7 +775,7 @@ export default function DashboardOrder() {
                     className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors flex items-center justify-center gap-1 self-start sm:self-auto"
                   >
                     <Info className="w-3.5 h-3.5" />
-                    <span>Débloquer en 1 Clic</span>
+                    <span>Activer le capteur GPS</span>
                   </button>
                 </div>
               )}
@@ -826,15 +886,25 @@ export default function DashboardOrder() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                Créneau horaire <span className="text-red-500">*</span>
+                Créneau horaire d'intervention (05h00 à 23h00) <span className="text-red-500">*</span>
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                {['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'].map(slot => (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {[
+                  '05:00 - 07:00',
+                  '07:00 - 09:00',
+                  '09:00 - 11:00',
+                  '11:00 - 13:00',
+                  '13:00 - 15:00',
+                  '15:00 - 17:00',
+                  '17:00 - 19:00',
+                  '19:00 - 21:00',
+                  '21:00 - 23:00'
+                ].map(slot => (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => { setTimeSlot(slot); setValidationError(''); }}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
                       timeSlot === slot ? 'bg-orange-500 text-white border-orange-500 shadow' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >

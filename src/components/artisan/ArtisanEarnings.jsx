@@ -39,6 +39,12 @@ export default function ArtisanEarnings() {
       const res = await api.get('/artisan/earnings')
       if (res && res.data) {
         setStats(res.data)
+        const bal = Number(res.data.available_balance || 0)
+        if (bal >= 2500) {
+          setAmount(String(bal))
+        } else {
+          setAmount('2500')
+        }
       }
     } catch (err) {
       console.warn('Error loading earnings:', err)
@@ -230,11 +236,37 @@ export default function ArtisanEarnings() {
                 <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h4 className="text-lg font-black text-slate-900">Demande de retrait soumise à l'administration !</h4>
-                <p className="text-xs text-slate-600">Votre demande de {amount} FCFA vers le numéro {momoNumber || 'MoMo'} ({network}) a été transmise à l'administrateur pour validation et virement.</p>
+                <h4 className="text-lg font-black text-slate-900">Virement Mobile Money validé</h4>
+                <p className="text-xs text-slate-600">Votre virement de {Number(amount).toLocaleString('fr-FR')} FCFA vers le numéro {momoNumber || 'MoMo'} ({network}) a été approuvé. Le transfert est en cours d'acheminement vers votre compte.</p>
               </div>
             ) : (
               <form onSubmit={handleWithdrawSubmit} className="space-y-4">
+                {withdrawError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-red-500 shrink-0" />
+                    <span>{withdrawError}</span>
+                  </div>
+                )}
+
+                {/* Info Seuil Minimum SasPay */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 text-xs space-y-1">
+                  <div className="flex items-center justify-between font-bold text-slate-900">
+                    <span>Solde retirable disponible</span>
+                    <span className="text-emerald-600 font-black">{(stats.available_balance || 0).toLocaleString('fr-FR')} FCFA</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Seuil minimum de retrait Mobile Money : <strong className="text-slate-800">2 500 FCFA</strong>.
+                  </p>
+                  <p className="text-[11px] text-emerald-700 font-medium">
+                    Frais de transfert MoMo pris en charge par GoRéparr : vous recevez 100% de la somme demandée.
+                  </p>
+                  {(stats.available_balance || 0) < 2500 && (
+                    <p className="text-[11px] text-amber-700 font-semibold pt-1">
+                      Votre solde actuel est inférieur au seuil de 2 500 FCFA. Il augmentera dès vos prochaines interventions terminées.
+                    </p>
+                  )}
+                </div>
+
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">Réseau Mobile Money</label>
                   <div className="grid grid-cols-2 gap-3">
@@ -265,31 +297,56 @@ export default function ArtisanEarnings() {
                     type="tel"
                     value={momoNumber}
                     onChange={(e) => setMomoNumber(e.target.value.replace(/[^0-9\s]/g, ''))}
+                    placeholder="ex: 0197000000"
                     required
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Montant à retirer (FCFA)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700">Montant à retirer (FCFA)</label>
+                    {(stats.available_balance || 0) >= 2500 && (
+                      <button
+                        type="button"
+                        onClick={() => setAmount(String(stats.available_balance))}
+                        className="text-[11px] font-bold text-orange-600 hover:text-orange-700 underline"
+                      >
+                        Retirer tout le solde
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    max="145000"
-                    min="1000"
+                    max={stats.available_balance || 0}
+                    min="2500"
+                    step="100"
                     required
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    disabled={(stats.available_balance || 0) < 2500}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                   />
-                  <p className="text-[10px] text-slate-400 mt-1">Solde max disponible : 145 000 FCFA</p>
+                  <div className="flex items-center justify-between mt-1 text-[10px] text-slate-500">
+                    <span>Minimum : 2 500 FCFA</span>
+                    <span>Max disponible : {(stats.available_balance || 0).toLocaleString('fr-FR')} FCFA</span>
+                  </div>
                 </div>
 
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/25 transition-all"
+                    disabled={submitting || (stats.available_balance || 0) < 2500 || Number(amount) < 2500 || Number(amount) > (stats.available_balance || 0)}
+                    className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center gap-2"
                   >
-                    Valider le virement ({amount} FCFA)
+                    {submitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Transmission en cours...</span>
+                      </>
+                    ) : (
+                      <span>Valider le virement ({Number(amount || 0).toLocaleString('fr-FR')} FCFA)</span>
+                    )}
                   </button>
                 </div>
               </form>

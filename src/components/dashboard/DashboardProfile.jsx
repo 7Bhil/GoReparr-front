@@ -12,12 +12,13 @@ import {
   CreditCard, 
   Smartphone, 
   CheckCircle2, 
-  AlertCircle,
+  AlertCircle, 
   Plus, 
   Trash2, 
   Save,
   Loader2
 } from 'lucide-react'
+import { beninData } from '@/data/benin'
 
 export default function DashboardProfile() {
   const { user, updateUserState } = useAuth()
@@ -30,7 +31,8 @@ export default function DashboardProfile() {
   const [fullName, setFullName] = useState(user?.name || '')
   const [email, setEmail] = useState(user?.email || '')
   const [phone, setPhone] = useState(user?.phone || '')
-  const [city, setCity] = useState('Porto-Novo, Bénin')
+  const [department, setDepartment] = useState(user?.department || '')
+  const [commune, setCommune] = useState(user?.commune || '')
   const [notificationsEnabled, setNotificationsEnabled] = useState(true)
 
   useEffect(() => {
@@ -38,6 +40,8 @@ export default function DashboardProfile() {
       setFullName(user.name || '')
       setEmail(user.email || '')
       setPhone(user.phone || '')
+      setDepartment(user.department || '')
+      setCommune(user.commune || '')
     }
   }, [user])
 
@@ -62,7 +66,9 @@ export default function DashboardProfile() {
       const res = await api.put('/auth/profile', {
         name: fullName.trim(),
         email: email.trim(),
-        phone: phone.trim()
+        phone: phone.trim(),
+        department: department || null,
+        commune: commune || null
       })
 
       if (res && res.user) {
@@ -73,7 +79,9 @@ export default function DashboardProfile() {
           ...user,
           name: fullName.trim(),
           email: email.trim(),
-          phone: phone.trim()
+          phone: phone.trim(),
+          department: department || null,
+          commune: commune || null
         })
       }
 
@@ -87,6 +95,11 @@ export default function DashboardProfile() {
     } finally {
       setIsSaving(false)
     }
+  }
+
+  const getAvailableCommunes = () => {
+    const selectedDept = beninData.departments.find(d => d.name === department)
+    return selectedDept ? Array.from(new Set(selectedDept.communes)) : []
   }
 
   return (
@@ -117,7 +130,10 @@ export default function DashboardProfile() {
                 Client Vérifié
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1">{email || 'Non renseigné'} {phone ? `• ${phone}` : ''}</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {email || 'Non renseigné'} {phone ? `• ${phone}` : ''}
+              {(department || commune) ? ` • ${[commune, department].filter(Boolean).join(', ')}` : ''}
+            </p>
             <p className="text-[11px] text-slate-400 mt-0.5">Compte Client GoRéparr</p>
           </div>
         </div>
@@ -212,15 +228,40 @@ export default function DashboardProfile() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Ville principale</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Département (Bénin)</label>
               <div className="relative">
                 <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
-                />
+                <select
+                  value={department}
+                  onChange={(e) => {
+                    setDepartment(e.target.value)
+                    setCommune('')
+                  }}
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 cursor-pointer"
+                >
+                  <option value="">Sélectionner un département</option>
+                  {beninData.departments.map(dept => (
+                    <option key={dept.name} value={dept.name}>{dept.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Commune / Ville</label>
+              <div className="relative">
+                <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <select
+                  value={commune}
+                  onChange={(e) => setCommune(e.target.value)}
+                  disabled={!department}
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 disabled:bg-slate-100 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <option value="">{department ? 'Sélectionner une commune' : 'Choisissez d\'abord un département'}</option>
+                  {getAvailableCommunes().map(comm => (
+                    <option key={comm} value={comm}>{comm}</option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>

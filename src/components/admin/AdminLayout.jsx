@@ -46,17 +46,6 @@ export default function AdminLayout() {
     let isMounted = true
     const isStaff = user?.role === 'admin' || user?.role === 'moderator'
     if (token && isStaff) {
-      if (token.startsWith('mock_')) {
-        setStats({
-          total_users: 142,
-          total_artisans: 38,
-          pending_artisans: 5,
-          total_orders: 89,
-          total_gmv: 1450000,
-          net_commission: 217500
-        })
-        return
-      }
       api.get('/admin/stats')
         .then((res) => {
           if (!isMounted) return
@@ -65,14 +54,7 @@ export default function AdminLayout() {
         .catch((err) => {
           console.warn('[AdminLayout] Failed to load admin stats for badges:', err.message)
           if (isMounted) {
-            setStats({
-              total_users: 142,
-              total_artisans: 38,
-              pending_artisans: 5,
-              total_orders: 89,
-              total_gmv: 1450000,
-              net_commission: 217500
-            })
+            setStats(null)
           }
         })
     }
@@ -154,24 +136,6 @@ export default function AdminLayout() {
     { path: '/go/profile', label: 'Mon Profil & Sécurité', icon: User },
   ]
 
-  const mockAdminNotifications = [
-    {
-      id: 1,
-      title: pendingArtisansCount > 0 ? 'Dossiers artisans en attente' : 'Plateforme à jour',
-      description: pendingArtisansCount > 0 ? `${pendingArtisansCount} nouvel(aux) artisan(s) en attente de vérification CNI/IFU.` : 'Tous les artisans ont été vérifiés.',
-      time: 'En direct',
-      unread: pendingArtisansCount > 0,
-      type: pendingArtisansCount > 0 ? 'warning' : 'success'
-    },
-    {
-      id: 2,
-      title: 'Commandes globales',
-      description: `${totalOrdersCount} commande(s) enregistrée(s) au total sur la plateforme.`,
-      time: 'Aujourd\'hui',
-      unread: false,
-      type: 'info'
-    }
-  ]
 
   const isActive = (path) => {
     if (path === '/go') return location.pathname === '/go' || location.pathname === '/go/'

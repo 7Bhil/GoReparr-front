@@ -134,6 +134,8 @@ export default function Signup() {
             name: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
             email: formData.email,
             phone: `+229${formData.phone.replace(/\s/g, '')}`,
+            department: formData.department || null,
+            commune: formData.commune || null,
             birth_date: formData.birthDate || null,
             password: formData.password,
             role: 'client'
