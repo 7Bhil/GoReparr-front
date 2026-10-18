@@ -886,15 +886,25 @@ export default function DashboardOrder() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                Créneau horaire <span className="text-red-500">*</span>
+                Créneau horaire d'intervention (05h00 à 23h00) <span className="text-red-500">*</span>
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                {['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00'].map(slot => (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {[
+                  '05:00 - 07:00',
+                  '07:00 - 09:00',
+                  '09:00 - 11:00',
+                  '11:00 - 13:00',
+                  '13:00 - 15:00',
+                  '15:00 - 17:00',
+                  '17:00 - 19:00',
+                  '19:00 - 21:00',
+                  '21:00 - 23:00'
+                ].map(slot => (
                   <button
                     key={slot}
                     type="button"
                     onClick={() => { setTimeSlot(slot); setValidationError(''); }}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
                       timeSlot === slot ? 'bg-orange-500 text-white border-orange-500 shadow' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >

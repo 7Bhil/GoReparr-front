@@ -91,15 +91,20 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
       
       orderList.forEach((order) => {
         const id = `order-${order.id}`
-        const defaultUnread = order.status === 'en_cours' || order.status === 'en_attente' || order.status === 'pending'
+        // Unique state signature to detect if the order has transitioned (status change, date change)
+        const stateSignature = `order-${order.id}-${order.status}`
         const rawDate = order.timeline?.created_at || order.created_at || order.updated_at || new Date().toISOString()
         const city = order.location?.city || order.city || ''
         const neighborhood = order.location?.neighborhood || order.neighborhood || ''
         const sectorLabel = [city, neighborhood].filter(Boolean).join(' • ')
         const timeSlot = order.schedule?.time_slot || order.time_slot || ''
 
+        // A notification is read if marked by generic ID or by state-specific signature
+        const isRead = readIds.includes(id) || readIds.includes(stateSignature) || readIds.includes(`ord-${order.id}`)
+
         newNotifs.push({
           id,
+          stateSignature,
           category: 'orders',
           title: `Intervention #${order.order_ref || order.id} — ${
             order.status === 'en_cours' ? 'En cours' : 
@@ -110,7 +115,7 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
           description: `${order.title || order.service_name || 'Dépannage GoRéparr'}${sectorLabel ? ` (${sectorLabel})` : ''}${timeSlot ? ` • Créneau : ${timeSlot}` : ''}`,
           date: rawDate,
           time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-          unread: readIds.includes(id) || readIds.includes(`ord-${order.id}`) ? false : defaultUnread,
+          unread: !isRead,
           type: order.status === 'terminee' ? 'success' : order.status === 'annulee' ? 'danger' : 'info',
           link: getOrderLink(user.role)
         })
@@ -123,31 +128,34 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
 
       complaintList.forEach((comp) => {
         const id = `complaint-${comp.id}`
+        const stateSignature = `complaint-${comp.id}-${comp.status}-${comp.admin_response ? 'replied' : 'pending'}`
         const hasAdminReply = Boolean(comp.admin_response)
-        const defaultUnread = hasAdminReply && comp.status !== 'resolue'
         const rawDate = comp.responded_at || comp.updated_at || comp.created_at || new Date().toISOString()
+        const isRead = readIds.includes(id) || readIds.includes(stateSignature) || readIds.includes(`cmp-resp-${comp.id}`)
 
         if (hasAdminReply) {
           newNotifs.push({
             id,
+            stateSignature,
             category: 'complaints',
             title: `Réponse Support : "${comp.subject || 'Réclamation #' + comp.id}"`,
             description: `Administration : "${comp.admin_response}" (Statut: ${comp.status})`,
             date: rawDate,
             time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-            unread: readIds.includes(id) || readIds.includes(`cmp-resp-${comp.id}`) ? false : defaultUnread,
+            unread: !isRead,
             type: comp.status === 'resolue' ? 'success' : 'info',
             link: getComplaintLink(user.role)
           })
         } else {
           newNotifs.push({
             id,
+            stateSignature,
             category: 'complaints',
             title: `Réclamation transmise — ${comp.subject || '#' + comp.id}`,
             description: comp.description ? (comp.description.length > 80 ? comp.description.slice(0, 80) + '...' : comp.description) : 'En cours d\'examen par nos équipes.',
             date: rawDate,
             time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-            unread: readIds.includes(id) ? false : false,
+            unread: !isRead,
             type: 'info',
             link: getComplaintLink(user.role)
           })
@@ -160,16 +168,20 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
         const statusObj = artisanRes?.status || artisanRes
         if (statusObj?.verification_status) {
           const rawDate = statusObj.updated_at || new Date().toISOString()
+          const stateSignature = `artisan-${statusObj.verification_status}`
+          const isRead = readIds.includes(stateSignature)
+
           if (statusObj.verification_status === 'approved') {
             const id = 'artisan-app'
             newNotifs.push({
               id,
+              stateSignature,
               category: 'artisan',
               title: 'Candidature Artisan Validée',
               description: 'Votre dossier d\'artisan certifié GoRéparr a été approuvé par l\'administration.',
               date: rawDate,
               time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-              unread: readIds.includes(id) ? false : true,
+              unread: !isRead,
               type: 'success',
               link: '/artisans'
             })
@@ -177,12 +189,13 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
             const id = 'artisan-rej'
             newNotifs.push({
               id,
+              stateSignature,
               category: 'artisan',
               title: 'Candidature Artisan Rejetée',
               description: `Motif du refus : "${statusObj.rejection_reason || 'Dossier non conforme'}". Vous pouvez mettre à jour vos pièces justificatives.`,
               date: rawDate,
               time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-              unread: readIds.includes(id) ? false : true,
+              unread: !isRead,
               type: 'danger',
               link: '/dashboard/become-artisan'
             })
@@ -190,12 +203,13 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
             const id = 'artisan-pend'
             newNotifs.push({
               id,
+              stateSignature,
               category: 'artisan',
               title: 'Dossier Artisan en examen',
               description: 'Vos pièces justificatives sont actuellement en cours de vérification par notre équipe de modération.',
               date: rawDate,
               time: 'En cours',
-              unread: readIds.includes(id) ? false : false,
+              unread: false,
               type: 'info',
               link: '/dashboard/become-artisan'
             })
@@ -203,10 +217,21 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
         }
       }
 
-      // Filter out cleared notifications permanently and sort chronologically (most recent first)
-      const visibleNotifs = newNotifs
-        .filter(n => !clearedIds.includes(n.id) && !clearedIds.includes(`ord-${n.id.replace('order-', '')}`))
-        .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+      // Filter out cleared notifications permanently, deduplicate by unique id, and sort chronologically
+      const seenIds = new Set()
+      const visibleNotifs = []
+      
+      for (const n of newNotifs) {
+        if (clearedIds.includes(n.id) || clearedIds.includes(n.stateSignature) || clearedIds.includes(`ord-${n.id.replace('order-', '')}`)) {
+          continue
+        }
+        if (!seenIds.has(n.id)) {
+          seenIds.add(n.id)
+          visibleNotifs.push(n)
+        }
+      }
+
+      visibleNotifs.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
 
       setNotifications(visibleNotifs)
       const count = visibleNotifs.filter(n => n.unread).length
@@ -219,20 +244,23 @@ export function useDynamicNotifications(pollingIntervalMs = 12000) {
   }, [user])
 
   const markAllAsRead = useCallback(() => {
-    const ids = notifications.map(n => n.id)
+    const ids = notifications.flatMap(n => [n.id, n.stateSignature].filter(Boolean))
     markNotificationsAsRead(ids)
     setNotifications(prev => prev.map(n => ({ ...n, unread: false })))
     setUnreadCount(0)
   }, [notifications])
 
   const markSingleAsRead = useCallback((id) => {
-    markNotificationsAsRead([id])
+    const target = notifications.find(n => n.id === id)
+    const idsToMark = [id]
+    if (target?.stateSignature) idsToMark.push(target.stateSignature)
+    markNotificationsAsRead(idsToMark)
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, unread: false } : n))
     setUnreadCount(prev => Math.max(0, prev - 1))
-  }, [])
+  }, [notifications])
 
   const clearAllNotifications = useCallback(() => {
-    const ids = notifications.map(n => n.id)
+    const ids = notifications.flatMap(n => [n.id, n.stateSignature].filter(Boolean))
     clearNotifications(ids)
     setNotifications([])
     setUnreadCount(0)
