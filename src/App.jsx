@@ -7,6 +7,7 @@ import WhyUs from '@/components/WhyUs'
 import Footer from '@/components/Footer'
 import Signup from '@/components/Signup'
 import Login from '@/components/Login'
+import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 
 import { lazy, Suspense } from 'react'
 
@@ -184,6 +185,7 @@ function App() {
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <InstallPWAPrompt />
         </Suspense>
       </Router>
     </AuthProvider>
