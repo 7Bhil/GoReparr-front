@@ -90,7 +90,9 @@ export default function Footer() {
                 <div className="bg-slate-800 border border-slate-700 p-2 rounded-lg text-orange-400">
                   <Mail className="w-4 h-4 flex-shrink-0" />
                 </div>
-                <span className="text-slate-300">{siteConfig.contact?.email || 'contact@goreparr.bj'}</span>
+                <a href={`mailto:${siteConfig.contact?.email || 'support@goreparr.com'}`} className="text-slate-300 hover:text-white transition-colors">
+                  {siteConfig.contact?.email || 'support@goreparr.com'}
+                </a>
               </div>
             </div>
           </div>
