@@ -14,11 +14,14 @@ import {
   MessageSquare,
   Image as ImageIcon,
   User,
+  UserCheck,
   CheckCircle2,
   AlertCircle,
   CreditCard,
   DollarSign,
-  X
+  X,
+  Loader2,
+  ChevronRight
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -29,6 +32,15 @@ export default function AdminOrders() {
   const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState(null)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+
+  // Assignment Modal State
+  const [assigningOrder, setAssigningOrder] = useState(null)
+  const [availableArtisans, setAvailableArtisans] = useState([])
+  const [loadingArtisans, setLoadingArtisans] = useState(false)
+  const [selectedArtisanId, setSelectedArtisanId] = useState('')
+  const [isSubmittingAssign, setIsSubmittingAssign] = useState(false)
+  const [assignmentSuccessMsg, setAssignmentSuccessMsg] = useState('')
+  const [assignmentErrorMsg, setAssignmentErrorMsg] = useState('')
 
   useEffect(() => {
     let isMounted = true
@@ -47,6 +59,73 @@ export default function AdminOrders() {
 
     return () => { isMounted = false }
   }, [])
+
+  // Open modal to assign or reassign artisan
+  const handleOpenAssignModal = async (order) => {
+    setAssigningOrder(order)
+    setSelectedArtisanId(order.artisan?.id ? String(order.artisan.id) : '')
+    setAssignmentSuccessMsg('')
+    setAssignmentErrorMsg('')
+    setLoadingArtisans(true)
+
+    try {
+      // First try to fetch matching artisans for this domain and city
+      const queryParams = new URLSearchParams()
+      if (order.domain) queryParams.append('domain', order.domain)
+      if (order.city) queryParams.append('city', order.city)
+
+      let res = await api.get(`/available-artisans?${queryParams.toString()}`).catch(() => null)
+      let list = res?.data || []
+
+      // If no artisans match the exact city/domain filter, fallback to all approved artisans
+      if (!list || list.length === 0) {
+        const fallbackRes = await api.get('/admin/artisans?status=approved&per_page=100').catch(() => null)
+        list = fallbackRes?.data || []
+      }
+
+      setAvailableArtisans(list)
+    } catch (err) {
+      console.error('[AdminOrders] Failed to fetch artisans for assignment:', err)
+      setAssignmentErrorMsg('Erreur lors du chargement des artisans disponibles.')
+    } finally {
+      setLoadingArtisans(false)
+    }
+  }
+
+  // Submit artisan assignment / reassignment
+  const handleConfirmAssignment = async (e) => {
+    e.preventDefault()
+    if (!assigningOrder || !selectedArtisanId) return
+
+    setIsSubmittingAssign(true)
+    setAssignmentErrorMsg('')
+    setAssignmentSuccessMsg('')
+
+    try {
+      const response = await api.post(`/admin/orders/${assigningOrder.id}/reassign`, {
+        artisan_id: parseInt(selectedArtisanId, 10)
+      })
+
+      const updatedOrder = response.data || response
+
+      // Update in local state
+      setOrders(prev => prev.map(o => o.id === assigningOrder.id ? { ...o, ...updatedOrder, status: updatedOrder.status || 'en_cours' } : o))
+      
+      if (selectedOrder && selectedOrder.id === assigningOrder.id) {
+        setSelectedOrder(prev => ({ ...prev, ...updatedOrder, status: updatedOrder.status || 'en_cours' }))
+      }
+
+      setAssignmentSuccessMsg(`Artisan assigné avec succès à la commande #${assigningOrder.order_ref || assigningOrder.id} !`)
+      setTimeout(() => {
+        setAssigningOrder(null)
+        setAssignmentSuccessMsg('')
+      }, 1200)
+    } catch (err) {
+      setAssignmentErrorMsg(err.message || 'Impossible d\'assigner cet artisan.')
+    } finally {
+      setIsSubmittingAssign(false)
+    }
+  }
 
   const filteredOrders = orders.filter(o => {
     const status = o.status || 'en_attente'
@@ -177,13 +256,24 @@ export default function AdminOrders() {
                         </span>
                       </td>
                       <td className="p-4 text-right">
-                        <button
-                          onClick={() => setSelectedOrder(order)}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition-colors inline-flex items-center gap-1"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Inspecter</span>
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleOpenAssignModal(order)}
+                            title={order.artisan ? "Réassigner un autre artisan" : "Assigner manuellement un artisan"}
+                            className="px-2.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-bold transition-all inline-flex items-center gap-1.5 text-xs shadow-2xs"
+                          >
+                            <UserCheck className="w-3.5 h-3.5 text-orange-600" />
+                            <span>{order.artisan ? 'Réassigner' : 'Assigner'}</span>
+                          </button>
+                          <button
+                            onClick={() => setSelectedOrder(order)}
+                            className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition-colors inline-flex items-center gap-1"
+                            title="Inspecter la commande"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Inspecter</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -371,9 +461,18 @@ export default function AdminOrders() {
 
               {/* Artisan Info */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
-                  Prestataire (Artisan assigné)
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                    Prestataire (Artisan assigné)
+                  </span>
+                  <button
+                    onClick={() => handleOpenAssignModal(selectedOrder)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 px-2 py-0.5 rounded-lg border border-orange-200 transition-colors"
+                  >
+                    <UserCheck className="w-3 h-3" />
+                    <span>{selectedOrder.artisan ? 'Changer d\'artisan' : 'Assigner maintenant'}</span>
+                  </button>
+                </div>
                 <p className="font-bold text-slate-900 text-sm">
                   {selectedOrder.artisan?.user?.name || selectedOrder.artisan?.workshop_name || 'Aucun artisan pour l\'instant'}
                 </p>
@@ -396,7 +495,16 @@ export default function AdminOrders() {
                     </a>
                   </div>
                 ) : (
-                  <span className="text-slate-400 text-xs">En attente d'assignation</span>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-slate-400 text-xs">En attente d'assignation</span>
+                    <button
+                      onClick={() => handleOpenAssignModal(selectedOrder)}
+                      className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-2xs inline-flex items-center gap-1"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Assigner un artisan</span>
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -465,6 +573,148 @@ export default function AdminOrders() {
             >
               <X className="w-5 h-5" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Manual Artisan Assignment Modal */}
+      {assigningOrder && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <UserCheck className="w-5 h-5 text-orange-600" />
+                  <span>Assigner manuellement un artisan</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Commande <span className="font-mono font-bold text-slate-800">#{assigningOrder.order_ref || assigningOrder.id}</span> • {assigningOrder.service_name || 'Intervention'}
+                </p>
+              </div>
+              <button
+                onClick={() => setAssigningOrder(null)}
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Order Brief */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs text-slate-600">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">Domaine & Ville :</span>
+                <span className="font-medium capitalize">{assigningOrder.domain} • {assigningOrder.city || 'Non spécifiée'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">Artisan actuel :</span>
+                <span className="font-semibold text-orange-600">
+                  {assigningOrder.artisan?.user?.name || assigningOrder.artisan?.workshop_name || 'Aucun (Non assigné)'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">Urgence :</span>
+                <span className="font-medium">{assigningOrder.urgency || 'Normal'}</span>
+              </div>
+            </div>
+
+            {assignmentSuccessMsg && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{assignmentSuccessMsg}</span>
+              </div>
+            )}
+
+            {assignmentErrorMsg && (
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                <span>{assignmentErrorMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmAssignment} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Sélectionnez l'artisan à affecter :
+                </label>
+
+                {loadingArtisans ? (
+                  <div className="p-4 rounded-xl border border-slate-200 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
+                    <span>Chargement des artisans disponibles...</span>
+                  </div>
+                ) : availableArtisans.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500 space-y-1">
+                    <p className="font-bold text-slate-700">Aucun artisan trouvé</p>
+                    <p className="text-[11px] text-slate-400">Aucun artisan disponible ou validé pour ce domaine ou cette région.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {availableArtisans.map((artisan) => {
+                      const name = artisan.user?.name || artisan.workshop_name || `Artisan #${artisan.id}`
+                      const isSelected = selectedArtisanId === String(artisan.id)
+                      const isCurrent = assigningOrder.artisan?.id === artisan.id
+
+                      return (
+                        <label
+                          key={artisan.id}
+                          className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                            isSelected 
+                              ? 'border-orange-500 bg-orange-50/50 shadow-xs' 
+                              : 'border-slate-200 hover:border-slate-300 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="radio"
+                              name="assigned_artisan"
+                              value={artisan.id}
+                              checked={isSelected}
+                              onChange={(e) => setSelectedArtisanId(e.target.value)}
+                              className="w-4 h-4 text-orange-600 focus:ring-orange-500 border-slate-300"
+                            />
+                            <div>
+                              <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                                <span>{name}</span>
+                                {isCurrent && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Actuel</span>
+                                )}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {artisan.trade || artisan.domain} • {artisan.city || 'Bénin'} {artisan.rating ? `• ⭐ ${artisan.rating}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                          {artisan.has_transport && (
+                            <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                              Véhiculé
+                            </span>
+                          )}
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setAssigningOrder(null)}
+                  disabled={isSubmittingAssign}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={!selectedArtisanId || isSubmittingAssign || loadingArtisans}
+                  className="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-extrabold text-xs transition-all shadow-sm flex items-center gap-1.5"
+                >
+                  {isSubmittingAssign && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Confirmer l'assignation</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
