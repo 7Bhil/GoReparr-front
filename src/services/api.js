@@ -85,6 +85,21 @@ async function request(endpoint, options = {}, retries = 2) {
 
 export const api = {
   get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }, options.retries ?? 2),
+  getBlob: async (endpoint) => {
+    const token = getToken()
+    const headers = {}
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: 'GET',
+      headers
+    })
+    if (!response.ok) {
+      throw new Error(`Erreur ${response.status}: Impossible de récupérer le document sécurisé.`)
+    }
+    return response.blob()
+  },
   post: (endpoint, body, options = {}) => 
     request(endpoint, { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
   patch: (endpoint, body, options = {}) => 
