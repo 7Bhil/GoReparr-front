@@ -11,7 +11,9 @@ import {
   UserX,
   Star,
   Eye,
-  Phone
+  Phone,
+  Loader2,
+  X
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -49,6 +51,30 @@ export default function AdminArtisans() {
 
   const [rejectReasonInput, setRejectReasonInput] = useState('')
   const [showRejectForm, setShowRejectForm] = useState(false)
+  const [loadingDoc, setLoadingDoc] = useState(false)
+  const [viewingDocUrl, setViewingDocUrl] = useState(null)
+  const [docModalTitle, setDocModalTitle] = useState('')
+
+  const handleOpenSecureDocument = async (artisanId, type = 'cni', title = "Pièce d'Identité") => {
+    setLoadingDoc(true)
+    try {
+      const blob = await api.getBlob(`/admin/artisans/${artisanId}/document/${type}`)
+      const objectUrl = URL.createObjectURL(blob)
+      setViewingDocUrl(objectUrl)
+      setDocModalTitle(title)
+    } catch (err) {
+      alert(err.message || 'Impossible de charger le document sécurisé.')
+    } finally {
+      setLoadingDoc(false)
+    }
+  }
+
+  const handleCloseDocModal = () => {
+    if (viewingDocUrl) {
+      URL.revokeObjectURL(viewingDocUrl)
+      setViewingDocUrl(null)
+    }
+  }
 
   const handleApproveArtisan = async (artisanId) => {
     try {
@@ -377,26 +403,35 @@ export default function AdminArtisans() {
 
               {/* CNI DOCUMENT VIEWER LINK */}
               {inspectModal.cni_path || inspectModal.cni_url ? (
-                <a
-                  href={inspectModal.cni_url || `http://localhost:8000/storage/${inspectModal.cni_path}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 flex items-center justify-between hover:bg-orange-100/70 transition-colors block text-left"
-                >
+                <div className="p-4 rounded-2xl bg-orange-50/70 border border-orange-200 flex items-center justify-between text-left">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center font-bold">
                       <FileText className="w-5 h-5" />
                     </div>
                     <div>
                       <p className="font-extrabold text-slate-900 text-xs">Pièce d'Identité Soumise (CNI / Photo / IFU)</p>
-                      <p className="text-[11px] text-orange-700 mt-0.5">Cliquer pour consulter la pièce jointe originale</p>
+                      <p className="text-[11px] text-orange-700 mt-0.5">Consultation sécurisée avec jeton d'authentification</p>
                     </div>
                   </div>
-                  <span className="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs rounded-xl shadow-sm flex items-center gap-1.5">
-                    <span>Ouvrir</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </span>
-                </a>
+                  <button
+                    type="button"
+                    disabled={loadingDoc}
+                    onClick={() => handleOpenSecureDocument(inspectModal.id, 'cni', `CNI - ${inspectModal.workshop_name}`)}
+                    className="px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-extrabold text-xs rounded-xl shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    {loadingDoc ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Chargement...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Visualiser</span>
+                        <Eye className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </div>
               ) : (
                 <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 text-center text-xs">
                   Aucun fichier CNI spécifique joint
@@ -476,6 +511,48 @@ export default function AdminArtisans() {
                 )}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* SECURE DOCUMENT VIEWER MODAL */}
+      {viewingDocUrl && (
+        <div
+          className="fixed inset-0 z-60 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={handleCloseDocModal}
+        >
+          <div
+            className="relative max-w-4xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+              <span className="text-xs font-bold flex items-center gap-2">
+                <FileText className="w-4 h-4 text-orange-400" /> {docModalTitle || "Document Sécurisé"}
+              </span>
+              <button
+                type="button"
+                onClick={handleCloseDocModal}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-100 flex items-center justify-center min-h-[300px] max-h-[75vh] overflow-auto">
+              <iframe
+                src={viewingDocUrl}
+                title="Document CNI"
+                className="w-full h-[65vh] rounded-xl border border-slate-200 bg-white"
+              />
+            </div>
+            <div className="px-5 py-3 bg-white border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={handleCloseDocModal}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
+              >
+                Fermer
+              </button>
+            </div>
           </div>
         </div>
       )}
