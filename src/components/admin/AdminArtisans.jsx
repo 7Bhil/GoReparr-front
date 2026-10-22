@@ -518,7 +518,7 @@ export default function AdminArtisans() {
       {/* SECURE DOCUMENT VIEWER MODAL */}
       {viewingDocUrl && (
         <div
-          className="fixed inset-0 z-60 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
           onClick={handleCloseDocModal}
         >
           <div
