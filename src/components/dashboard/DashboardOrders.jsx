@@ -88,6 +88,7 @@ export default function DashboardOrders() {
             id: o.order_ref || `GR-${o.id}`,
             service: o.service_name || o.domain || 'Dépannage',
             description: o.description || 'Intervention à domicile',
+            photoUrl: o.photo_url || null,
             category: o.domain || 'Général',
             date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
             timeSlot: o.time_slot || 'Immédiat',
@@ -610,6 +611,32 @@ export default function DashboardOrders() {
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Description</h4>
                 <p className="text-sm text-slate-700">{selectedOrder.description}</p>
               </div>
+
+              {/* Photo du problème / panne */}
+              {selectedOrder.photoUrl && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Photo de la panne</h4>
+                  <div className="relative group max-w-sm rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <img 
+                      src={selectedOrder.photoUrl} 
+                      alt="Photo du problème" 
+                      className="w-full h-48 object-cover transition-transform duration-300 group-hover:scale-105"
+                      onError={(e) => {
+                        e.target.onerror = null
+                        e.target.parentElement.style.display = 'none'
+                      }}
+                    />
+                    <a 
+                      href={selectedOrder.photoUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-medium text-xs gap-1.5"
+                    >
+                      <ExternalLink className="w-4 h-4" /> Agrandir la photo
+                    </a>
+                  </div>
+                </div>
+              )}
 
               {/* Existing Review display in details modal */}
               {selectedOrder.review && (
