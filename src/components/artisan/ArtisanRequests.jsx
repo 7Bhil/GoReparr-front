@@ -522,7 +522,7 @@ export default function ArtisanRequests() {
       {/* Modal Zoom Photo de la panne */}
       {zoomedPhotoUrl && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setZoomedPhotoUrl(null)}
         >
           <div

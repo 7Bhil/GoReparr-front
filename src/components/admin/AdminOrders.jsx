@@ -559,7 +559,7 @@ export default function AdminOrders() {
       {zoomedPhotoUrl && (
         <div 
           onClick={() => setZoomedPhotoUrl(null)}
-          className="fixed inset-0 bg-black/80 backdrop-blur-md z-60 flex items-center justify-center p-4 animate-in fade-in duration-200 cursor-zoom-out"
+          className="fixed inset-0 bg-black/85 backdrop-blur-md z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200 cursor-zoom-out"
         >
           <div className="relative max-w-3xl max-h-[90vh] p-2 bg-white/10 rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <img 
