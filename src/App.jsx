@@ -73,6 +73,16 @@ import SplashScreen from '@/components/ui/SplashScreen'
 import BirthDateModal from '@/components/ui/BirthDateModal'
 import ScrollToTop from '@/components/ScrollToTop'
 import AppLoader from '@/components/ui/AppLoader'
+import { useEffect } from 'react'
+import { api } from '@/services/api'
+
+function VisitTracker() {
+  useEffect(() => {
+    // Enregistre discrètement la consultation de la plateforme
+    api.post('/visits').catch(() => {})
+  }, [])
+  return null
+}
 
 function LandingPage() {
   return (
@@ -91,6 +101,7 @@ function LandingPage() {
 function App() {
   return (
     <AuthProvider>
+      <VisitTracker />
       <SplashScreen />
       <OfflineBanner />
       <BirthDateModal />
