@@ -12,7 +12,13 @@ import {
   ChevronRight,
   ArrowUpRight,
   AlertCircle,
-  Wallet
+  Wallet,
+  Eye,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Activity,
+  UserPlus
 } from 'lucide-react'
 import { api } from '@/services/api'
 
@@ -20,6 +26,7 @@ export default function AdminHome() {
   const [stats, setStats] = useState(null)
   const [orders, setOrders] = useState([])
   const [pendingArtisans, setPendingArtisans] = useState([])
+  const [activities, setActivities] = useState([])
   const [loading, setLoading] = useState(true)
   const [isUnauthenticated, setIsUnauthenticated] = useState(false)
 
@@ -32,8 +39,9 @@ export default function AdminHome() {
         return null
       }),
       api.get('/admin/orders').catch(() => null),
-      api.get('/admin/artisans/pending').catch(() => null)
-    ]).then(([statsData, ordersData, artisansData]) => {
+      api.get('/admin/artisans/pending').catch(() => null),
+      api.get('/admin/activities').catch(() => null)
+    ]).then(([statsData, ordersData, artisansData, activitiesData]) => {
       if (!isMounted) return
 
       if (statsData) {
@@ -48,6 +56,13 @@ export default function AdminHome() {
       if (artisansData) {
         setPendingArtisans(Array.isArray(artisansData) ? artisansData : artisansData.data || [])
       }
+
+      if (activitiesData) {
+        const actList = Array.isArray(activitiesData) 
+          ? activitiesData 
+          : (activitiesData.data?.data || activitiesData.data || [])
+        setActivities(actList)
+      }
     }).finally(() => {
       if (isMounted) setLoading(false)
     })
@@ -57,6 +72,11 @@ export default function AdminHome() {
 
   const statsObj = stats?.data?.data || stats?.data || stats
   const saspayWallet = statsObj?.financials?.saspay_wallet
+
+  // Support visits or visitors structure from API
+  const visitsData = statsObj?.visits || statsObj?.visitors || null
+  const visitsToday = visitsData?.today ?? 0
+  const visitsTotal = visitsData?.total ?? 0
 
   const kpis = [
     { 
@@ -87,6 +107,15 @@ export default function AdminHome() {
       bgColor: 'bg-purple-50 border-purple-200' 
     },
     {
+      label: 'Consultations SaaS',
+      value: visitsData ? Number(visitsToday).toLocaleString('fr-FR') : '0',
+      change: visitsData ? `${Number(visitsTotal).toLocaleString('fr-FR')} au total` : 'Suivi d\'audience en temps réel',
+      isUp: true,
+      icon: Eye,
+      color: 'text-cyan-600',
+      bgColor: 'bg-cyan-50 border-cyan-200'
+    },
+    {
       label: 'Solde En Direct SasPay',
       value: saspayWallet?.available_amount !== undefined 
         ? `${Number(saspayWallet.available_amount).toLocaleString('fr-FR')} FCFA` 
@@ -100,6 +129,113 @@ export default function AdminHome() {
       bgColor: 'bg-amber-50 border-amber-200'
     }
   ]
+
+  // Derived or explicit recent activities feed
+  const displayActivities = (() => {
+    // 1. If backend explicitly provides activities
+    if (activities && activities.length > 0) {
+      return activities
+    }
+    if (statsObj?.recent_activities && Array.isArray(statsObj.recent_activities) && statsObj.recent_activities.length > 0) {
+      return statsObj.recent_activities
+    }
+
+    // 2. Dynamic synthesis fallback from real loaded data (orders & pending artisans)
+    const synthesized = []
+
+    if (orders && orders.length > 0) {
+      orders.forEach(order => {
+        let actType = 'order_created'
+        let actTitle = `Nouvelle commande ${order.order_ref || '#' + order.id}`
+        let actStatus = order.status || 'en_attente'
+
+        if (order.status === 'terminee' || order.paid_at) {
+          actType = 'order_paid'
+          actTitle = `Paiement validé ${order.order_ref || '#' + order.id}`
+        } else if (order.status === 'en_cours') {
+          actType = 'order_in_progress'
+          actTitle = `Mission en cours ${order.order_ref || '#' + order.id}`
+        }
+
+        synthesized.push({
+          id: `order-${order.id}`,
+          type: actType,
+          title: actTitle,
+          description: `${order.service_name || 'Prestation'} • ${order.client?.name || 'Client'} (${order.city || 'Bénin'})`,
+          link: '/go/orders',
+          status: actStatus,
+          created_at: order.created_at,
+          time_ago: order.created_at ? new Date(order.created_at).toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Récemment'
+        })
+      })
+    }
+
+    if (pendingArtisans && pendingArtisans.length > 0) {
+      pendingArtisans.forEach(art => {
+        synthesized.push({
+          id: `artisan-${art.id}`,
+          type: 'artisan_registered',
+          title: 'Inscription artisan pro',
+          description: `${art.user?.name || art.workshop_name || 'Artisan'} • ${art.trade || art.domain || 'Métier'} en attente de validation`,
+          link: '/go/artisans',
+          status: 'pending',
+          created_at: art.created_at,
+          time_ago: art.created_at ? new Date(art.created_at).toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Récemment'
+        })
+      })
+    }
+
+    return synthesized.sort((a, b) => {
+      if (a.created_at && b.created_at) {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      }
+      return 0
+    }).slice(0, 7)
+  })()
+
+  // Helper config for activity styling by type
+  const getActivityBadge = (type) => {
+    switch (type) {
+      case 'order_paid':
+      case 'payment_success':
+        return {
+          icon: CreditCard,
+          iconBg: 'bg-emerald-100 text-emerald-700',
+          badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          badgeText: 'Paiement Sécurisé'
+        }
+      case 'artisan_registered':
+      case 'artisan_pending':
+        return {
+          icon: UserPlus,
+          iconBg: 'bg-amber-100 text-amber-700',
+          badgeBg: 'bg-amber-50 text-amber-700 border-amber-200',
+          badgeText: 'Inscription Pro'
+        }
+      case 'artisan_approved':
+        return {
+          icon: UserCheck,
+          iconBg: 'bg-blue-100 text-blue-700',
+          badgeBg: 'bg-blue-50 text-blue-700 border-blue-200',
+          badgeText: 'Artisan Validé'
+        }
+      case 'order_in_progress':
+        return {
+          icon: Wrench,
+          iconBg: 'bg-orange-100 text-orange-700',
+          badgeBg: 'bg-orange-50 text-orange-700 border-orange-200',
+          badgeText: 'En Intervention'
+        }
+      case 'order_created':
+      default:
+        return {
+          icon: ShoppingBag,
+          iconBg: 'bg-cyan-100 text-cyan-700',
+          badgeBg: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+          badgeText: 'Nouvelle Demande'
+        }
+    }
+  }
 
   return (
     <div className="space-y-8 text-left">
@@ -123,8 +259,8 @@ export default function AdminHome() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 text-white p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-lg relative overflow-hidden">
         <div className="relative z-10 space-y-1">
           <span className="text-xs font-mono font-bold uppercase tracking-wider text-orange-400">Vue d'ensemble Réseau</span>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">Tableau de Bord Général</h1>
-          <p className="text-xs text-slate-300">Surveillance du dispatch GPS, des commandes et des validations d'artisans en temps réel.</p>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white font-heading">Tableau de Bord Général</h1>
+          <p className="text-xs text-slate-300 font-sans">Surveillance du dispatch GPS, des commandes, des consultations et des validations d'artisans en temps réel.</p>
         </div>
 
         <div className="relative z-10 flex items-center gap-3">
@@ -158,8 +294,8 @@ export default function AdminHome() {
                   </div>
                 ) : (
                   <>
-                    <p className="text-2xl font-black text-slate-900 tracking-tight">{kpi.value}</p>
-                    <p className="text-xs font-semibold text-emerald-600 mt-1 flex items-center gap-1">
+                    <p className="text-2xl font-black text-slate-900 tracking-tight font-heading">{kpi.value}</p>
+                    <p className="text-xs font-semibold text-emerald-600 mt-1 flex items-center gap-1 font-sans">
                       <TrendingUp className="w-3.5 h-3.5" />
                       <span>{kpi.change}</span>
                     </p>
@@ -178,21 +314,21 @@ export default function AdminHome() {
         <div className="lg:col-span-8 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-black text-slate-900">Interventions en temps réel</h2>
-              <p className="text-xs text-slate-500">Flux des dépannages enregistrés sur la plateforme</p>
+              <h2 className="text-lg font-black text-slate-900 font-heading">Interventions en temps réel</h2>
+              <p className="text-xs text-slate-500 font-sans">Flux des dépannages enregistrés sur la plateforme</p>
             </div>
-            <Link to="/go/orders" className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1">
+            <Link to="/go/orders" className="text-xs font-bold text-orange-600 hover:underline flex items-center gap-1 font-sans">
               <span>Voir tout</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
 
           {loading ? (
-            <div className="py-8 text-center text-xs text-slate-400 animate-pulse">
+            <div className="py-8 text-center text-xs text-slate-400 animate-pulse font-sans">
               Chargement des interventions réelles...
             </div>
           ) : orders.length === 0 ? (
-            <div className="py-12 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl">
+            <div className="py-12 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl font-sans">
               <Wrench className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-xs font-bold text-slate-600">Aucune commande enregistrée pour le moment.</p>
               <p className="text-[11px] text-slate-400">Les nouvelles demandes clients s'afficheront automatiquement ici.</p>
@@ -246,22 +382,22 @@ export default function AdminHome() {
         <div className="lg:col-span-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-black text-slate-900">Artisans à valider</h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+              <h2 className="text-base font-black text-slate-900 font-heading">Artisans à valider</h2>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-sans">
                 {pendingArtisans.length} dossier{pendingArtisans.length > 1 ? 's' : ''}
               </span>
             </div>
 
             {loading ? (
-              <div className="py-6 text-center text-xs text-slate-400">Chargement...</div>
+              <div className="py-6 text-center text-xs text-slate-400 font-sans">Chargement...</div>
             ) : pendingArtisans.length === 0 ? (
-              <div className="py-8 text-center border border-dashed border-slate-200 rounded-2xl space-y-1">
+              <div className="py-8 text-center border border-dashed border-slate-200 rounded-2xl space-y-1 font-sans">
                 <ShieldCheck className="w-6 h-6 text-emerald-500 mx-auto" />
                 <p className="text-xs font-bold text-slate-700">Aucun dossier en attente</p>
                 <p className="text-[10px] text-slate-400">Tous les artisans inscrits ont été traités.</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 font-sans">
                 {pendingArtisans.map((artisan) => (
                   <div key={artisan.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
                     <div className="flex items-center justify-between">
@@ -279,13 +415,90 @@ export default function AdminHome() {
           </div>
 
           <Link to="/go/artisans" className="w-full pt-2">
-            <button className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow transition-all flex items-center justify-center gap-2">
+            <button className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow transition-all flex items-center justify-center gap-2 font-sans">
               <span>Accéder à la modération complète</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </Link>
         </div>
 
+      </div>
+
+      {/* Platform Recent Activity Feed Section */}
+      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-orange-50 border border-orange-200 text-orange-600">
+              <Activity className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900 font-heading">Activité Récente de la Plateforme</h2>
+              <p className="text-xs text-slate-500 font-sans">Flux dynamique des commandes, inscriptions pros et règlements enregistrés</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 font-sans">
+            <Clock className="w-4 h-4 text-slate-400" />
+            <span>Mise à jour en temps réel</span>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-8 text-center text-xs text-slate-400 animate-pulse font-sans">
+            Chargement du journal d'activité...
+          </div>
+        ) : displayActivities.length === 0 ? (
+          <div className="py-12 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl font-sans">
+            <Clock className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-xs font-bold text-slate-700">Aucune activité récente</p>
+            <p className="text-[11px] text-slate-400">Le journal d'événements de la plateforme s'actualisera dès la prochaine interaction.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {displayActivities.map((act) => {
+              const badgeInfo = getActivityBadge(act.type)
+              const BadgeIcon = badgeInfo.icon
+              const targetLink = act.link || (act.type?.includes('artisan') ? '/go/artisans' : '/go/orders')
+
+              return (
+                <div 
+                  key={act.id || `${act.type}-${act.title}`} 
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-slate-100 bg-slate-50/40 hover:bg-slate-50 hover:border-slate-200 transition-all font-sans"
+                >
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <div className={`p-2.5 rounded-2xl shrink-0 ${badgeInfo.iconBg}`}>
+                      <BadgeIcon className="w-5 h-5" />
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-extrabold text-slate-900 font-heading">{act.title}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeInfo.badgeBg}`}>
+                          {badgeInfo.badgeText}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 font-medium">
+                        {act.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-11 sm:pl-0">
+                    <span className="text-[11px] text-slate-400 font-mono whitespace-nowrap flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      {act.time_ago || 'Récemment'}
+                    </span>
+                    <Link to={targetLink}>
+                      <button className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center gap-1 shrink-0">
+                        <span>Voir</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      </button>
+                    </Link>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
     </div>
