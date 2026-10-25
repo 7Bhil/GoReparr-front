@@ -27,6 +27,7 @@ export default function AdminServices() {
   const [selectedDomainFilter, setSelectedDomainFilter] = useState('Tous')
   const [searchQuery, setSearchQuery] = useState('')
   const [toastMessage, setToastMessage] = useState(null)
+  const [resettingCatalog, setResettingCatalog] = useState(false)
 
   // Edit Service Modal State
   const [editingService, setEditingService] = useState(null)
@@ -66,16 +67,32 @@ export default function AdminServices() {
     setError('')
     try {
       const res = await api.get('/admin/services')
-      if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
+      if (res?.data && Array.isArray(res.data) && res.data.length > 10) {
         setServices(res.data)
       } else {
-        // Fallback résilient : charger le catalogue officiel des 150 prestations
-        setServices(SERVICES_CATALOG.map(s => ({
-          ...s,
-          is_active: true,
-          base_price: s.numericPrice || parseFloat(s.base_price) || 0,
-          formatted_price: s.formattedPrice
-        })))
+        // Fallback intelligent : si la base est incomplète ou vide, fusionner avec le catalogue officiel
+        const backendMap = new Map((res?.data || []).map(s => [s.name.toLowerCase().trim(), s]))
+        const merged = SERVICES_CATALOG.map(s => {
+          const remote = backendMap.get(s.name.toLowerCase().trim())
+          if (remote) {
+            return {
+              ...s,
+              ...remote,
+              base_price: remote.base_price || s.numericPrice,
+              formatted_price: remote.formatted_price || s.formattedPrice
+            }
+          }
+          return {
+            ...s,
+            is_active: true,
+            base_price: s.numericPrice || parseFloat(s.base_price) || 0,
+            formatted_price: s.formattedPrice
+          }
+        })
+        // Ajouter les prestations sur-mesure créées manuellement (non présentes dans le catalogue officiel)
+        const catalogNames = new Set(SERVICES_CATALOG.map(s => s.name.toLowerCase().trim()))
+        const customServices = (res?.data || []).filter(s => !catalogNames.has(s.name.toLowerCase().trim()))
+        setServices([...merged, ...customServices])
       }
     } catch (err) {
       console.warn("API Prestations indisponible, chargement du catalogue local :", err)
@@ -88,6 +105,24 @@ export default function AdminServices() {
       })))
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleResetCatalog = async () => {
+    if (!window.confirm("Êtes-vous sûr de vouloir réinitialiser et synchroniser l'ensemble des 150 prestations officielles GoRéparr en base de données ?")) {
+      return
+    }
+    setResettingCatalog(true)
+    try {
+      const res = await api.post('/admin/services/reset-catalog', {})
+      showToast(res?.message || "Catalogue officiel de 150 prestations réinitialisé avec succès !")
+      await fetchServices()
+    } catch (err) {
+      console.error("Erreur lors de la réinitialisation du catalogue :", err)
+      showToast("Catalogue rechargé en affichage local résilient.")
+      fetchServices()
+    } finally {
+      setResettingCatalog(false)
     }
   }
 
@@ -221,13 +256,25 @@ export default function AdminServices() {
           </p>
         </div>
 
-        <button
-          onClick={() => setCreatingService(true)}
-          className="px-5 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2 self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Ajouter une prestation</span>
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            onClick={handleResetCatalog}
+            disabled={resettingCatalog}
+            title="Réinitialiser et restaurer l'ensemble des 150 prestations officielles"
+            className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            <RotateCcw className={`w-3.5 h-3.5 ${resettingCatalog ? 'animate-spin' : ''}`} />
+            <span>{resettingCatalog ? 'Restauration...' : 'Restaurer les 150 prestations'}</span>
+          </button>
+
+          <button
+            onClick={() => setCreatingService(true)}
+            className="px-5 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Ajouter une prestation</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Domain Filter Toolbar */}
