@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import Header from '@/components/Header'
 import Hero from '@/components/Hero'
 import HowItWorks from '@/components/HowItWorks'
@@ -155,6 +155,8 @@ function App() {
             <Route path="/go" element={<AdminLayout />}>
               <Route index element={<AdminHome />} />
               <Route path="orders" element={<AdminOrders />} />
+              <Route path="commande" element={<Navigate to="/go/orders" replace />} />
+              <Route path="commandes" element={<Navigate to="/go/orders" replace />} />
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
@@ -193,6 +195,10 @@ function App() {
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="profile" element={<FinanceProfile />} />
             </Route>
+
+            {/* Direct aliases for /commande and /commandes */}
+            <Route path="/commande" element={<Navigate to="/dashboard/order" replace />} />
+            <Route path="/commandes" element={<Navigate to="/dashboard/orders" replace />} />
 
             {/* Developer Console Space */}
             <Route path="/dev" element={<DevDashboard />} />
