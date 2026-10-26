@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/services/api'
+import PushNotificationCard from '@/components/artisan/PushNotificationCard'
 
 export default function ArtisanHome() {
   const { user } = useAuth()
@@ -79,6 +80,9 @@ export default function ArtisanHome() {
           </Link>
         </div>
       </div>
+
+      {/* Push Notification Offline Alert Banner */}
+      <PushNotificationCard />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -1,6 +1,6 @@
-import { Link } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
-import { Wrench, Home, ArrowLeft, Search } from 'lucide-react'
+import { Wrench, Home, ArrowLeft } from 'lucide-react'
+import ErrorFeedbackWidget from '@/components/ui/ErrorFeedbackWidget'
 
 export default function NotFound() {
   const navigate = useNavigate()
@@ -25,7 +25,7 @@ export default function NotFound() {
       </div>
 
       {/* Main Content */}
-      <div className="max-w-xl mx-auto my-auto text-center space-y-6 z-10 py-12">
+      <div className="max-w-xl mx-auto my-auto text-center space-y-6 z-10 py-10 w-full">
         <span className="text-7xl sm:text-9xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-amber-400 to-white">
           404
         </span>
@@ -36,21 +36,34 @@ export default function NotFound() {
           La page que vous recherchez n'existe pas, a été déplacée ou l'adresse saisie est incorrecte.
         </p>
 
-        <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <button
+            type="button"
             onClick={() => navigate(-1)}
-            className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs border border-slate-700 transition-all flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs border border-slate-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Page précédente</span>
           </button>
 
           <RouterLink to="/" className="w-full sm:w-auto">
-            <button className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center gap-2">
+            <button
+              type="button"
+              className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold text-xs shadow-lg shadow-orange-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
               <Home className="w-4 h-4" />
               <span>Retour à l'accueil</span>
             </button>
           </RouterLink>
+        </div>
+
+        {/* Widget contextuel de signalement d'erreur GoRéparr */}
+        <div className="pt-6">
+          <ErrorFeedbackWidget
+            errorType="404"
+            title="Un problème avec ce lien ?"
+            subtitle="Décrivez ce que vous cherchiez pour aider l'équipe technique GoRéparr à corriger cette anomalie."
+          />
         </div>
       </div>
 

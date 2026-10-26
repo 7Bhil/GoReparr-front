@@ -73,3 +73,69 @@ self.addEventListener('fetch', (event) => {
       })
   )
 })
+
+// ==========================================
+// 🔔 Web Push Notifications (Hors-Application / Écran Verrouillé)
+// ==========================================
+self.addEventListener('push', (event) => {
+  let data = {
+    title: '🔔 GoRéparr Alerte',
+    body: 'Nouvelle alerte de mission disponible.',
+    icon: '/icons/icon-192x192.png',
+    badge: '/icons/icon-192x192.png',
+    url: '/artisans/requests'
+  }
+
+  try {
+    if (event.data) {
+      data = { ...data, ...event.data.json() }
+    }
+  } catch (err) {
+    console.warn('[SW Push] Error parsing push data payload:', err)
+  }
+
+  const options = {
+    body: data.body,
+    icon: data.icon || '/icons/icon-192x192.png',
+    badge: data.badge || '/icons/icon-192x192.png',
+    vibrate: [200, 100, 200, 100, 300],
+    tag: data.tag || 'goreparr-push-alert',
+    renotify: true,
+    data: {
+      url: data.url || '/artisans/requests'
+    },
+    actions: [
+      { action: 'open', title: 'Voir la mission' },
+      { action: 'close', title: 'Ignorer' }
+    ]
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, options)
+  )
+})
+
+// Notification Click Event (Ouvrir directement l'application sur la mission)
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+
+  if (event.action === 'close') {
+    return
+  }
+
+  const targetUrl = event.notification.data?.url || '/artisans/requests'
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(targetUrl)
+          return client.focus()
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl)
+      }
+    })
+  )
+})
