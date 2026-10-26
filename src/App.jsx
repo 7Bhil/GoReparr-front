@@ -18,6 +18,7 @@ const OrderTrackingPage = lazy(() => import('@/pages/OrderTrackingPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
+const DevDashboard = lazy(() => import('@/pages/DevDashboard'))
 
 // Client User Space
 const DashboardLayout = lazy(() => import('@/components/dashboard/DashboardLayout'))
@@ -192,6 +193,9 @@ function App() {
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="profile" element={<FinanceProfile />} />
             </Route>
+
+            {/* Developer Console Space */}
+            <Route path="/dev" element={<DevDashboard />} />
 
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />
