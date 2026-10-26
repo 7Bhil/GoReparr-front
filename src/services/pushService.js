@@ -62,3 +62,40 @@ export async function registerPushNotifications() {
     return { success: false, error: err.message }
   }
 }
+
+export async function getPushSubscriptionState() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return { isSupported: false, isSubscribed: false }
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready
+    const sub = await reg.pushManager.getSubscription()
+    return {
+      isSupported: true,
+      isSubscribed: !!sub,
+      permission: Notification.permission
+    }
+  } catch (err) {
+    console.warn('[getPushSubscriptionState error]', err)
+    return { isSupported: true, isSubscribed: false, permission: 'default' }
+  }
+}
+
+export async function unregisterPushNotifications() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return { success: false }
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready
+    const sub = await reg.pushManager.getSubscription()
+    if (sub) {
+      const endpoint = sub.endpoint
+      await sub.unsubscribe()
+      await api.post('/push/unsubscribe', { endpoint }).catch(() => {})
+    }
+    return { success: true }
+  } catch (err) {
+    console.warn('[unregisterPushNotifications error]', err)
+    return { success: false, error: err.message }
+  }
+}
