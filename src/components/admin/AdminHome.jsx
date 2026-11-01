@@ -28,6 +28,9 @@ export default function AdminHome() {
   const [pendingArtisans, setPendingArtisans] = useState([])
   const [activities, setActivities] = useState([])
   const [loading, setLoading] = useState(true)
+  const [trafficPeriod, setTrafficPeriod] = useState(7)
+  const [trafficLoading, setTrafficLoading] = useState(false)
+  const [customVisits, setCustomVisits] = useState(null)
   const [isUnauthenticated, setIsUnauthenticated] = useState(false)
 
   useEffect(() => {
@@ -73,10 +76,30 @@ export default function AdminHome() {
   const statsObj = stats?.data?.data || stats?.data || stats
   const saspayWallet = statsObj?.financials?.saspay_wallet
 
-  // Support visits or visitors structure from API
-  const visitsData = statsObj?.visits || statsObj?.visitors || null
-  const visitsToday = visitsData?.today ?? 0
-  const visitsTotal = visitsData?.total ?? 0
+  // Support visits or visitors structure from API (use customVisits when period changes)
+  const visitsData = customVisits || statsObj?.visits || statsObj?.visitors || null
+  const visitsToday = visitsData?.today?.views ?? visitsData?.today ?? 0
+  const visitsTodayUnique = visitsData?.today?.unique_visitors ?? 0
+  const visitsPeriodViews = visitsData?.period?.views ?? visitsData?.last_7_days?.views ?? visitsToday
+  const visitsPeriodUnique = visitsData?.period?.unique_visitors ?? visitsData?.last_7_days?.unique_visitors ?? visitsTodayUnique
+  const visitsTotal = visitsData?.total?.views ?? visitsData?.total ?? 0
+  const chartPoints = visitsData?.period?.chart || visitsData?.last_7_days?.chart || []
+
+  const handlePeriodChange = async (days) => {
+    setTrafficPeriod(days)
+    setTrafficLoading(true)
+    try {
+      const res = await api.get(`/admin/stats?visit_days=${days}`)
+      const newStats = res?.data?.data || res?.data || res
+      if (newStats?.visits) {
+        setCustomVisits(newStats.visits)
+      }
+    } catch (err) {
+      console.warn('[AdminHome] Failed to load traffic period stats:', err)
+    } finally {
+      setTrafficLoading(false)
+    }
+  }
 
   const kpis = [
     { 
@@ -109,7 +132,7 @@ export default function AdminHome() {
     {
       label: 'Consultations SaaS',
       value: visitsData ? Number(visitsToday).toLocaleString('fr-FR') : '0',
-      change: visitsData ? `${Number(visitsTotal).toLocaleString('fr-FR')} au total` : 'Suivi d\'audience en temps réel',
+      change: visitsData ? `${Number(visitsTodayUnique).toLocaleString('fr-FR')} uniques (${Number(visitsTotal).toLocaleString('fr-FR')} total)` : 'Suivi en temps réel',
       isUp: true,
       icon: Eye,
       color: 'text-cyan-600',
@@ -305,6 +328,165 @@ export default function AdminHome() {
             </div>
           )
         })}
+      </div>
+
+      {/* Traffic Analytics Section */}
+      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-cyan-50 border border-cyan-200 text-cyan-600">
+              <Eye className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900 font-heading">Analyse du Trafic & Visiteurs</h2>
+              <p className="text-xs text-slate-500 font-sans">Fréquentation de la plateforme en temps réel et visiteurs uniques</p>
+            </div>
+          </div>
+
+          {/* Period selector */}
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl text-xs font-extrabold font-sans">
+            <button
+              onClick={() => handlePeriodChange(7)}
+              disabled={trafficLoading}
+              className={`px-3 py-1.5 rounded-xl transition-all ${
+                trafficPeriod === 7 
+                  ? 'bg-white text-slate-900 shadow-xs' 
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              7 jours
+            </button>
+            <button
+              onClick={() => handlePeriodChange(30)}
+              disabled={trafficLoading}
+              className={`px-3 py-1.5 rounded-xl transition-all ${
+                trafficPeriod === 30 
+                  ? 'bg-white text-slate-900 shadow-xs' 
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              30 jours
+            </button>
+            <button
+              onClick={() => handlePeriodChange('all')}
+              disabled={trafficLoading}
+              className={`px-3 py-1.5 rounded-xl transition-all ${
+                trafficPeriod === 'all' 
+                  ? 'bg-white text-slate-900 shadow-xs' 
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Tout
+            </button>
+          </div>
+        </div>
+
+        {/* Traffic Summary Metrics */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 font-sans">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Aujourd'hui (Vues)</span>
+            <p className="text-xl font-black text-slate-900 mt-1 font-heading">
+              {Number(visitsToday).toLocaleString('fr-FR')}
+            </p>
+            <span className="text-[10px] text-slate-500 font-semibold mt-0.5 block">
+              {Number(visitsTodayUnique).toLocaleString('fr-FR')} visiteurs uniques
+            </span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-cyan-50/50 border border-cyan-100">
+            <span className="text-[11px] font-bold text-cyan-700 uppercase tracking-wider">Période choisie (Vues)</span>
+            <p className="text-xl font-black text-cyan-900 mt-1 font-heading">
+              {Number(visitsPeriodViews).toLocaleString('fr-FR')}
+            </p>
+            <span className="text-[10px] text-cyan-600 font-semibold mt-0.5 block">
+              Cumul sur {trafficPeriod === 'all' ? 'tout l\'historique' : `${trafficPeriod} jours`}
+            </span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100">
+            <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Visiteurs uniques</span>
+            <p className="text-xl font-black text-emerald-900 mt-1 font-heading">
+              {Number(visitsPeriodUnique).toLocaleString('fr-FR')}
+            </p>
+            <span className="text-[10px] text-emerald-600 font-semibold mt-0.5 block">
+              Appareils distincts détectés
+            </span>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Historique</span>
+            <p className="text-xl font-black text-slate-900 mt-1 font-heading">
+              {Number(visitsTotal).toLocaleString('fr-FR')}
+            </p>
+            <span className="text-[10px] text-slate-500 font-semibold mt-0.5 block">
+              Toutes consultations confondues
+            </span>
+          </div>
+        </div>
+
+        {/* Visual Bar / Chart Grid */}
+        <div className="pt-2">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-semibold mb-3">
+            <span>Évolution journalière (Pages vues / Visiteurs uniques)</span>
+            {trafficLoading && <span className="text-orange-500 text-[11px] animate-pulse">Actualisation...</span>}
+          </div>
+
+          {chartPoints.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+              Aucune donnée de fréquentation enregistrée pour cette période.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {/* Max value calculation */}
+              {(() => {
+                const maxVal = Math.max(...chartPoints.map(p => Math.max(p.views, p.unique_visitors, 1)), 10)
+                // If more than 14 points, display last 14 on mobile or condense
+                const displayPoints = chartPoints.slice(-14)
+
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-7 lg:grid-cols-14 gap-2">
+                    {displayPoints.map((point, pIdx) => {
+                      const viewsHeight = Math.min(100, Math.round((point.views / maxVal) * 100))
+                      const uniqueHeight = Math.min(100, Math.round((point.unique_visitors / maxVal) * 100))
+                      const dateShort = new Date(point.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
+
+                      return (
+                        <div key={pIdx} className="bg-slate-50 border border-slate-200/70 rounded-2xl p-2.5 flex flex-col justify-between items-center text-center">
+                          <div className="w-full h-24 flex items-end justify-center gap-1.5 py-1">
+                            {/* Views bar */}
+                            <div 
+                              className="w-2.5 bg-cyan-500 rounded-t-sm transition-all" 
+                              style={{ height: `${Math.max(viewsHeight, 6)}%` }}
+                              title={`Vues: ${point.views}`}
+                            />
+                            {/* Unique bar */}
+                            <div 
+                              className="w-2.5 bg-emerald-500 rounded-t-sm transition-all" 
+                              style={{ height: `${Math.max(uniqueHeight, 6)}%` }}
+                              title={`Uniques: ${point.unique_visitors}`}
+                            />
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-500 mt-1 font-semibold">{dateShort}</span>
+                          <span className="text-[10px] font-bold text-slate-800 font-sans">{point.views}v / {point.unique_visitors}u</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
+              <div className="flex items-center justify-end gap-4 text-[11px] font-semibold text-slate-500 pt-2 font-sans">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-2.5 h-2.5 bg-cyan-500 rounded-xs" />
+                  <span>Pages Vues</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-2.5 h-2.5 bg-emerald-500 rounded-xs" />
+                  <span>Visiteurs Uniques</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Main Charts & Live Feed Row */}
