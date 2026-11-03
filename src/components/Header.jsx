@@ -6,7 +6,8 @@ import {
   User, 
   Menu, 
   X,
-  Smartphone
+  Smartphone,
+  Download
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -17,13 +18,16 @@ export default function Header() {
   const [searchQuery, setSearchQuery] = useState('')
   const [deferredPrompt, setDeferredPrompt] = useState(null)
   const [canInstall, setCanInstall] = useState(false)
+  const [isStandalone, setIsStandalone] = useState(false)
+  const [showIosInstructions, setShowIosInstructions] = useState(false)
   const navigate = useNavigate()
   const { user, isAuthenticated } = useAuth()
 
-  // Detect PWA installability
+  // Detect PWA installability & environment
   useEffect(() => {
     // If running in standalone mode, already installed
     if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      setIsStandalone(true)
       setCanInstall(false)
       return
     }
@@ -37,13 +41,24 @@ export default function Header() {
   }, [])
 
   const handleInstallPWA = async () => {
-    if (!deferredPrompt) return
-    deferredPrompt.prompt()
-    const { outcome } = await deferredPrompt.userChoice
-    if (outcome === 'accepted') {
-      setCanInstall(false)
+    if (deferredPrompt) {
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === 'accepted') {
+        setCanInstall(false)
+      }
+      setDeferredPrompt(null)
+      return
     }
-    setDeferredPrompt(null)
+
+    // Fallback for iOS or browsers without native prompt
+    const userAgent = window.navigator.userAgent.toLowerCase()
+    const isIos = /iphone|ipad|ipod/.test(userAgent)
+    if (isIos) {
+      setShowIosInstructions(true)
+    } else {
+      alert("Pour installer l'application : ouvrez le menu de votre navigateur (les 3 points) puis sélectionnez « Ajouter à l'écran d'accueil » ou « Installer l'application ».")
+    }
   }
 
   // Target destination based on user authentication and role
@@ -206,19 +221,24 @@ export default function Header() {
 
           {/* Bottom Actions */}
           <div className="pt-5 border-t border-slate-700/60 space-y-3">
-            {canInstall && (
+            {!isStandalone && (
               <button
                 onClick={() => {
                   setMobileMenuOpen(false)
                   handleInstallPWA()
                 }}
-                className="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-between border border-white/15 transition-all"
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 text-white font-bold text-xs flex items-center justify-between border border-amber-500/40 shadow-md transition-all active:scale-[0.99] cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-[#FD6D00]" />
-                  <span>Installer l'application</span>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-[#FD6D00] flex items-center justify-center text-white shrink-0 shadow-sm">
+                    <Download className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <span className="block font-black text-xs text-white">Télécharger l'app</span>
+                    <span className="block text-[10px] text-slate-300 font-medium">Accès rapide sur smartphone</span>
+                  </div>
                 </div>
-                <span className="text-[10px] bg-[#FD6D00]/20 text-orange-300 px-2 py-0.5 rounded-full font-bold">PWA</span>
+                <span className="text-[10px] bg-[#FD6D00] text-white px-2 py-0.5 rounded-full font-bold shadow-sm">PWA</span>
               </button>
             )}
             <Link to={accountLink} onClick={() => setMobileMenuOpen(false)} className="w-full block">
@@ -233,6 +253,38 @@ export default function Header() {
           </div>
         </aside>
       </div>
+
+      {/* Modal d'instructions d'installation iOS */}
+      {showIosInstructions && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div className="bg-[#0E3864] border border-slate-700 rounded-3xl p-6 max-w-sm w-full text-white shadow-2xl text-left relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShowIosInstructions(false)}
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-xl bg-white/5"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="w-12 h-12 rounded-2xl bg-[#FD6D00]/20 text-[#FD6D00] flex items-center justify-center mb-4 border border-[#FD6D00]/30">
+              <Download className="w-6 h-6" />
+            </div>
+            <h3 className="text-lg font-bold font-heading mb-2">Installer sur votre iPhone</h3>
+            <p className="text-xs text-slate-300 leading-relaxed mb-4">
+              Pour ajouter GoRéparr sur votre écran d'accueil sans passer par l'App Store :
+            </p>
+            <ol className="text-xs text-slate-200 space-y-2.5 mb-6 list-decimal list-inside bg-white/5 p-4 rounded-2xl border border-white/10">
+              <li>Appuyez sur l'icône <strong className="text-white">Partager</strong> en bas de Safari.</li>
+              <li>Faites défiler et sélectionnez <strong className="text-[#FD6D00]">« Sur l'écran d'accueil »</strong>.</li>
+              <li>Appuyez sur <strong className="text-white">Ajouter</strong> en haut à droite.</li>
+            </ol>
+            <button
+              onClick={() => setShowIosInstructions(false)}
+              className="w-full py-3 bg-[#FD6D00] hover:bg-[#E06000] text-white font-bold text-xs rounded-xl shadow-md transition-all"
+            >
+              J'ai compris
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   )
 }
