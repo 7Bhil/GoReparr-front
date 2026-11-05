@@ -51,11 +51,12 @@ export default function Header() {
       return
     }
 
-    // Fallback for iOS or browsers without native prompt
+    // Direct profile download for iOS or browser without native prompt
     const userAgent = window.navigator.userAgent.toLowerCase()
     const isIos = /iphone|ipad|ipod/.test(userAgent)
     if (isIos) {
-      setShowIosInstructions(true)
+      // Trigger direct download of the Apple WebClip profile
+      window.location.href = '/goreparr.mobileconfig'
     } else {
       alert("Pour installer l'application : ouvrez le menu de votre navigateur (les 3 points) puis sélectionnez « Ajouter à l'écran d'accueil » ou « Installer l'application ».")
     }
