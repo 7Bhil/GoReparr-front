@@ -99,11 +99,36 @@ export default function DashboardBecomeArtisan() {
       })
   }, [user])
 
-  const officialDomains = DOMAINS_CONFIG.map(domain => ({
-    id: domain.id,
-    name: domain.name,
-    trades: getCategoriesByDomain(domain.id)
-  }))
+  const [officialTradesByDomain, setOfficialTradesByDomain] = useState({})
+
+  // Fetch dynamic trades from API with fallback to static catalog
+  useEffect(() => {
+    api.get('/trades')
+      .then(res => {
+        if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
+          const map = {}
+          res.data.forEach(t => {
+            if (!map[t.domain]) map[t.domain] = []
+            map[t.domain].push(t.name)
+          })
+          setOfficialTradesByDomain(map)
+        }
+      })
+      .catch(() => {
+        // Fallback to static catalog handled automatically
+      })
+  }, [])
+
+  const officialDomains = DOMAINS_CONFIG.map(domain => {
+    const dynamicList = officialTradesByDomain[domain.id] || []
+    const staticList = getCategoriesByDomain(domain.id) || []
+    const combined = Array.from(new Set([...dynamicList, ...staticList]))
+    return {
+      id: domain.id,
+      name: domain.name,
+      trades: combined.length > 0 ? combined : staticList
+    }
+  })
 
   const workingHourOptions = [
     '08:00 - 18:00 (Standard)',
