@@ -23,6 +23,7 @@ export default function ArtisanProfile() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [availableTrades, setAvailableTrades] = useState([])
 
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -40,6 +41,14 @@ export default function ArtisanProfile() {
 
   useEffect(() => {
     let isMounted = true
+    api.get('/trades')
+      .then(res => {
+        if (res?.data && Array.isArray(res.data)) {
+          setAvailableTrades(res.data.map(t => t.name))
+        }
+      })
+      .catch(() => {})
+
     api.get('/artisan/profile')
       .then((res) => {
         if (!isMounted) return
@@ -213,12 +222,28 @@ export default function ArtisanProfile() {
 
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Métier / Domaine d'activité</label>
-              <input
-                type="text"
-                value={formData.trade}
-                onChange={(e) => setFormData({...formData, trade: e.target.value})}
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-              />
+              {availableTrades.length > 0 ? (
+                <select
+                  value={formData.trade}
+                  onChange={(e) => setFormData({...formData, trade: e.target.value})}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                >
+                  {/* Inclure la valeur actuelle si elle ne fait pas partie des options officielles */}
+                  {formData.trade && !availableTrades.includes(formData.trade) && (
+                    <option value={formData.trade}>{formData.trade}</option>
+                  )}
+                  {availableTrades.map((tradeName) => (
+                    <option key={tradeName} value={tradeName}>{tradeName}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={formData.trade}
+                  onChange={(e) => setFormData({...formData, trade: e.target.value})}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                />
+              )}
             </div>
 
             <div>

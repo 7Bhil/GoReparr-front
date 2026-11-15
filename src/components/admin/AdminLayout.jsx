@@ -181,19 +181,6 @@ export default function AdminLayout() {
             </button>
           </div>
 
-          {/* System Status Banner */}
-          <div className="mx-4 mt-5 p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
-              <Activity className="w-4 h-4 animate-pulse" />
-            </div>
-            <div className="text-left">
-              <p className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                Système Opérationnel <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              </p>
-              <p className="text-[11px] text-slate-400">Dispatch GPS Live & Payment Gateways OK</p>
-            </div>
-          </div>
-
           {/* Navigation Items */}
           <nav className="px-4 mt-6 space-y-1.5">
             <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Module d'Administration</p>
