@@ -99,6 +99,16 @@ export default function Footer() {
 
         </div>
 
+        {/* Zones d'intervention SEO Local Bénin */}
+        <div className="border-t border-slate-800/80 pt-8 pb-4">
+          <p className="text-xs font-bold text-orange-400 uppercase tracking-wider mb-2">
+            Zones d'intervention au Bénin :
+          </p>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Dépannage d'urgence et artisans à domicile à <span className="text-slate-200">Cotonou</span> (Haie Vive, Cadjèhoun, Akpakpa, Fidjrossè, Menontin, Agla, Kouhounou), <span className="text-slate-200">Abomey-Calavi</span> (Godomey, Arconville, Zogbadjè, Tankpè), <span className="text-slate-200">Porto-Novo</span> (Djassin, Ouando, Tokpota), Sèmè-Kpodji, Ouidah et Parakou.
+          </p>
+        </div>
+
         {/* Footer Copyright */}
         <div className="border-t border-slate-800 pt-8">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-xs font-semibold text-slate-400">

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import SEOHead from '@/components/ui/SEOHead'
 import { 
   Briefcase, 
   ShieldCheck, 
@@ -227,6 +228,11 @@ export default function DashboardBecomeArtisan() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 text-left">
+      <SEOHead
+        title="Rejoignez le Réseau des Artisans Professionnels au Bénin | GoRéparr PRO"
+        description="Inscrivez votre atelier sur GoRéparr Bénin. Recevez des missions régulières à Cotonou, Calavi et Porto-Novo et sécurisez vos paiements par MoMo et Flooz."
+        canonical="https://goreparr.com/dashboard/become-artisan"
+      />
       
       {/* Hero Banner Pro */}
       <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white p-6 sm:p-10 shadow-xl border border-slate-800">

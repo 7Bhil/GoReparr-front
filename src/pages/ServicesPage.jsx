@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import SEOHead from '@/components/ui/SEOHead'
 import { 
   Search, 
   BadgeCheck, 
@@ -72,8 +73,21 @@ export default function ServicesPage() {
     return matchesDomain && matchesSubCat && matchesSearch
   })
 
+  const currentDomainObj = selectedDomain !== 'Tous' ? findDomainById(selectedDomain) : null
+  const pageTitle = currentDomainObj 
+    ? `${currentDomainObj.name} au Bénin : Artisans Qualifiés & Tarifs | GoRéparr` 
+    : 'Catalogue des Services & Dépannage à Domicile au Bénin | GoRéparr'
+  const pageDescription = currentDomainObj
+    ? `Réservez les meilleurs professionnels en ${currentDomainObj.name.toLowerCase()} à Cotonou, Calavi, Porto-Novo. Devis gratuit et intervention rapide garantie.`
+    : 'Découvrez toutes nos prestations de plomberie, électricité, froid et climatisation, mécanique, beauté à domicile au Bénin avec tarifs encadrés.'
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800 text-left">
+      <SEOHead
+        title={pageTitle}
+        description={pageDescription}
+        canonical={`https://goreparr.com/services${selectedDomain !== 'Tous' ? `?category=${selectedDomain}` : ''}`}
+      />
       <Header />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
