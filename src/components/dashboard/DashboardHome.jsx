@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/services/api'
+import PushNotificationCard from '@/components/artisan/PushNotificationCard'
 import { 
   Wrench, 
   ArrowRight, 
@@ -159,6 +160,9 @@ export default function DashboardHome() {
           </div>
         </div>
       </div>
+
+      {/* Activation Web Push Téléphone pour Client */}
+      <PushNotificationCard />
 
       {/* Active Intervention Timeline Tracker (Rendered ONLY if there is an active order) */}
       {activeOrder && (

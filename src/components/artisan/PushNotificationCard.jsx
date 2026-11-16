@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Bell, BellOff, CheckCircle2, AlertCircle, Loader2, Zap } from 'lucide-react'
 import { registerPushNotifications, unregisterPushNotifications, getPushSubscriptionState } from '@/services/pushService'
+import { useAuth } from '@/context/AuthContext'
 
 export default function PushNotificationCard() {
+  const { isArtisan } = useAuth()
   const [isSupported, setIsSupported] = useState(true)
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -36,7 +38,12 @@ export default function PushNotificationCard() {
       const res = await registerPushNotifications()
       if (res.success) {
         setIsSubscribed(true)
-        setStatusMessage({ type: 'success', text: 'Alertes activées ! Vous recevrez les missions proches même écran éteint.' })
+        setStatusMessage({
+          type: 'success',
+          text: isArtisan
+            ? 'Alertes activées ! Vous recevrez les missions proches même écran éteint.'
+            : 'Notifications activées ! Vous recevrez les mises à jour de vos interventions directement sur votre téléphone.'
+        })
       } else if (res.reason === 'permission_denied') {
         setStatusMessage({ type: 'error', text: 'Autorisation refusée par le navigateur. Veuillez l’activer dans les paramètres de votre navigateur.' })
       } else if (res.reason === 'unsupported') {
@@ -68,7 +75,7 @@ export default function PushNotificationCard() {
         <div>
           <div className="flex items-center gap-2">
             <h3 className="font-extrabold text-sm sm:text-base text-slate-900 font-heading">
-              Alertes de Missions Prioritaires
+              {isArtisan ? 'Alertes de Missions sur Téléphone' : 'Notifications Téléphone en Temps Réel'}
             </h3>
             {isSubscribed && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700">
@@ -77,7 +84,9 @@ export default function PushNotificationCard() {
             )}
           </div>
           <p className="text-xs text-slate-500 mt-1 max-w-xl leading-relaxed">
-            Faites sonner votre téléphone dès qu'un client signale une panne à moins de 8 km de vous, même lorsque l'application est fermée ou votre écran en veille.
+            {isArtisan
+              ? "Recevez une notification directe sur votre téléphone dès qu'un client demande une intervention dans votre secteur, même lorsque l'application est fermée depuis longtemps."
+              : "Recevez une alerte sur l'écran de votre téléphone dès que votre artisan est en route, termine votre dépannage ou que le support vous répond, même application fermée."}
           </p>
 
           {statusMessage && (

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
+import PushNotificationCard from '@/components/artisan/PushNotificationCard'
 
 export default function DashboardNotifications() {
   const [activeTab, setActiveTab] = useState('all') // 'all', 'unread', 'orders', 'complaints', 'artisan'
@@ -69,6 +70,9 @@ export default function DashboardNotifications() {
           )}
         </div>
       </div>
+
+      {/* Activation Web Push Téléphone */}
+      <PushNotificationCard />
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">

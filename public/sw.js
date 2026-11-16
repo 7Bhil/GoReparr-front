@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goreparr-v1.0.1'
+const CACHE_NAME = 'goreparr-v1.0.2'
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -75,15 +75,16 @@ self.addEventListener('fetch', (event) => {
 })
 
 // ==========================================
-// 🔔 Web Push Notifications (Hors-Application / Écran Verrouillé)
+// Web Push Notifications (Hors-Application / Écran Verrouillé)
 // ==========================================
 self.addEventListener('push', (event) => {
   let data = {
-    title: '🔔 GoRéparr Alerte',
-    body: 'Nouvelle alerte de mission disponible.',
+    title: 'GoRéparr Alerte',
+    body: 'Nouvelle alerte disponible sur votre espace GoRéparr.',
     icon: '/icons/icon-192x192.png',
     badge: '/icons/icon-192x192.png',
-    url: '/artisans/requests'
+    url: '/dashboard',
+    action_title: 'Consulter mon espace'
   }
 
   try {
@@ -101,21 +102,29 @@ self.addEventListener('push', (event) => {
     vibrate: [200, 100, 200, 100, 300],
     tag: data.tag || 'goreparr-push-alert',
     renotify: true,
+    requireInteraction: true,
     data: {
-      url: data.url || '/artisans/requests'
+      url: data.url || '/dashboard'
     },
     actions: [
-      { action: 'open', title: 'Voir la mission' },
+      { action: 'open', title: data.action_title || 'Consulter mon espace' },
       { action: 'close', title: 'Ignorer' }
     ]
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title, options)
+    Promise.all([
+      self.registration.showNotification(data.title, options),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+        for (const client of windowClients) {
+          client.postMessage({ type: 'GOREPARR_PUSH_RECEIVED', payload: data })
+        }
+      })
+    ])
   )
 })
 
-// Notification Click Event (Ouvrir directement l'application sur la mission)
+// Notification Click Event (Ouvrir directement l'application sur l'espace cible)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 
@@ -123,18 +132,21 @@ self.addEventListener('notificationclick', (event) => {
     return
   }
 
-  const targetUrl = event.notification.data?.url || '/artisans/requests'
+  const targetUrl = event.notification.data?.url || '/dashboard'
+  const fullUrl = new URL(targetUrl, self.location.origin).href
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.navigate(targetUrl)
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if (client.navigate) {
+            return client.navigate(fullUrl).then(() => client.focus())
+          }
           return client.focus()
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow(targetUrl)
+        return clients.openWindow(fullUrl)
       }
     })
   )
