@@ -51,11 +51,16 @@ export const DOMAINS_CONFIG = [
   }
 ]
 
-export const SERVICES_CATALOG = rawServices.map(s => ({
-  ...s,
-  numericPrice: parseFloat(s.base_price) || 0,
-  formattedPrice: (parseFloat(s.base_price) || 0).toLocaleString('fr-FR') + ' FCFA'
-}))
+export const SERVICES_CATALOG = rawServices.map(s => {
+  const isQuote = Boolean(s.is_quote_required)
+  const numeric = isQuote ? 0 : Math.round(parseFloat(s.base_price) || 0)
+  return {
+    ...s,
+    is_quote_required: isQuote,
+    numericPrice: numeric,
+    formattedPrice: isQuote ? 'Sur devis' : numeric.toLocaleString('fr-FR') + ' FCFA'
+  }
+})
 
 export const getServicesByDomain = (domainId) => {
   return SERVICES_CATALOG.filter(s => s.domain === domainId)

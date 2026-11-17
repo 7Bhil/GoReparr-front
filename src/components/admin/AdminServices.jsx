@@ -15,7 +15,9 @@ import {
   Search, 
   RotateCcw,
   Briefcase,
-  AlertCircle
+  AlertCircle,
+  FileText,
+  Tag
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { DOMAINS_CONFIG, SERVICES_CATALOG } from '@/data/servicesCatalog'
@@ -44,6 +46,7 @@ export default function AdminServices() {
   const [editName, setEditName] = useState('')
   const [editCategory, setEditCategory] = useState('')
   const [editPrice, setEditPrice] = useState('')
+  const [editIsQuote, setEditIsQuote] = useState(false)
   const [editEstTime, setEditEstTime] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
@@ -54,6 +57,7 @@ export default function AdminServices() {
   const [newCategory, setNewCategory] = useState('')
   const [newName, setNewName] = useState('')
   const [newPrice, setNewPrice] = useState('')
+  const [newIsQuote, setNewIsQuote] = useState(false)
   const [newEstTime, setNewEstTime] = useState('30-45 min')
   const [newDescription, setNewDescription] = useState('')
   const [savingCreate, setSavingCreate] = useState(false)
@@ -175,15 +179,17 @@ export default function AdminServices() {
     setEditingService(service)
     setEditName(service.name)
     setEditCategory(service.category)
-    setEditPrice(service.base_price)
+    const isQuote = Boolean(service.is_quote_required)
+    setEditIsQuote(isQuote)
+    setEditPrice(isQuote ? '' : (parseInt(service.base_price, 10) || ''))
     setEditEstTime(service.estimated_time || '')
     setEditDescription(service.description || '')
   }
 
   const handleSaveEdit = async (e) => {
     e.preventDefault()
-    if (!editPrice || isNaN(editPrice)) {
-      alert("Veuillez saisir un tarif numérique valide en FCFA.")
+    if (!editIsQuote && (!editPrice || isNaN(editPrice) || parseInt(editPrice, 10) <= 0)) {
+      alert("Veuillez saisir un tarif numérique entier valide en FCFA.")
       return
     }
 
@@ -192,7 +198,8 @@ export default function AdminServices() {
       const res = await api.put(`/admin/services/${editingService.id}`, {
         name: editName,
         category: editCategory,
-        base_price: parseFloat(editPrice),
+        is_quote_required: editIsQuote,
+        base_price: editIsQuote ? 0 : parseInt(editPrice, 10),
         estimated_time: editEstTime,
         description: editDescription
       })
@@ -237,8 +244,13 @@ export default function AdminServices() {
 
   const handleCreateService = async (e) => {
     e.preventDefault()
-    if (!newName.trim() || !newCategory.trim() || !newPrice) {
-      alert("Veuillez remplir tous les champs obligatoires (domaine, corps de métier, intitulé, tarif).")
+    if (!newName.trim() || !newCategory.trim()) {
+      alert("Veuillez remplir tous les champs obligatoires (domaine, corps de métier, intitulé).")
+      return
+    }
+
+    if (!newIsQuote && (!newPrice || isNaN(newPrice) || parseInt(newPrice, 10) <= 0)) {
+      alert("Veuillez renseigner un tarif numérique entier valide en FCFA, ou choisir l'option 'Sur devis'.")
       return
     }
 
@@ -248,7 +260,8 @@ export default function AdminServices() {
         domain: newDomain,
         category: newCategory.trim(),
         name: newName.trim(),
-        base_price: parseFloat(newPrice),
+        is_quote_required: newIsQuote,
+        base_price: newIsQuote ? 0 : parseInt(newPrice, 10),
         estimated_time: newEstTime.trim(),
         description: newDescription.trim()
       })
@@ -259,6 +272,7 @@ export default function AdminServices() {
         setNewName('')
         setNewCategory('')
         setNewPrice('')
+        setNewIsQuote(false)
         setNewDescription('')
         showToast("Nouvelle prestation ajoutée avec succès au catalogue !")
         fetchTrades()
@@ -560,8 +574,17 @@ export default function AdminServices() {
                             {srv.category}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-black text-emerald-600 text-sm">
-                          {srv.formatted_price || Number(srv.base_price).toLocaleString('fr-FR') + ' FCFA'}
+                        <td className="py-3.5 px-4">
+                          {srv.is_quote_required ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black bg-amber-50 text-amber-800 border border-amber-200">
+                              <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              <span>Sur devis</span>
+                            </span>
+                          ) : (
+                            <span className="font-black text-emerald-600 text-sm">
+                              {srv.formatted_price || Math.round(Number(srv.base_price)).toLocaleString('fr-FR') + ' FCFA'}
+                            </span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-slate-500 font-medium">
                           {srv.estimated_time || '—'}
@@ -773,6 +796,42 @@ export default function AdminServices() {
                 />
               </div>
 
+              {/* Mode de Tarification : Entier FCFA ou Sur devis */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Mode de Tarification <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditIsQuote(false)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                      !editIsQuote
+                        ? 'bg-[#0E3864] text-white border-[#0E3864] shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Tag className="w-3.5 h-3.5" />
+                    <span>Tarif Fixe (Entier FCFA)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditIsQuote(true)
+                      setEditPrice('')
+                    }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                      editIsQuote
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Sur devis</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -789,15 +848,25 @@ export default function AdminServices() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Tarif en FCFA <span className="text-red-500">*</span>
+                    {editIsQuote ? 'Tarification' : 'Tarif entier en FCFA'} <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="number"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-black text-emerald-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    required
-                  />
+                  {editIsQuote ? (
+                    <div className="px-4 py-2.5 bg-amber-50/70 border border-amber-200 rounded-xl text-xs font-bold text-amber-800 flex items-center gap-2">
+                      <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>Déterminé sur devis</span>
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      step="1"
+                      min="100"
+                      value={editPrice}
+                      onChange={(e) => setEditPrice(e.target.value)}
+                      placeholder="Ex: 5000"
+                      className="w-full px-4 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-black text-emerald-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      required
+                    />
+                  )}
                 </div>
               </div>
 
@@ -881,6 +950,42 @@ export default function AdminServices() {
                 </select>
               </div>
 
+              {/* Mode de Tarification : Entier FCFA ou Sur devis */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Mode de Tarification <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewIsQuote(false)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                      !newIsQuote
+                        ? 'bg-[#0E3864] text-white border-[#0E3864] shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Tag className="w-3.5 h-3.5" />
+                    <span>Tarif Fixe (Entier FCFA)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewIsQuote(true)
+                      setNewPrice('')
+                    }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                      newIsQuote
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Sur devis</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -914,16 +1019,25 @@ export default function AdminServices() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Tarif en FCFA <span className="text-red-500">*</span>
+                    {newIsQuote ? 'Tarification' : 'Tarif entier en FCFA'} <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="number"
-                    value={newPrice}
-                    onChange={(e) => setNewPrice(e.target.value)}
-                    placeholder="Ex: 3500"
-                    className="w-full px-4 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-black text-emerald-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    required
-                  />
+                  {newIsQuote ? (
+                    <div className="px-4 py-2.5 bg-amber-50/70 border border-amber-200 rounded-xl text-xs font-bold text-amber-800 flex items-center gap-2">
+                      <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>Déterminé sur devis</span>
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      step="1"
+                      min="100"
+                      value={newPrice}
+                      onChange={(e) => setNewPrice(e.target.value)}
+                      placeholder="Ex: 3500"
+                      className="w-full px-4 py-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-sm font-black text-emerald-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      required
+                    />
+                  )}
                 </div>
               </div>
 
