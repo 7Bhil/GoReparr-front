@@ -4,7 +4,9 @@ import Hero from '@/components/Hero'
 import HowItWorks from '@/components/HowItWorks'
 import Services from '@/components/Services'
 import WhyUs from '@/components/WhyUs'
+import FAQSection from '@/components/FAQSection'
 import Footer from '@/components/Footer'
+import SEOHead from '@/components/ui/SEOHead'
 import Signup from '@/components/Signup'
 import Login from '@/components/Login'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
@@ -88,11 +90,17 @@ function VisitTracker() {
 function LandingPage() {
   return (
     <>
+      <SEOHead
+        title="GoRéparr Bénin | Dépannage et Artisans Qualifiés à Domicile"
+        description="Trouvez en moins de 15 min un artisan certifié au Bénin : plombier à Cotonou, électricien à Calavi, climatisation, mécanique et dépannage à domicile."
+        canonical="https://goreparr.com/"
+      />
       <Header />
       <Hero />
       <Services />
       <HowItWorks />
       <WhyUs />
+      <FAQSection />
       <Footer />
       <ScrollToTop />
     </>

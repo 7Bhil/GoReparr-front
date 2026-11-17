@@ -59,6 +59,46 @@ export default function DashboardOrder() {
   // Paiement SasPay actif
   const ENABLE_SASPAY = true
 
+  const [catalogServices, setCatalogServices] = useState(SERVICES_CATALOG)
+
+  useEffect(() => {
+    let isMounted = true
+    api.get('/services')
+      .then(res => {
+        if (!isMounted) return
+        const list = res?.data || (Array.isArray(res) ? res : [])
+        if (list && list.length > 0) {
+          const mapped = list.map(s => {
+            const isQuote = Boolean(s.is_quote_required)
+            const numeric = isQuote ? 0 : Math.round(parseFloat(s.base_price) || 0)
+            return {
+              ...s,
+              is_quote_required: isQuote,
+              numericPrice: numeric,
+              formattedPrice: isQuote ? 'Sur devis' : (s.formatted_price || (numeric.toLocaleString('fr-FR') + ' FCFA'))
+            }
+          })
+          setCatalogServices(mapped)
+          
+          if (preselectedServiceParam) {
+            const matched = mapped.find(
+              s => s.name.toLowerCase() === preselectedServiceParam.toLowerCase() || 
+                   s.id.toString() === preselectedServiceParam ||
+                   s.slug === preselectedServiceParam
+            )
+            if (matched) {
+              setSelectedService(matched)
+              setSelectedDomain(matched.domain)
+              setSelectedSubCategory(matched.category || 'Toutes')
+            }
+          }
+        }
+      })
+      .catch(() => {})
+
+    return () => { isMounted = false }
+  }, [preselectedServiceParam])
+
   // Form states
   const preselectedServiceParam = searchParams.get('service') || ''
   const preselectedArtisan = searchParams.get('artisan') || ''
@@ -147,7 +187,7 @@ export default function DashboardOrder() {
 
   const availableCategoriesForDomain = ['Toutes', ...getCategoriesByDomain(selectedDomain)]
 
-  const filteredServicesForStep1 = SERVICES_CATALOG.filter(s => {
+  const filteredServicesForStep1 = catalogServices.filter(s => {
     const matchDomain = s.domain === selectedDomain
     const matchCategory = selectedSubCategory === 'Toutes' || s.category === selectedSubCategory
     const matchSearch = !serviceSearch.trim() || 
@@ -989,7 +1029,7 @@ export default function DashboardOrder() {
             <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
               <span className="font-bold text-slate-700">Tarif de l'intervention :</span>
               <span className="font-black text-emerald-600 text-lg">
-                {selectedService?.formattedPrice}
+                {selectedService?.is_quote_required ? 'Déterminé sur devis' : selectedService?.formattedPrice}
               </span>
             </div>
           </div>
@@ -997,9 +1037,11 @@ export default function DashboardOrder() {
           <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200 flex items-center gap-3 text-xs text-blue-900">
             <Info className="w-5 h-5 text-blue-600 shrink-0" />
             <div>
-              <span className="font-bold">Paiement sécurisé après prestation :</span>
+              <span className="font-bold">{selectedService?.is_quote_required ? 'Tarification sur devis :' : 'Paiement sécurisé après prestation :'}</span>
               <span className="text-blue-800 ml-1">
-                L'artisan doit d'abord accepter votre mission. Vous réglerez via Mobile Money (SasPay) une fois les travaux terminés, ou vous pourrez anticiper le règlement dès validation de l'artisan.
+                {selectedService?.is_quote_required 
+                  ? "Aucun paiement immédiat. L'artisan établira un diagnostic ou un devis précis sur place avec vous avant le démarrage des travaux."
+                  : "L'artisan doit d'abord accepter votre mission. Vous réglerez via Mobile Money (SasPay) une fois les travaux terminés, ou vous pourrez anticiper le règlement dès validation de l'artisan."}
               </span>
             </div>
           </div>
@@ -1031,7 +1073,11 @@ export default function DashboardOrder() {
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirmer la demande ({getServicePrice().toLocaleString('fr-FR')} FCFA)</span>
+                  <span>
+                    {selectedService?.is_quote_required 
+                      ? "Confirmer la demande d'intervention (Sur devis)" 
+                      : `Confirmer la demande (${getServicePrice().toLocaleString('fr-FR')} FCFA)`}
+                  </span>
                 </>
               )}
             </button>
@@ -1065,7 +1111,9 @@ export default function DashboardOrder() {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Montant à régler à terme:</span>
-              <span className="font-bold text-emerald-600">{getServicePrice().toLocaleString('fr-FR')} FCFA</span>
+              <span className="font-bold text-emerald-600">
+                {selectedService?.is_quote_required ? 'Sur devis' : `${getServicePrice().toLocaleString('fr-FR')} FCFA`}
+              </span>
             </div>
           </div>
 

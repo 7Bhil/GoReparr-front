@@ -96,7 +96,7 @@ export default function DashboardOrders() {
             status: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'termine' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'annule' : (rawStatus === 'en_cours') ? 'en_cours' : 'en_attente',
             statusLabel: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : (rawStatus === 'en_route') ? 'En route' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'Annulée' : 'En attente d\'artisan',
             numericPrice: numPrice,
-            price: `${numPrice.toLocaleString('fr-FR')} FCFA`,
+            price: numPrice > 0 ? `${numPrice.toLocaleString('fr-FR')} FCFA` : 'Sur devis',
             isPaid: isPaid,
             paidAt: o.paid_at,
             address: o.location?.full_address || `${o.location?.neighborhood || o.neighborhood || ''}, ${o.location?.city || o.city || 'Bénin'}`,

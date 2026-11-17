@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { api, setToken, getToken, removeToken } from '../services/api'
+import { syncPushSubscriptionIfGranted } from '../services/pushService'
 
 const AuthContext = createContext(null)
 
@@ -39,6 +40,7 @@ export function AuthProvider({ children }) {
       const data = await api.get('/auth/me')
       const currentUser = data?.user || data
       updateUserState(currentUser)
+      syncPushSubscriptionIfGranted()
     } catch (err) {
       console.warn('Session verification notice:', err.message)
       // Only wipe session if server explicitly returned 401 (token invalid/expired)
@@ -107,6 +109,7 @@ export function AuthProvider({ children }) {
       if (token) {
         setToken(token)
         updateUserState(currentUser)
+        syncPushSubscriptionIfGranted()
         if (currentUser?.role === 'admin') {
           localStorage.setItem('goreparr_admin_login_at', String(Date.now()))
         } else {

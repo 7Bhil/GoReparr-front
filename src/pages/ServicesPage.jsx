@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import SEOHead from '@/components/ui/SEOHead'
 import { 
   Search, 
   BadgeCheck, 
@@ -22,15 +23,41 @@ import {
   getCategoriesByDomain, 
   findDomainById 
 } from '@/data/servicesCatalog'
+import { api } from '@/services/api'
 
 export default function ServicesPage() {
   const [searchParams] = useSearchParams()
   const initialCategory = searchParams.get('category') || 'Tous'
   const initialSearch = searchParams.get('search') || ''
 
+  const [servicesList, setServicesList] = useState(SERVICES_CATALOG)
   const [selectedDomain, setSelectedDomain] = useState(initialCategory)
   const [selectedSubCategory, setSelectedSubCategory] = useState('Toutes')
   const [searchQuery, setSearchQuery] = useState(initialSearch)
+
+  useEffect(() => {
+    let isMounted = true
+    api.get('/services')
+      .then(res => {
+        if (!isMounted) return
+        const list = res?.data || (Array.isArray(res) ? res : [])
+        if (list && list.length > 0) {
+          const mapped = list.map(s => {
+            const isQuote = Boolean(s.is_quote_required)
+            const numeric = isQuote ? 0 : Math.round(parseFloat(s.base_price) || 0)
+            return {
+              ...s,
+              numericPrice: numeric,
+              formattedPrice: isQuote ? 'Sur devis' : (s.formatted_price || (numeric.toLocaleString('fr-FR') + ' FCFA'))
+            }
+          })
+          setServicesList(mapped)
+        }
+      })
+      .catch(() => {})
+
+    return () => { isMounted = false }
+  }, [])
 
   const domainIconMap = {
     batiment: Wrench,
@@ -60,7 +87,7 @@ export default function ServicesPage() {
     ? ['Toutes', ...getCategoriesByDomain(selectedDomain)]
     : []
 
-  const filteredServices = SERVICES_CATALOG.filter(service => {
+  const filteredServices = servicesList.filter(service => {
     const matchesDomain = selectedDomain === 'Tous' || service.domain === selectedDomain
     const matchesSubCat = selectedDomain === 'Tous' || selectedSubCategory === 'Toutes' || service.category === selectedSubCategory
     const q = searchQuery.toLowerCase().trim()
@@ -72,8 +99,21 @@ export default function ServicesPage() {
     return matchesDomain && matchesSubCat && matchesSearch
   })
 
+  const currentDomainObj = selectedDomain !== 'Tous' ? findDomainById(selectedDomain) : null
+  const pageTitle = currentDomainObj 
+    ? `${currentDomainObj.name} au Bénin : Artisans Qualifiés & Tarifs | GoRéparr` 
+    : 'Catalogue des Services & Dépannage à Domicile au Bénin | GoRéparr'
+  const pageDescription = currentDomainObj
+    ? `Réservez les meilleurs professionnels en ${currentDomainObj.name.toLowerCase()} à Cotonou, Calavi, Porto-Novo. Devis gratuit et intervention rapide garantie.`
+    : 'Découvrez toutes nos prestations de plomberie, électricité, froid et climatisation, mécanique, beauté à domicile au Bénin avec tarifs encadrés.'
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800 text-left">
+      <SEOHead
+        title={pageTitle}
+        description={pageDescription}
+        canonical={`https://goreparr.com/services${selectedDomain !== 'Tous' ? `?category=${selectedDomain}` : ''}`}
+      />
       <Header />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -86,7 +126,7 @@ export default function ServicesPage() {
                 Grille Tarifaire Officielle Bénin
               </span>
               <span className="text-xs text-slate-400 font-bold">•</span>
-              <span className="text-xs text-slate-500 font-semibold">{SERVICES_CATALOG.length} prestations référencées</span>
+              <span className="text-xs text-slate-500 font-semibold">{servicesList.length} prestations référencées</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               Prestations & Tarifs GoRéparr

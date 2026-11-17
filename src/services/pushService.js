@@ -99,3 +99,25 @@ export async function unregisterPushNotifications() {
     return { success: false, error: err.message }
   }
 }
+
+export async function syncPushSubscriptionIfGranted() {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window) ||
+    typeof Notification === 'undefined'
+  ) {
+    return { success: false, reason: 'unsupported' }
+  }
+
+  if (Notification.permission !== 'granted' || !getToken()) {
+    return { success: false, reason: 'not_eligible' }
+  }
+
+  try {
+    return await registerPushNotifications()
+  } catch (err) {
+    console.warn('[syncPushSubscriptionIfGranted error]', err)
+    return { success: false, error: err.message }
+  }
+}

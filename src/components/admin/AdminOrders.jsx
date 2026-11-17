@@ -220,7 +220,7 @@ export default function AdminOrders() {
                   const clientPhone = order.client?.phone || 'N/A'
                   const artisanName = order.artisan?.user?.name || order.artisan?.workshop_name || 'Non assigné'
                   const rawPrice = order.financials?.price ?? order.price ?? 0
-                  const priceFormatted = `${Number(rawPrice).toLocaleString('fr-FR')} FCFA`
+                  const priceFormatted = Number(rawPrice) > 0 ? `${Number(rawPrice).toLocaleString('fr-FR')} FCFA` : 'Sur devis'
                   
                   return (
                     <tr key={order.id} className="hover:bg-slate-50/60 transition-colors">
