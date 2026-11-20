@@ -53,6 +53,10 @@ export default function DashboardOrder() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
+  // Form states & query params
+  const preselectedServiceParam = searchParams.get('service') || ''
+  const preselectedArtisan = searchParams.get('artisan') || ''
+
   // Step state: 1 (Prestation Selection & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
   const [currentStep, setCurrentStep] = useState(1)
 
@@ -98,10 +102,6 @@ export default function DashboardOrder() {
 
     return () => { isMounted = false }
   }, [preselectedServiceParam])
-
-  // Form states
-  const preselectedServiceParam = searchParams.get('service') || ''
-  const preselectedArtisan = searchParams.get('artisan') || ''
 
   // Trouver prestation initiale éventuelle depuis URL
   const initialService = SERVICES_CATALOG.find(
