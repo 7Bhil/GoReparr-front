@@ -51,7 +51,7 @@ export async function initializeSasPayPayment({
 /**
  * Déclenche une demande de paiement USSD Push SasPay via le serveur GoRéparr
  */
-export async function sendSasPayUSSDPush({ amount = 15000, phone, network = 'MTN', name = 'Client GoRéparr', email = 'client@goreparr.bj', orderRef = '' }) {
+export async function sendSasPayUSSDPush({ amount = 15000, phone, network = 'MTN', name = 'Client GoRéparr', email = 'client@goreparr.bj', orderRef = '', force_retry = false }) {
   const cleanPhone = phone ? String(phone).replace(/\D/g, '') : ''
   const integerAmount = Math.round(Number(amount))
 
@@ -62,7 +62,8 @@ export async function sendSasPayUSSDPush({ amount = 15000, phone, network = 'MTN
       network: getSasPayNetworkCode(network),
       name: name,
       email: email,
-      order_ref: orderRef
+      order_ref: orderRef,
+      ...(force_retry ? { force_retry: true } : {})
     })
 
     if (data.success) {

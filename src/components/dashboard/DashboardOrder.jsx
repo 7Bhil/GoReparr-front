@@ -317,6 +317,55 @@ export default function DashboardOrder() {
   }
 
   const isPushingRef = useRef(false)
+  const createdOrderRef = useRef('')
+
+  const createOrderInDatabase = async () => {
+    const realAmount = getServicePrice()
+    const serviceTitle = selectedService?.name || 'Prestation GoRéparr'
+    const finalDescription = description.trim() || `Prestation demandée : ${serviceTitle} (${selectedService?.category})`
+
+    let payload
+    if (photoFile) {
+      payload = new FormData()
+      payload.append('domain', selectedDomain)
+      payload.append('service_name', serviceTitle)
+      payload.append('description', finalDescription)
+      payload.append('city', city.trim() || 'Cotonou')
+      payload.append('neighborhood', neighborhood.trim() || 'Centre')
+      payload.append('full_address', address.trim())
+      if (coords.lat) payload.append('latitude', coords.lat)
+      if (coords.lng) payload.append('longitude', coords.lng)
+      payload.append('price', realAmount)
+      payload.append('urgency', urgency === 'urgente' ? 'Urgent' : 'Normal')
+      payload.append('scheduled_date', date)
+      payload.append('time_slot', timeSlot)
+      if (saspayTxRef) payload.append('payment_ref', saspayTxRef)
+      payload.append('photo', photoFile)
+    } else {
+      payload = {
+        domain: selectedDomain,
+        service_name: serviceTitle,
+        description: finalDescription,
+        city: city.trim() || 'Cotonou',
+        neighborhood: neighborhood.trim() || 'Centre',
+        full_address: address.trim(),
+        latitude: coords.lat,
+        longitude: coords.lng,
+        price: realAmount,
+        urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
+        scheduled_date: date,
+        time_slot: timeSlot,
+        ...(saspayTxRef ? { payment_ref: saspayTxRef } : {})
+      }
+    }
+
+    const data = await api.post('/orders', payload)
+    const serverOrderRef = data.order?.order_ref || ''
+    if (serverOrderRef) {
+      createdOrderRef.current = serverOrderRef
+    }
+    return serverOrderRef
+  }
 
   const triggerSasPayPush = async (forceRetry = false) => {
     if (isPushingRef.current || saspayStatusStep === 'pushing') return
@@ -327,13 +376,32 @@ export default function DashboardOrder() {
     try {
       const realAmount = getServicePrice()
 
+      // Créer la commande côté serveur avant le push USSD pour obtenir un order_ref réel
+      let orderRef = createdOrderRef.current
+      if (!orderRef) {
+        try {
+          orderRef = await createOrderInDatabase()
+        } catch (err) {
+          const detail = err?.errors ? Object.values(err.errors).flat().join(' ') : ''
+          setSaspayApiError(`Impossible d'enregistrer la commande avant paiement. ${detail || err.message || ''}`.trim())
+          setSaspayStatusStep('api_error')
+          return
+        }
+      }
+
+      if (!orderRef) {
+        setSaspayApiError("Référence de commande introuvable. Veuillez réessayer.")
+        setSaspayStatusStep('api_error')
+        return
+      }
+
       const res = await sendSasPayUSSDPush({
         amount: realAmount,
         phone: saspayPhone,
         network: saspayNetwork,
         name: user?.name || 'Client GoRéparr',
         email: user?.email || 'client@goreparr.bj',
-        orderRef: `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+        orderRef,
         force_retry: forceRetry
       })
 
@@ -355,55 +423,25 @@ export default function DashboardOrder() {
     setSaspayStatusStep('verified')
     setTimeout(() => {
       setShowSasPayModal(false)
-      finalizeOrderSubmission()
+      if (createdOrderRef.current) {
+        setSubmittedOrderId(createdOrderRef.current)
+        setCurrentStep(5)
+      } else {
+        finalizeOrderSubmission()
+      }
     }, 1200)
   }
 
   const finalizeOrderSubmission = async () => {
+    if (createdOrderRef.current) {
+      setSubmittedOrderId(createdOrderRef.current)
+      setCurrentStep(5)
+      return
+    }
+
     setIsSubmitting(true)
-    let orderRef = `GR-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    const realAmount = getServicePrice()
-    const serviceTitle = selectedService?.name || 'Prestation GoRéparr'
-    const finalDescription = description.trim() || `Prestation demandée : ${serviceTitle} (${selectedService?.category})`
-
     try {
-      let payload
-      if (photoFile) {
-        payload = new FormData()
-        payload.append('domain', selectedDomain)
-        payload.append('service_name', serviceTitle)
-        payload.append('description', finalDescription)
-        payload.append('city', city.trim() || 'Cotonou')
-        payload.append('neighborhood', neighborhood.trim() || 'Centre')
-        payload.append('full_address', address.trim())
-        if (coords.lat) payload.append('latitude', coords.lat)
-        if (coords.lng) payload.append('longitude', coords.lng)
-        payload.append('price', realAmount)
-        payload.append('urgency', urgency === 'urgente' ? 'Urgent' : 'Normal')
-        payload.append('scheduled_date', date)
-        payload.append('time_slot', timeSlot)
-        if (saspayTxRef) payload.append('payment_ref', saspayTxRef)
-        payload.append('photo', photoFile)
-      } else {
-        payload = {
-          domain: selectedDomain,
-          service_name: serviceTitle,
-          description: finalDescription,
-          city: city.trim() || 'Cotonou',
-          neighborhood: neighborhood.trim() || 'Centre',
-          full_address: address.trim(),
-          latitude: coords.lat,
-          longitude: coords.lng,
-          price: realAmount,
-          urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
-          scheduled_date: date,
-          time_slot: timeSlot,
-          ...(saspayTxRef ? { payment_ref: saspayTxRef } : {})
-        }
-      }
-
-      const data = await api.post('/orders', payload)
-      if (data.order?.order_ref) orderRef = data.order.order_ref
+      const orderRef = await createOrderInDatabase()
       setSubmittedOrderId(orderRef)
       setCurrentStep(5)
     } catch (e) {
