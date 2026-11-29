@@ -21,6 +21,7 @@ import {
   UserPlus
 } from 'lucide-react'
 import { api } from '@/services/api'
+import TrafficLineChart from './TrafficLineChart'
 
 export default function AdminHome() {
   const [stats, setStats] = useState(null)
@@ -424,68 +425,14 @@ export default function AdminHome() {
           </div>
         </div>
 
-        {/* Visual Bar / Chart Grid */}
+        {/* Courbe d'évolution des visiteurs */}
         <div className="pt-2">
           <div className="flex items-center justify-between text-xs text-slate-500 font-semibold mb-3">
             <span>Évolution journalière (Pages vues / Visiteurs uniques)</span>
             {trafficLoading && <span className="text-orange-500 text-[11px] animate-pulse">Actualisation...</span>}
           </div>
 
-          {chartPoints.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
-              Aucune donnée de fréquentation enregistrée pour cette période.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {/* Max value calculation */}
-              {(() => {
-                const maxVal = Math.max(...chartPoints.map(p => Math.max(p.views, p.unique_visitors, 1)), 10)
-                // If more than 14 points, display last 14 on mobile or condense
-                const displayPoints = chartPoints.slice(-14)
-
-                return (
-                  <div className="grid grid-cols-2 sm:grid-cols-7 lg:grid-cols-14 gap-2">
-                    {displayPoints.map((point, pIdx) => {
-                      const viewsHeight = Math.min(100, Math.round((point.views / maxVal) * 100))
-                      const uniqueHeight = Math.min(100, Math.round((point.unique_visitors / maxVal) * 100))
-                      const dateShort = new Date(point.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })
-
-                      return (
-                        <div key={pIdx} className="bg-slate-50 border border-slate-200/70 rounded-2xl p-2.5 flex flex-col justify-between items-center text-center">
-                          <div className="w-full h-24 flex items-end justify-center gap-1.5 py-1">
-                            {/* Views bar */}
-                            <div 
-                              className="w-2.5 bg-cyan-500 rounded-t-sm transition-all" 
-                              style={{ height: `${Math.max(viewsHeight, 6)}%` }}
-                              title={`Vues: ${point.views}`}
-                            />
-                            {/* Unique bar */}
-                            <div 
-                              className="w-2.5 bg-emerald-500 rounded-t-sm transition-all" 
-                              style={{ height: `${Math.max(uniqueHeight, 6)}%` }}
-                              title={`Uniques: ${point.unique_visitors}`}
-                            />
-                          </div>
-                          <span className="text-[10px] font-mono text-slate-500 mt-1 font-semibold">{dateShort}</span>
-                          <span className="text-[10px] font-bold text-slate-800 font-sans">{point.views}v / {point.unique_visitors}u</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )
-              })()}
-              <div className="flex items-center justify-end gap-4 text-[11px] font-semibold text-slate-500 pt-2 font-sans">
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2.5 h-2.5 bg-cyan-500 rounded-xs" />
-                  <span>Pages Vues</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2.5 h-2.5 bg-emerald-500 rounded-xs" />
-                  <span>Visiteurs Uniques</span>
-                </div>
-              </div>
-            </div>
-          )}
+          <TrafficLineChart points={chartPoints} />
         </div>
       </div>
 
