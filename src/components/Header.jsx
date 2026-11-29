@@ -113,6 +113,8 @@ export default function Header() {
           <nav className="hidden lg:flex items-center gap-10 xl:gap-14 text-sm font-extrabold text-slate-100 tracking-wide font-sans">
             <Link to="/" className="hover:text-[#FD6D00] transition-colors py-2">Accueil</Link>
             <Link to="/services" className="hover:text-[#FD6D00] transition-colors py-2">Services</Link>
+            <Link to="/entreprises" className="hover:text-[#FD6D00] transition-colors py-2">Offres B2B</Link>
+            <Link to="/blog" className="hover:text-[#FD6D00] transition-colors py-2">Blog</Link>
             <Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors py-2">Devenir partenaire</Link>
           </nav>
 
