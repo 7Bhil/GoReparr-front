@@ -15,6 +15,7 @@ import { lazy, Suspense } from 'react'
 
 // Public Pages
 const ServicesPage = lazy(() => import('@/pages/ServicesPage'))
+const B2BPage = lazy(() => import('@/components/B2BPage'))
 const ArtisanProfilePage = lazy(() => import('@/pages/ArtisanProfilePage'))
 const OrderTrackingPage = lazy(() => import('@/pages/OrderTrackingPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
@@ -121,6 +122,8 @@ function App() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/services" element={<ServicesPage />} />
+            <Route path="/entreprises" element={<B2BPage />} />
+            <Route path="/b2b" element={<Navigate to="/entreprises" replace />} />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
             <Route path="/tracking" element={<OrderTrackingPage />} />
             <Route path="/signup" element={<Signup />} />
