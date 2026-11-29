@@ -114,6 +114,7 @@ export default function Header() {
             <Link to="/" className="hover:text-[#FD6D00] transition-colors py-2">Accueil</Link>
             <Link to="/services" className="hover:text-[#FD6D00] transition-colors py-2">Services</Link>
             <Link to="/entreprises" className="hover:text-[#FD6D00] transition-colors py-2">Offres B2B</Link>
+            <Link to="/blog" className="hover:text-[#FD6D00] transition-colors py-2">Blog</Link>
             <Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors py-2">Devenir partenaire</Link>
           </nav>
 
