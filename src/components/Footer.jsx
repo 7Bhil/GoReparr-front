@@ -66,7 +66,6 @@ export default function Footer() {
               <li><Link to="/dashboard/become-artisan" className="hover:text-orange-400 transition-colors">Devenir artisan partenaire</Link></li>
               <li><Link to="/tracking" className="hover:text-orange-400 transition-colors">Suivi de commande</Link></li>
               <li><Link to="/dashboard" className="hover:text-orange-400 transition-colors">Espace Client</Link></li>
-              <li><Link to="/go" className="hover:text-orange-400 transition-colors">Portail Admin</Link></li>
             </ul>
           </div>
 
