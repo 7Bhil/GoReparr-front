@@ -1,89 +1,97 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import { api, setToken, getToken, removeToken } from '../services/api'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
+import { removeToken } from '../services/api'
+import {
+  verifySession,
+  loginSession,
+  registerSession,
+  refreshSession as refreshSessionService,
+  updateSessionBirthDate,
+  logoutSession,
+  isPrivilegedSessionExpired,
+  purgeClientCaches
+} from '../services/session'
 import { syncPushSubscriptionIfGranted } from '../services/pushService'
+import {
+  ROLES,
+  getUserRole,
+  hasCapability,
+  hasAnyRole,
+  hasTechnicalDevRole,
+  isPrivilegedUser
+} from '../auth/permissions'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const cached = localStorage.getItem('goreparr_user')
-      return cached ? JSON.parse(cached) : null
-    } catch {
-      return null
-    }
-  })
+  // Jamais initialisé depuis localStorage : le profil n'est connu qu'après vérification serveur
+  const [user, setUser] = useState(null)
+  const [isSessionVerified, setIsSessionVerified] = useState(false)
   const [loading, setLoading] = useState(true)
+  const userRef = useRef(null)
 
-  const updateUserState = (userData) => {
-    setUser(userData)
-    if (userData) {
-      try {
-        localStorage.setItem('goreparr_user', JSON.stringify(userData))
-      } catch (e) {
-        console.warn('Unable to cache user in localStorage:', e)
-      }
-    } else {
-      localStorage.removeItem('goreparr_user')
+  const updateUserState = useCallback((userData, { verified } = {}) => {
+    userRef.current = userData || null
+    setUser(userData || null)
+    if (typeof verified === 'boolean') {
+      setIsSessionVerified(Boolean(userData) && verified)
+    } else if (!userData) {
+      setIsSessionVerified(false)
     }
-  }
+  }, [])
 
-  const fetchCurrentUser = async () => {
-    const token = getToken()
-    if (!token) {
-      updateUserState(null)
-      setLoading(false)
-      return
-    }
-
+  const fetchCurrentUser = useCallback(async ({ signal } = {}) => {
     try {
-      const data = await api.get('/auth/me')
-      const currentUser = data?.user || data
-      updateUserState(currentUser)
-      syncPushSubscriptionIfGranted()
+      const { user: currentUser, verified } = await verifySession({ signal })
+      if (signal?.aborted) return null
+
+      if (currentUser && verified) {
+        updateUserState(currentUser, { verified: true })
+        syncPushSubscriptionIfGranted()
+        return currentUser
+      }
+
+      updateUserState(null, { verified: false })
+      return null
     } catch (err) {
+      if (err?.isAborted || signal?.aborted) return null
       console.warn('Session verification notice:', err.message)
-      // Only wipe session if server explicitly returned 401 (token invalid/expired)
+
       if (err.status === 401) {
         removeToken()
-        updateUserState(null)
+        purgeClientCaches()
       }
-      // If network error (Render sleep), keep cached user state so page doesn't crash or force-logout prematurely
+
+      // Ne jamais utiliser un profil mis en cache côté client comme preuve d'accès
+      updateUserState(null, { verified: false })
+      return null
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
-  }
+  }, [updateUserState])
+
+  const logout = useCallback(async () => {
+    updateUserState(null, { verified: false })
+    await logoutSession()
+  }, [updateUserState])
 
   useEffect(() => {
-    fetchCurrentUser()
+    const controller = new AbortController()
+    fetchCurrentUser({ signal: controller.signal })
 
-    // Vérification de l'expiration 4h pour la session administrateur
-    const checkAdminSessionExpiry = () => {
-      try {
-        const storedUser = localStorage.getItem('goreparr_user')
-        const adminLoginTime = localStorage.getItem('goreparr_admin_login_at')
-        if (storedUser && adminLoginTime) {
-          const parsed = JSON.parse(storedUser)
-          if (parsed?.role === 'admin') {
-            const elapsedMs = Date.now() - Number(adminLoginTime)
-            const fourHoursMs = 4 * 60 * 60 * 1000 // 4 heures = 14 400 000 ms
-            if (elapsedMs >= fourHoursMs) {
-              console.warn('[Security] Session administrateur expirée après 4h. Déconnexion automatique.')
-              logout()
-            }
-          }
-        }
-      } catch (err) {
-        // En cas d'erreur de parsing, ignorer
+    const checkPrivilegedExpiry = () => {
+      if (userRef.current && isPrivilegedSessionExpired(userRef.current)) {
+        console.warn('[Security] Session privilégiée expirée après 4h. Déconnexion automatique.')
+        logout()
       }
     }
 
-    // Vérifier immédiatement puis toutes les minutes
-    checkAdminSessionExpiry()
-    const expiryInterval = setInterval(checkAdminSessionExpiry, 60000)
+    const expiryInterval = setInterval(checkPrivilegedExpiry, 60000)
 
     const handleUnauthorized = () => {
-      updateUserState(null)
+      updateUserState(null, { verified: false })
+      purgeClientCaches()
     }
 
     if (typeof window !== 'undefined') {
@@ -91,96 +99,73 @@ export function AuthProvider({ children }) {
     }
 
     return () => {
+      controller.abort()
       clearInterval(expiryInterval)
       if (typeof window !== 'undefined') {
         window.removeEventListener('goreparr:unauthorized', handleUnauthorized)
       }
     }
-  }, [])
+  }, [fetchCurrentUser, logout, updateUserState])
 
   const login = async (loginInput, password) => {
-    try {
-      const data = await api.post('/auth/login', {
-        login: loginInput,
-        password
-      })
-      const token = data.access_token || data.token
-      const currentUser = data.user || data
-      if (token) {
-        setToken(token)
-        updateUserState(currentUser)
-        syncPushSubscriptionIfGranted()
-        if (currentUser?.role === 'admin') {
-          localStorage.setItem('goreparr_admin_login_at', String(Date.now()))
-        } else {
-          localStorage.removeItem('goreparr_admin_login_at')
-        }
-      }
-      return data
-    } catch (err) {
-      throw err
+    const { data, user: currentUser } = await loginSession(loginInput, password)
+    if (currentUser) {
+      updateUserState(currentUser, { verified: true })
+      syncPushSubscriptionIfGranted()
     }
+    return data
   }
 
   const register = async (payload) => {
-    try {
-      const data = await api.post('/auth/register', payload)
-      const token = data.access_token || data.token
-      const currentUser = data.user || data
-      if (token) {
-        setToken(token)
-        updateUserState(currentUser)
-      }
-      return data
-    } catch (err) {
-      throw err
+    const { data, user: currentUser } = await registerSession(payload)
+    if (currentUser) {
+      updateUserState(currentUser, { verified: true })
     }
+    return data
   }
 
   const updateBirthDate = async (birthDate) => {
-    try {
-      const data = await api.put('/auth/birth-date', { birth_date: birthDate })
-      const currentUser = data?.user || data
-      updateUserState(currentUser)
-      return data
-    } catch (err) {
-      throw err
+    const { data, user: currentUser } = await updateSessionBirthDate(birthDate)
+    if (currentUser) {
+      updateUserState(currentUser, { verified: true })
     }
+    return data
   }
 
-  const logout = async () => {
-    // 1. Purge locale immédiate : l'interface réagit à la milliseconde sans attente
-    removeToken()
-    localStorage.removeItem('goreparr_admin_login_at')
-    updateUserState(null)
+  const refreshSession = useCallback(async () => {
+    const { user: refreshedUser, verified } = await refreshSessionService()
+    updateUserState(refreshedUser, { verified })
+    return refreshedUser
+  }, [updateUserState])
 
-    // 2. Notification au serveur en arrière-plan (sans bloquer l'utilisateur)
-    try {
-      await api.post('/auth/logout')
-    } catch (err) {
-      // Ignoré si le serveur met du temps ou si la connexion est lente
-    }
-  }
+  const role = getUserRole(user)
+  const isAuthenticated = Boolean(user && isSessionVerified)
 
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
+        isSessionVerified,
         login,
         register,
         updateBirthDate,
         updateUserState,
         logout,
         refreshUser: fetchCurrentUser,
-        isAuthenticated: !!user,
-        isAdmin: user?.role === 'admin',
-        isModerator: user?.role === 'moderator',
-        isSupport: user?.role === 'support',
-        isFinance: user?.role === 'finance',
-        isStaff: user?.role === 'admin' || user?.role === 'moderator' || user?.role === 'support' || user?.role === 'finance',
-        isArtisan: user?.role === 'artisan',
-        isClient: user?.role === 'client'
+        refreshSession,
+        can: (capability) => isAuthenticated && hasCapability(user, capability),
+        hasRole: (roles) => isAuthenticated && hasAnyRole(user, roles),
+        isAuthenticated,
+        isAdmin: isAuthenticated && role === ROLES.ADMIN,
+        isModerator: isAuthenticated && role === ROLES.MODERATOR,
+        isSupport: isAuthenticated && role === ROLES.SUPPORT,
+        isFinance: isAuthenticated && role === ROLES.FINANCE,
+        isBlogEditor: isAuthenticated && role === ROLES.BLOG_EDITOR,
+        isDev: isAuthenticated && hasTechnicalDevRole(user),
+        isStaff: isAuthenticated && isPrivilegedUser(user),
+        isArtisan: isAuthenticated && role === ROLES.ARTISAN,
+        isClient: isAuthenticated && role === ROLES.CLIENT
       }}
     >
       {children}

@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { PenTool, Plus, Trash2, CheckCircle2, FileEdit, Loader2 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
 import { api } from '@/services/api'
+import AppLoader from '@/components/ui/AppLoader'
 
 export default function BlogEditorDashboard() {
-  const { user, isAuthenticated } = useAuth()
+  const { user, loading: authLoading, isAuthenticated } = useAuth()
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
   const [title, setTitle] = useState('')
@@ -16,7 +18,7 @@ export default function BlogEditorDashboard() {
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState('')
 
-  const canEdit = isAuthenticated && (user?.role === 'blog_editor' || user?.role === 'admin')
+  const canEdit = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_EDITORIAL)
 
   const loadPosts = async () => {
     setLoading(true)
@@ -33,6 +35,10 @@ export default function BlogEditorDashboard() {
   useEffect(() => {
     if (canEdit) loadPosts()
   }, [canEdit])
+
+  if (authLoading) {
+    return <AppLoader message="Vérification de l'espace rédaction..." />
+  }
 
   if (!canEdit) {
     return <Navigate to="/login" replace />

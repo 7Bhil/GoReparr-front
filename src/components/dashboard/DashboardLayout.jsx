@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '@/services/api'
+import { fetchInProgressOrdersCount } from '@/services/orders'
 import { 
   Wrench, 
   Home, 
@@ -22,7 +22,6 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { getToken } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -30,7 +29,7 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
   const userName = user?.name || user?.full_name || [user?.first_name || user?.prenom, user?.last_name || user?.nom].filter(Boolean).join(' ') || 'Client GoRéparr'
   const userEmail = user?.email || user?.phone || 'client@goreparr.bj'
@@ -45,7 +44,6 @@ export default function DashboardLayout() {
   }
 
   const userInitials = getInitials(userName)
-  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -62,19 +60,25 @@ export default function DashboardLayout() {
   }
 
   useEffect(() => {
-    if (!loading && (!token || !user)) {
+    if (!loading && (!isAuthenticated || !user)) {
       navigate('/login', { replace: true })
-    } else if (token && user) {
-      // Fetch Orders for in-progress count
-      api.get('/orders')
-        .then((data) => {
-          const list = Array.isArray(data) ? data : (data?.orders || data?.data || [])
-          const inProgress = list.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length
-          setInProgressCount(inProgress)
-        })
-        .catch(() => {})
+      return
     }
-  }, [token, user, loading, navigate])
+    if (!isAuthenticated || !user) return
+
+    let isMounted = true
+    const controller = new AbortController()
+    fetchInProgressOrdersCount({ signal: controller.signal })
+      .then((count) => {
+        if (isMounted) setInProgressCount(count)
+      })
+      .catch(() => {})
+
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isAuthenticated, user?.id, loading, navigate])
 
   if (loading) {
     return (
@@ -82,7 +86,7 @@ export default function DashboardLayout() {
     )
   }
 
-  if (!token || !user) {
+  if (!isAuthenticated || !user) {
     return null
   }
 

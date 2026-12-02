@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
+import { getDefaultRouteForUser } from '@/auth/permissions'
 import logoImg from '@/assets/logo9.png'
 
 export default function Header() {
@@ -62,20 +63,8 @@ export default function Header() {
     }
   }
 
-  // Target destination based on user authentication and role
-  const accountLink = !isAuthenticated 
-    ? '/login' 
-    : user?.role === 'admin'
-      ? '/go'
-      : user?.role === 'moderator'
-        ? '/moderation'
-        : user?.role === 'support'
-          ? '/service-client'
-          : user?.role === 'finance'
-            ? '/finance'
-            : user?.role === 'artisan' 
-              ? '/artisan-dashboard' 
-              : '/dashboard'
+  // Target destination based on verified user authentication and role
+  const accountLink = isAuthenticated ? getDefaultRouteForUser(user) : '/login'
 
   const handleSearch = (e) => {
     e.preventDefault()

@@ -31,7 +31,7 @@ import {
   ExternalLink
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush } from '@/services/saspay'
+import { sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
 import { useAuth } from '@/context/AuthContext'
 import { 
   DOMAINS_CONFIG, 
@@ -140,6 +140,7 @@ export default function DashboardOrder() {
   const [saspayCheckoutUrl, setSaspayCheckoutUrl] = useState('')
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
+  const [isVerifyingSasPay, setIsVerifyingSasPay] = useState(false)
   
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
@@ -406,7 +407,7 @@ export default function DashboardOrder() {
       })
 
       if (res.success) {
-        setSaspayTxRef(res.transactionId || res.slug || '')
+        setSaspayTxRef(res.slug || res.transactionId || '')
         setSaspayCheckoutUrl(res.checkoutUrl || '')
         setSaspayStatusStep('waiting_pin')
         setSaspayCountdown(45)
@@ -420,16 +421,45 @@ export default function DashboardOrder() {
   }
 
   const confirmSasPayFinalPayment = async () => {
-    setSaspayStatusStep('verified')
-    setTimeout(() => {
-      setShowSasPayModal(false)
-      if (createdOrderRef.current) {
-        setSubmittedOrderId(createdOrderRef.current)
-        setCurrentStep(5)
-      } else {
-        finalizeOrderSubmission()
+    if (!saspayTxRef) {
+      setSaspayApiError('Référence de transaction introuvable. Impossible de vérifier le paiement côté serveur.')
+      return
+    }
+
+    setIsVerifyingSasPay(true)
+    setSaspayApiError('')
+    try {
+      const verifyRes = await verifySasPayTransaction(saspayTxRef)
+      const normalizedStatus = String(verifyRes?.status || verifyRes?.payment_status || '').toLowerCase().trim()
+      const isConfirmedByServer =
+        verifyRes?.success === true &&
+        ['paid', 'success', 'succeeded', 'completed', 'verified'].includes(normalizedStatus)
+
+      if (!isConfirmedByServer) {
+        const isPending = ['pending', 'processing', 'initiated'].includes(normalizedStatus)
+        setSaspayApiError(
+          isPending
+            ? 'Paiement encore en attente de confirmation opérateur. Validez votre code PIN puis relancez la vérification.'
+            : (verifyRes?.message || 'Le serveur n\'a pas encore confirmé ce paiement. Aucune validation locale n\'est autorisée.')
+        )
+        return
       }
-    }, 1200)
+
+      setSaspayStatusStep('verified')
+      setTimeout(() => {
+        setShowSasPayModal(false)
+        if (createdOrderRef.current) {
+          setSubmittedOrderId(createdOrderRef.current)
+          setCurrentStep(5)
+        } else {
+          finalizeOrderSubmission()
+        }
+      }, 1200)
+    } catch (err) {
+      setSaspayApiError(err?.message || 'Vérification serveur indisponible. Le paiement reste en attente de confirmation backend.')
+    } finally {
+      setIsVerifyingSasPay(false)
+    }
   }
 
   const finalizeOrderSubmission = async () => {
@@ -1356,13 +1386,20 @@ export default function DashboardOrder() {
                   )}
                 </div>
 
+                {saspayApiError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-semibold text-left">
+                    {saspayApiError}
+                  </div>
+                )}
+
                 <button
                   type="button"
+                  disabled={isVerifyingSasPay}
                   onClick={confirmSasPayFinalPayment}
-                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>J'ai tapé mon Code PIN et Validé la Transaction</span>
+                  {isVerifyingSasPay ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  <span>Vérifier la confirmation serveur du paiement</span>
                 </button>
               </div>
             )}

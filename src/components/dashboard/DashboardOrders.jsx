@@ -26,7 +26,7 @@ import {
   ExternalLink
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush } from '@/services/saspay'
+import { sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
 import { useAuth } from '@/context/AuthContext'
 
 export default function DashboardOrders() {
@@ -157,7 +157,7 @@ export default function DashboardOrders() {
       })
 
       if (res.success) {
-        setSaspayTxRef(res.transactionId || res.slug || '')
+        setSaspayTxRef(res.slug || res.transactionId || '')
         setSaspayCheckoutUrl(res.checkoutUrl || '')
         setSaspayStatusStep('waiting_pin')
         setSaspayCountdown(45)
@@ -171,15 +171,42 @@ export default function DashboardOrders() {
   }
 
   const confirmOrderPayment = async () => {
+    if (!saspayTxRef) {
+      setSaspayApiError('Référence de transaction introuvable. Impossible de vérifier le paiement côté serveur.')
+      return
+    }
+
     setIsProcessingPayment(true)
-    setSaspayStatusStep('verified')
-    setTimeout(async () => {
-      setPaymentOrder(null)
+    setSaspayApiError('')
+    try {
+      const verifyRes = await verifySasPayTransaction(saspayTxRef)
+      const normalizedStatus = String(verifyRes?.status || verifyRes?.payment_status || '').toLowerCase().trim()
+      const isConfirmedByServer =
+        verifyRes?.success === true &&
+        ['paid', 'success', 'succeeded', 'completed', 'verified'].includes(normalizedStatus)
+
+      if (!isConfirmedByServer) {
+        const isPending = ['pending', 'processing', 'initiated'].includes(normalizedStatus)
+        setSaspayApiError(
+          isPending
+            ? 'Paiement encore en attente de confirmation opérateur. Validez le code PIN sur votre téléphone puis relancez la vérification.'
+            : (verifyRes?.message || 'Le serveur n\'a pas encore confirmé ce paiement. Aucune validation locale n\'est autorisée.')
+        )
+        return
+      }
+
+      setSaspayStatusStep('verified')
+      setTimeout(async () => {
+        setPaymentOrder(null)
+        setDownloadToast(`Paiement de ${paymentOrder?.price} confirmé par le serveur !`)
+        await fetchOrders()
+        setTimeout(() => setDownloadToast(null), 4000)
+      }, 1500)
+    } catch (err) {
+      setSaspayApiError(err?.message || 'Vérification serveur indisponible. Le paiement reste en attente de confirmation backend.')
+    } finally {
       setIsProcessingPayment(false)
-      setDownloadToast(`Paiement de ${paymentOrder?.price} confirmé avec succès !`)
-      await fetchOrders()
-      setTimeout(() => setDownloadToast(null), 4000)
-    }, 1500)
+    }
   }
 
   const handleReviewSubmit = async (e) => {
@@ -915,6 +942,12 @@ export default function DashboardOrders() {
                   )}
                 </div>
 
+                {saspayApiError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-semibold text-left">
+                    {saspayApiError}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   disabled={isProcessingPayment}
@@ -922,7 +955,7 @@ export default function DashboardOrders() {
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {isProcessingPayment ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  <span>J'ai tapé mon Code PIN et Validé</span>
+                  <span>Vérifier la confirmation serveur du paiement</span>
                 </button>
               </div>
             )}

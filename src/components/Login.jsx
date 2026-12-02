@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Mail, Lock, ArrowRight, ArrowLeft, User, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { getDefaultRouteForUser } from '@/auth/permissions'
 import logoImg from '@/assets/logo sans bg.png'
 
 export default function Login() {
@@ -39,25 +40,8 @@ export default function Login() {
       setIsSubmitting(true)
       try {
         const res = await login(formData.email.trim(), formData.password)
-        const user = res?.user || res?.data?.user
-        const isDev = user?.email === 'dev@goreparr.bj' || formData.email.trim() === 'dev'
-        const role = user?.role || (formData.email === 'admin' ? 'admin' : (formData.email === 'moderateur' ? 'moderator' : (formData.email === 'support' ? 'support' : (formData.email === 'finance' || formData.email === 'daf' || formData.email === 'comptable' ? 'finance' : 'client'))))
-        
-        if (isDev) {
-          navigate('/dev')
-        } else if (role === 'admin') {
-          navigate('/go')
-        } else if (role === 'moderator') {
-          navigate('/moderation')
-        } else if (role === 'support') {
-          navigate('/service-client')
-        } else if (role === 'finance') {
-          navigate('/finance')
-        } else if (role === 'artisan') {
-          navigate('/artisan-dashboard')
-        } else {
-          navigate('/dashboard')
-        }
+        const verifiedUser = res?.user || res?.data?.user || null
+        navigate(getDefaultRouteForUser(verifiedUser), { replace: true })
       } catch (err) {
         setApiError(err.message || 'Identifiants incorrects. Veuillez réessayer.')
       } finally {

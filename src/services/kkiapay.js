@@ -1,86 +1,293 @@
 import { api } from './api'
 
+export const KKIAPAY_SCRIPT_URL = 'https://cdn.kkiapay.me/k.js'
+
 const KKIAPAY_PUBLIC_KEY = import.meta.env.VITE_KKIAPAY_PUBLIC_KEY || '12c5bb606dfc11f0916e2d1fe2e8c9c6'
 const KKIAPAY_SANDBOX = import.meta.env.VITE_KKIAPAY_SANDBOX !== 'false'
+// SRI ne doit être renseigné que si Kkiapay fournit une URL versionnée immuable
+const KKIAPAY_SRI_INTEGRITY = import.meta.env.VITE_KKIAPAY_SRI_INTEGRITY || ''
+
+const FAILED_SERVER_STATUSES = new Set(['failed', 'cancelled', 'canceled', 'rejected', 'error', 'expired', 'invalid'])
+const PENDING_SERVER_STATUSES = new Set(['pending', 'processing', 'verification_required', 'initiated'])
+
+let scriptLoadPromise = null
+
+export function resetKkiapayLoaderForTests() {
+  scriptLoadPromise = null
+}
 
 /**
- * Charge le script Kkiapay s'il n'est pas encore présent sur la page.
+ * Charge le script Kkiapay à la demande uniquement lorsqu'un paiement est initié.
  */
-export function loadKkiapayScript() {
-  return new Promise((resolve, reject) => {
-    if (window.openKkiapayWidget && window.addKkiapayListener) {
-      resolve(true)
-      return
+export function loadKkiapayScript({ timeoutMs = 15000 } = {}) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('Le widget de paiement Kkiapay nécessite un environnement navigateur.'))
+  }
+
+  if (window.openKkiapayWidget && window.addKkiapayListener) {
+    return Promise.resolve(true)
+  }
+
+  if (scriptLoadPromise) {
+    return scriptLoadPromise
+  }
+
+  scriptLoadPromise = new Promise((resolve, reject) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      scriptLoadPromise = null
+      reject(new Error('Délai dépassé lors du chargement du widget Kkiapay.'))
+    }, timeoutMs)
+
+    const finalize = (fn, value) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (fn === reject) {
+        scriptLoadPromise = null
+      }
+      fn(value)
     }
 
-    const existingScript = document.querySelector('script[src="https://cdn.kkiapay.me/k.js"]')
+    const onLoad = () => {
+      if (window.openKkiapayWidget && window.addKkiapayListener) {
+        finalize(resolve, true)
+      } else {
+        finalize(reject, new Error('Le script Kkiapay a été chargé sans exposer le widget attendu.'))
+      }
+    }
+
+    const onError = () => {
+      finalize(reject, new Error('Impossible de charger le widget de paiement Kkiapay.'))
+    }
+
+    const existingScript = document.querySelector(`script[src="${KKIAPAY_SCRIPT_URL}"]`)
     if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(true))
-      existingScript.addEventListener('error', () => reject(new Error('Échec du chargement de Kkiapay')))
+      existingScript.addEventListener('load', onLoad, { once: true })
+      existingScript.addEventListener('error', onError, { once: true })
       return
     }
 
     const script = document.createElement('script')
-    script.src = 'https://cdn.kkiapay.me/k.js'
+    script.src = KKIAPAY_SCRIPT_URL
     script.async = true
-    script.onload = () => resolve(true)
-    script.onerror = () => reject(new Error('Impossible de charger le widget de paiement Kkiapay.'))
+    script.referrerPolicy = 'strict-origin-when-cross-origin'
+    if (KKIAPAY_SRI_INTEGRITY) {
+      script.integrity = KKIAPAY_SRI_INTEGRITY
+      script.crossOrigin = 'anonymous'
+    }
+    script.addEventListener('load', onLoad, { once: true })
+    script.addEventListener('error', onError, { once: true })
     document.body.appendChild(script)
   })
+
+  return scriptLoadPromise
 }
 
 /**
- * Déclenche le widget de paiement Kkiapay pour MTN, Moov, Celtis et Carte Bancaire.
- * @param {Object} options
- * @param {number} options.amount - Montant en FCFA (ex: 15000)
- * @param {string} [options.name] - Nom du client
- * @param {string} [options.email] - Email du client
- * @param {string} [options.phone] - Téléphone du client
- * @param {string} [options.reason] - Description du paiement
- * @returns {Promise<Object>}
+ * Vérifie strictement une transaction Kkiapay auprès du backend GoRéparr.
+ * Ne retourne JAMAIS `verified: true` en cas d'erreur réseau, 4xx, 5xx ou incohérence.
+ *
+ * États possibles retournés :
+ * - `verified` : confirmé explicitement par le backend (et cohérent avec montant / orderRef / transactionId)
+ * - `pending` : paiement reçu mais encore en attente côté passerelle/backend
+ * - `verification_required` : backend injoignable ou erreur 5xx — confirmation backend/webhook requise
+ * - `failed` : transaction rejetée, invalide, 4xx ou incohérente
  */
-export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRéparr', email = '', phone = '', reason = 'Acompte Service GoRéparr' }) {
+export async function verifyKkiapayTransaction({ transactionId, orderRef = '', expectedAmount = null } = {}) {
+  if (!transactionId) {
+    return {
+      success: false,
+      verified: false,
+      status: 'failed',
+      transactionId: '',
+      orderRef,
+      message: 'Identifiant de transaction Kkiapay manquant.'
+    }
+  }
+
+  const payload = {
+    transactionId: String(transactionId)
+  }
+  if (orderRef) {
+    payload.order_ref = String(orderRef)
+  }
+  if (expectedAmount !== null && expectedAmount !== undefined && Number.isFinite(Number(expectedAmount))) {
+    payload.amount = Number(expectedAmount)
+  }
+
+  try {
+    const verifyResult = await api.post('/payments/kkiapay/verify', payload, { retries: 0 })
+
+    const serverStatus = String(
+      verifyResult?.status || verifyResult?.payment_status || verifyResult?.data?.status || ''
+    ).toLowerCase().trim()
+
+    const returnedTxId = verifyResult?.transactionId || verifyResult?.transaction_id || verifyResult?.data?.transaction_id
+    const returnedOrderRef = verifyResult?.order_ref || verifyResult?.orderRef || verifyResult?.data?.order_ref
+    const returnedAmount = verifyResult?.amount ?? verifyResult?.data?.amount
+
+    // Contrôle d'incohérence transaction / commande / montant
+    if (returnedTxId && String(returnedTxId) !== String(transactionId)) {
+      return {
+        success: false,
+        verified: false,
+        status: 'failed',
+        transactionId: String(transactionId),
+        orderRef,
+        verification: verifyResult,
+        message: 'Référence de transaction incohérente lors de la vérification serveur.'
+      }
+    }
+
+    if (orderRef && returnedOrderRef && String(returnedOrderRef) !== String(orderRef)) {
+      return {
+        success: false,
+        verified: false,
+        status: 'failed',
+        transactionId: String(transactionId),
+        orderRef,
+        verification: verifyResult,
+        message: 'Référence de commande incohérente lors de la vérification serveur.'
+      }
+    }
+
+    if (
+      expectedAmount !== null &&
+      expectedAmount !== undefined &&
+      returnedAmount !== null &&
+      returnedAmount !== undefined &&
+      Number(returnedAmount) !== Number(expectedAmount)
+    ) {
+      return {
+        success: false,
+        verified: false,
+        status: 'failed',
+        transactionId: String(transactionId),
+        orderRef,
+        verification: verifyResult,
+        message: 'Montant vérifié incohérent avec la commande attendue.'
+      }
+    }
+
+    if (PENDING_SERVER_STATUSES.has(serverStatus)) {
+      return {
+        success: false,
+        verified: false,
+        status: 'pending',
+        transactionId: String(transactionId),
+        orderRef,
+        verification: verifyResult,
+        message: verifyResult?.message || 'Paiement en attente de confirmation définitive par le serveur.'
+      }
+    }
+
+    const isExplicitlyVerified =
+      verifyResult?.success === true &&
+      verifyResult?.verified !== false &&
+      !FAILED_SERVER_STATUSES.has(serverStatus)
+
+    if (!isExplicitlyVerified) {
+      return {
+        success: false,
+        verified: false,
+        status: 'failed',
+        transactionId: String(transactionId),
+        orderRef,
+        verification: verifyResult,
+        message: verifyResult?.message || 'Le serveur n\'a pas confirmé ce paiement.'
+      }
+    }
+
+    return {
+      success: true,
+      verified: true,
+      status: 'verified',
+      transactionId: String(transactionId),
+      orderRef: returnedOrderRef || orderRef,
+      amount: returnedAmount !== undefined ? Number(returnedAmount) : expectedAmount,
+      verification: verifyResult
+    }
+  } catch (err) {
+    const httpStatus = typeof err?.status === 'number' ? err.status : null
+    const isClientRejection = httpStatus !== null && httpStatus >= 400 && httpStatus < 500
+    const status = isClientRejection ? 'failed' : 'verification_required'
+
+    console.warn('[Kkiapay Server Verification Error]', { status, httpStatus, message: err?.message })
+
+    return {
+      success: false,
+      verified: false,
+      status,
+      transactionId: String(transactionId),
+      orderRef,
+      errorStatus: httpStatus,
+      message: isClientRejection
+        ? (err?.message || 'La vérification du paiement a été refusée par le serveur.')
+        : 'Impossible de confirmer le paiement pour le moment. Une vérification serveur est requise avant validation.'
+    }
+  }
+}
+
+/**
+ * Déclenche le widget de paiement Kkiapay à la demande pour MTN, Moov, Celtiis et Carte Bancaire.
+ * Ne transmet au widget que les champs strictement nécessaires.
+ */
+export async function openKkiapayPayment({
+  amount,
+  orderRef = '',
+  name = '',
+  email = '',
+  phone = '',
+  reason = 'Paiement GoRéparr'
+} = {}) {
+  const numericAmount = Number(amount)
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error('Montant de paiement invalide.')
+  }
+
   await loadKkiapayScript()
 
   return new Promise((resolve, reject) => {
     let isResolved = false
 
+    const cleanupListeners = () => {
+      if (typeof window.removeKkiapayListener === 'function') {
+        try {
+          window.removeKkiapayListener('success', handleSuccess)
+          window.removeKkiapayListener('failed', handleFailed)
+        } catch {
+          // Ignorer les erreurs de nettoyage du SDK tiers
+        }
+      }
+    }
+
     const handleSuccess = async (response) => {
       if (isResolved) return
       isResolved = true
+      cleanupListeners()
 
-      const transactionId = response.transactionId || response.transaction_id
-      console.log('[Kkiapay Widget Success]', response)
+      const transactionId = response?.transactionId || response?.transaction_id || ''
+      const verificationResult = await verifyKkiapayTransaction({
+        transactionId,
+        orderRef,
+        expectedAmount: numericAmount
+      })
 
-      try {
-        // Vérification sécurisée du paiement auprès du serveur GoRéparr
-        const verifyResult = await api.post('/payments/kkiapay/verify', {
-          transactionId
-        })
-        resolve({
-          success: true,
-          transactionId,
-          verified: verifyResult.success,
-          raw: response
-        })
-      } catch (err) {
-        console.warn('[Kkiapay Server Verification Warning]', err.message)
-        // Validation locale si le serveur est momentanément hors ligne
-        resolve({
-          success: true,
-          transactionId,
-          verified: true,
-          raw: response
-        })
-      }
+      resolve({
+        ...verificationResult,
+        raw: response
+      })
     }
 
     const handleFailed = (error) => {
       if (isResolved) return
       isResolved = true
+      cleanupListeners()
 
-      console.error('[Kkiapay Widget Error Details]', error)
-      const detailReason = typeof error?.reason === 'object' 
+      const detailReason = typeof error?.reason === 'object'
         ? (error.reason?.message || error.reason?.description || JSON.stringify(error.reason))
         : (error?.reason || error?.message)
 
@@ -93,24 +300,32 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
       window.addKkiapayListener('failed', handleFailed)
     }
 
-    // Nettoyer le téléphone (chiffres uniquement, sans espaces)
+    // Ne transmettre au widget que les données strictement nécessaires
     const cleanPhone = phone ? String(phone).replace(/\D/g, '') : ''
+    const widgetPayload = {
+      amount: numericAmount,
+      position: 'center',
+      data: orderRef ? `${reason} (${orderRef})` : reason,
+      theme: '#059669',
+      key: KKIAPAY_PUBLIC_KEY,
+      sandbox: KKIAPAY_SANDBOX
+    }
+
+    if (name && String(name).trim()) {
+      widgetPayload.name = String(name).trim()
+    }
+    if (email && String(email).trim()) {
+      widgetPayload.email = String(email).trim()
+    }
+    if (cleanPhone) {
+      widgetPayload.phone = cleanPhone
+    }
 
     try {
-      window.openKkiapayWidget({
-        amount: Number(amount),
-        position: 'center',
-        callback: window.location.href,
-        data: reason,
-        theme: '#059669', // Couleur émeraude GoRéparr
-        key: KKIAPAY_PUBLIC_KEY,
-        sandbox: KKIAPAY_SANDBOX,
-        name: name || 'Client GoRéparr',
-        email: email || '',
-        phone: cleanPhone
-      })
+      window.openKkiapayWidget(widgetPayload)
     } catch (err) {
       isResolved = true
+      cleanupListeners()
       reject(err)
     }
   })
