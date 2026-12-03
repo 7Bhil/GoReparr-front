@@ -31,6 +31,7 @@ const DashboardLayout = lazy(() => import('@/components/dashboard/DashboardLayou
 const DashboardHome = lazy(() => import('@/components/dashboard/DashboardHome'))
 const DashboardOrders = lazy(() => import('@/components/dashboard/DashboardOrders'))
 const DashboardOrder = lazy(() => import('@/components/dashboard/DashboardOrder'))
+const DashboardInvoices = lazy(() => import('@/components/dashboard/DashboardInvoices'))
 const DashboardProfile = lazy(() => import('@/components/dashboard/DashboardProfile'))
 const DashboardBecomeArtisan = lazy(() => import('@/components/dashboard/DashboardBecomeArtisan'))
 const ArtisanDirectory = lazy(() => import('@/components/dashboard/ArtisanDirectory'))
@@ -53,6 +54,7 @@ const AdminArtisans = lazy(() => import('@/components/admin/AdminArtisans'))
 const AdminUsers = lazy(() => import('@/components/admin/AdminUsers'))
 const AdminServices = lazy(() => import('@/components/admin/AdminServices'))
 const AdminPayments = lazy(() => import('@/components/admin/AdminPayments'))
+const AdminTransactions = lazy(() => import('@/components/admin/AdminTransactions'))
 const AdminSettings = lazy(() => import('@/components/admin/AdminSettings'))
 const AdminProfile = lazy(() => import('@/components/admin/AdminProfile'))
 
@@ -157,6 +159,7 @@ function App() {
             >
               <Route index element={<DashboardHome />} />
               <Route path="orders" element={<DashboardOrders />} />
+              <Route path="invoices" element={<DashboardInvoices />} />
               <Route path="directory" element={<ArtisanDirectory />} />
               <Route path="order" element={<DashboardOrder />} />
               <Route path="profile" element={<DashboardProfile />} />
@@ -214,6 +217,7 @@ function App() {
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
+              <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payments" element={<AdminPayments />} />
               <Route path="complaints" element={<AdminComplaints />} />
               <Route path="notifications" element={<DashboardNotifications />} />
@@ -266,14 +270,16 @@ function App() {
               <Route path="syscohada" element={<FinanceSyscohada />} />
               <Route path="fiscalite" element={<FinanceFiscalite />} />
               <Route path="tresorerie" element={<FinanceTresorerie />} />
+              <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payouts" element={<AdminPayments />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="profile" element={<FinanceProfile />} />
             </Route>
 
-            {/* Direct aliases for /commande and /commandes */}
+            {/* Direct aliases for /commande, /commandes and /factures */}
             <Route path="/commande" element={<Navigate to="/dashboard/order" replace />} />
             <Route path="/commandes" element={<Navigate to="/dashboard/orders" replace />} />
+            <Route path="/factures" element={<Navigate to="/dashboard/invoices" replace />} />
 
             {/* Developer Console Space (UI guard uniquement — autorisation serveur requise sur /dev/*) */}
             <Route

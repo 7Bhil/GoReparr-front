@@ -15,7 +15,8 @@ import {
   Activity, 
   User,
   CreditCard,
-  Scale
+  Scale,
+  Receipt
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -87,7 +88,13 @@ export default function FinanceLayout() {
       path: '/finance/syscohada', 
       label: 'Comptabilité SYSCOHADA', 
       icon: BookOpen, 
-      badge: 'OHADA' 
+      badge: 'Auto' 
+    },
+    {
+      path: '/finance/transactions',
+      label: 'Flux & Transactions',
+      icon: Receipt,
+      badge: 'Audit'
     },
     { 
       path: '/finance/fiscalite', 

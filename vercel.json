@@ -26,7 +26,7 @@
       ]
     },
     {
-      "source": "/(dashboard|artisans|artisan-dashboard|go|moderation|service-client|finance|dev|redaction)(.*)",
+      "source": "/(dashboard|artisans|artisan-dashboard|go|moderation|service-client|finance|dev|redaction|factures)(.*)",
       "headers": [
         {
           "key": "Cache-Control",

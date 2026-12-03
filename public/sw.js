@@ -29,7 +29,8 @@ const PRIVATE_ROUTE_PREFIXES = [
   '/dev',
   '/redaction',
   '/commande',
-  '/commandes'
+  '/commandes',
+  '/factures'
 ]
 
 // Préfixes API & authentification : strictement réseau uniquement

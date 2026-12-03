@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
+import { downloadInvoicePdf } from '@/services/invoices'
 import { useAuth } from '@/context/AuthContext'
 
 export default function DashboardOrders() {
@@ -234,9 +235,15 @@ export default function DashboardOrders() {
     }
   }
 
-  const triggerDownloadInvoice = (orderId) => {
-    setDownloadToast(`Facture ${orderId}.pdf téléchargée avec succès !`)
-    setTimeout(() => setDownloadToast(null), 4000)
+  const triggerDownloadInvoice = async (order) => {
+    try {
+      const { filename } = await downloadInvoicePdf(order, user)
+      setDownloadToast(`Facture ${filename} téléchargée avec succès !`)
+    } catch (err) {
+      setDownloadToast(err?.message || 'Impossible de télécharger la facture PDF.')
+    } finally {
+      setTimeout(() => setDownloadToast(null), 4000)
+    }
   }
 
   const getStatusPill = (status, label, isPaid) => {
@@ -730,8 +737,8 @@ export default function DashboardOrders() {
               )}
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-              <div>
+            <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 {!selectedOrder.isPaid && selectedOrder.status !== 'annule' && (
                   <button
                     onClick={() => {
@@ -745,6 +752,17 @@ export default function DashboardOrders() {
                   >
                     <Zap className="w-4 h-4" />
                     <span>{selectedOrder.status === 'termine' ? 'Régler solde maintenant' : 'Régler par anticipation'} ({selectedOrder.price})</span>
+                  </button>
+                )}
+
+                {selectedOrder.status !== 'annule' && (
+                  <button
+                    type="button"
+                    onClick={() => triggerDownloadInvoice(selectedOrder)}
+                    className="px-4 py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4 text-[#FD6D00]" />
+                    <span>Télécharger la facture PDF</span>
                   </button>
                 )}
               </div>

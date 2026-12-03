@@ -18,7 +18,8 @@ import {
   Clock, 
   HelpCircle,
   ChevronDown,
-  AlertTriangle
+  AlertTriangle,
+  Receipt
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -93,6 +94,7 @@ export default function DashboardLayout() {
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount}` : null },
+    { path: '/dashboard/invoices', icon: Receipt, label: 'Mes factures PDF', badge: 'PDF' },
     { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
@@ -368,8 +370,11 @@ export default function DashboardLayout() {
                     <Link to="/dashboard/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <User className="w-4 h-4 text-slate-400" /> Mon profil & réglages
                     </Link>
+                    <Link to="/dashboard/invoices" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <Receipt className="w-4 h-4 text-slate-400" /> Mes factures PDF
+                    </Link>
                     <Link to="/dashboard/orders" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <ShoppingBag className="w-4 h-4 text-slate-400" /> Mes factures & commandes
+                      <ShoppingBag className="w-4 h-4 text-slate-400" /> Mes commandes
                     </Link>
                     <Link to="/dashboard/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <HelpCircle className="w-4 h-4 text-slate-400" /> Support & Plaintes GoRéparr

@@ -32,5 +32,8 @@
 /redaction/*
   Cache-Control: no-store, no-cache, must-revalidate, private
 
+/factures
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
 /sw.js
   Cache-Control: no-cache, no-store, must-revalidate
