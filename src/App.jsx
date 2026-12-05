@@ -7,8 +7,7 @@ import WhyUs from '@/components/WhyUs'
 import FAQSection from '@/components/FAQSection'
 import Footer from '@/components/Footer'
 import SEOHead from '@/components/ui/SEOHead'
-import Signup from '@/components/Signup'
-import Login from '@/components/Login'
+import AuthPortal from '@/components/AuthPortal'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 
 import { lazy, Suspense } from 'react'
@@ -143,8 +142,10 @@ function App() {
             />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
             <Route path="/tracking" element={<OrderTrackingPage />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/login" element={<Login />} />
+            <Route element={<AuthPortal />}>
+              <Route path="/signup" element={null} />
+              <Route path="/login" element={null} />
+            </Route>
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             
