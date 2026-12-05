@@ -1,117 +1,131 @@
 import { useState } from 'react'
-import { ChevronDown, HelpCircle, ShieldCheck, MapPin, CreditCard, Clock } from 'lucide-react'
+import { Plus, Minus, Phone, MessageCircle } from 'lucide-react'
+import { siteConfig } from '@/config/siteConfig'
 
 const FAQ_ITEMS = [
   {
-    question: "Comment trouver et réserver un artisan qualifié sur GoRéparr au Bénin ?",
-    answer: "Sur GoRéparr, sélectionnez simplement votre besoin (plomberie, électricité, climatisation, mécanique, etc.), précisez votre quartier ou ville (Cotonou, Calavi, Porto-Novo, Parakou...) et choisissez le créneau d'intervention souhaité. Nous vous mettons en relation avec un artisan certifié et disponible en moins de 15 minutes.",
-    icon: Clock
+    question: 'Comment trouver et réserver un artisan qualifié sur GoRéparr au Bénin ?',
+    answer:
+      "Sélectionnez simplement votre besoin (plomberie, électricité, climatisation, mécanique, etc.), précisez votre quartier ou ville (Cotonou, Calavi, Porto-Novo, Parakou...) et choisissez le créneau souhaité. Nous vous mettons en relation avec un artisan certifié en moins de 30 minutes.",
   },
   {
-    question: "Quelles sont les villes et communes couvertes au Bénin ?",
-    answer: "GoRéparr couvre activement le Grand Cotonou (Haie Vive, Cadjèhoun, Akpakpa, Fidjrossè, Menontin...), Abomey-Calavi (Godomey, Arconville, Zogbadjè...), Porto-Novo, Sèmè-Kpodji, Ouidah ainsi que Parakou.",
-    icon: MapPin
+    question: 'Quelles sont les villes et communes couvertes au Bénin ?',
+    answer:
+      'GoRéparr couvre activement le Grand Cotonou (Haie Vive, Cadjèhoun, Akpakpa, Fidjrossè, Mènontin...), Abomey-Calavi (Godomey, Arconville, Zogbadjè...), Porto-Novo, Sèmè-Kpodji, Ouidah ainsi que Parakou.',
   },
   {
-    question: "Comment sont vérifiés et certifiés les artisans partenaires ?",
-    answer: "Chaque artisan inscrit sur GoRéparr passe par un processus strict de vérification d'identité (pièce CNI/CIP vérifiée auprès de l'ANIP, numéro IFU fiscal, diplômes et attestations professionnelles, entretien technique). Seuls les profils validés par notre pôle modération peuvent recevoir des missions.",
-    icon: ShieldCheck
+    question: 'Comment sont vérifiés et certifiés les artisans partenaires ?',
+    answer:
+      "Chaque artisan inscrit sur GoRéparr passe par une vérification stricte d'identité (CNI/CIP contrôlée auprès de l'ANIP, numéro IFU, justificatifs de qualification et entretien technique). Seuls les profils validés peuvent recevoir des interventions.",
   },
   {
-    question: "Quels sont les moyens de paiement acceptés pour le dépannage ?",
-    answer: "Vous pouvez régler vos prestations en toute sécurité via Mobile Money (MTN MoMo, Moov Money Flooz, Celtiis Cash) ou par carte bancaire. Les fonds ne sont versés à l'artisan qu'une fois les travaux terminés et validés par vos soins.",
-    icon: CreditCard
+    question: 'Quels sont les moyens de paiement acceptés pour le dépannage ?',
+    answer:
+      'Vous pouvez régler par Mobile Money (MTN MoMo, Moov Money Flooz, Celtiis Cash), par carte bancaire ou en espèces. Chaque transaction en ligne est vérifiée côté serveur et génère une facture PDF.',
   },
   {
-    question: "Quels sont les tarifs des interventions à domicile ?",
-    answer: "Nos tarifs sont clairs, transparents et encadrés. Avant toute intervention, vous recevez une estimation détaillée sans mauvaise surprise. Le diagnostic de départ est fixé à tarif accessible et garanti sans frais cachés.",
-    icon: HelpCircle
-  }
+    question: 'Quels sont les tarifs des interventions à domicile ?',
+    answer:
+      'Nos grilles tarifaires officielles en FCFA sont affichées avant toute réservation. Aucun frais caché : vous validez le montant avant le début des travaux.',
+  },
 ]
 
 export default function FAQSection() {
   const [openIndex, setOpenIndex] = useState(0)
 
-  const toggle = (idx) => {
-    setOpenIndex(openIndex === idx ? -1 : idx)
-  }
+  const phoneDisplay = siteConfig.contact?.phone || '+229 01 43 45 17 50'
+  const phoneRaw = siteConfig.contact?.rawPhone || '+2290143451750'
+  const whatsappDigits = phoneRaw.replace(/\D/g, '')
 
-  // Schema.org FAQPage pour Google Rich Snippets
   const faqSchema = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": FAQ_ITEMS.map(item => ({
-      "@type": "Question",
-      "name": item.question,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": item.answer
-      }
-    }))
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
   }
 
   return (
-    <section className="py-20 bg-slate-50 border-t border-slate-200/80 relative" id="faq">
-      {/* Données structurées invisibles pour les robots Google */}
-      <script type="application/ld+json">
-        {JSON.stringify(faqSchema)}
-      </script>
+    <section
+      id="faq"
+      className="bg-[#F3F6FA] lg:min-h-[calc(100svh-74px)] flex flex-col justify-center py-16 sm:py-20 lg:py-24 font-sans"
+    >
+      <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-14">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-100 text-[#FD6D00] text-xs font-bold tracking-wide uppercase mb-3">
-            <HelpCircle className="w-3.5 h-3.5" />
-            Questions Fréquentes
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0E3864] font-heading tracking-tight">
-            Tout savoir sur le dépannage à domicile avec GoRéparr
-          </h2>
-          <p className="mt-4 text-slate-600 text-sm sm:text-base max-w-2xl mx-auto">
-            Trouvez rapidement des réponses claires sur le fonctionnement de la plateforme, la certification des artisans et les interventions au Bénin.
-          </p>
-        </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* Sticky Left Column */}
+          <div className="lg:col-span-4 lg:sticky lg:top-28 space-y-6">
+            <div className="space-y-3">
+              <h2 className="text-3xl sm:text-4xl font-black text-[#0E3864] leading-[1.08] tracking-[-0.03em] font-heading">
+                Questions fréquentes
+              </h2>
+              <p className="text-sm text-[#3D526B] leading-relaxed font-medium">
+                Besoin d&apos;aide immédiate ? Notre support béninois vous répond 7j/7.
+              </p>
+            </div>
 
-        <div className="space-y-4">
-          {FAQ_ITEMS.map((item, idx) => {
-            const isOpen = openIndex === idx
-            const Icon = item.icon
-            return (
-              <div
-                key={idx}
-                className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden ${
-                  isOpen ? 'border-[#FD6D00]/50 shadow-md shadow-[#FD6D00]/5' : 'border-slate-200 hover:border-slate-300'
-                }`}
+            <div className="flex flex-col gap-2.5 pt-1">
+              <a
+                href={`tel:${phoneRaw}`}
+                className="group inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0E3864] hover:bg-[#082544] text-white font-extrabold text-xs transition-colors font-heading tabular-nums"
               >
-                <button
-                  type="button"
-                  onClick={() => toggle(idx)}
-                  className="w-full text-left px-6 py-5 flex items-center justify-between gap-4 cursor-pointer focus:outline-none"
-                  aria-expanded={isOpen}
-                >
-                  <div className="flex items-center gap-3.5">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                      isOpen ? 'bg-[#FD6D00] text-white' : 'bg-slate-100 text-[#0E3864]'
-                    }`}>
-                      <Icon className="w-4 h-4 stroke-[2]" />
-                    </div>
-                    <span className="font-bold text-base sm:text-lg text-[#0E3864] font-heading">
+                <Phone className="w-4 h-4 text-[#FD6D00] gp-anim-phone" />
+                <span>Appeler le {phoneDisplay}</span>
+              </a>
+              <a
+                href={`https://wa.me/${whatsappDigits}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-[#EBF0F6] border border-[#D6E0EB] text-[#0E3864] font-extrabold text-xs transition-colors font-heading"
+              >
+                <MessageCircle className="w-4 h-4 text-[#FD6D00]" />
+                <span>Écrire sur WhatsApp</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Right Minimalist Hairline Accordion */}
+          <div className="lg:col-span-8 divide-y divide-[#D6E0EB] border-y border-[#D6E0EB]">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openIndex === idx
+              return (
+                <div key={idx} className="py-5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenIndex(isOpen ? -1 : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full text-left flex items-center justify-between gap-4 group"
+                  >
+                    <span
+                      className={`text-base sm:text-lg font-extrabold leading-snug font-heading transition-colors ${
+                        isOpen ? 'text-[#FD6D00]' : 'text-[#0E3864] group-hover:text-[#FD6D00]'
+                      }`}
+                    >
                       {item.question}
                     </span>
-                  </div>
-                  <ChevronDown
-                    className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-300 ${
-                      isOpen ? 'rotate-180 text-[#FD6D00]' : ''
-                    }`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="px-6 pb-6 pt-1 text-slate-600 text-sm sm:text-base leading-relaxed border-t border-slate-100">
-                    <p className="pl-12">{item.answer}</p>
-                  </div>
-                )}
-              </div>
-            )
-          })}
+                    <span
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                        isOpen ? 'bg-[#FD6D00] text-white' : 'bg-white border border-[#D6E0EB] text-[#0E3864]'
+                      }`}
+                    >
+                      {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <p className="mt-3.5 pr-10 text-sm text-[#3D526B] leading-relaxed font-medium">
+                      {item.answer}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
     </section>

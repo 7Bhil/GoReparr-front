@@ -1,34 +1,47 @@
 import { useState } from 'react'
-import { Mail, Lock, ArrowRight, ArrowLeft, User, Eye, EyeOff, Loader2 } from 'lucide-react'
+import {
+  Mail,
+  Lock,
+  ArrowRight,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldCheck,
+  FileText,
+  Clock,
+} from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { getDefaultRouteForUser } from '@/auth/permissions'
+import BrandMotifPattern from '@/components/ui/BrandMotifPattern'
+import logoLightImg from '@/assets/logo9.png'
 import logoImg from '@/assets/logo sans bg.png'
 
 export default function Login() {
   const [formData, setFormData] = useState({
     email: '',
-    password: ''
+    password: '',
   })
   const [errors, setErrors] = useState({})
   const [apiError, setApiError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  
+
   const { login } = useAuth()
   const navigate = useNavigate()
 
   const validateForm = () => {
     const newErrors = {}
-    
+
     if (!formData.email.trim()) {
       newErrors.email = 'Veuillez entrer votre email ou téléphone'
     }
-    
+
     if (!formData.password) {
       newErrors.password = 'Veuillez entrer votre mot de passe'
     }
-    
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -51,113 +64,174 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-orange-50 to-white flex items-center justify-center p-4">
-      <div className="w-full max-w-lg">
-        {/* Card */}
-        <div className="bg-white rounded-3xl shadow-2xl p-8 border border-gray-100 relative overflow-hidden">
-          {/* Background decoration */}
-          <div className="absolute top-0 right-0 w-32 h-32 bg-[#F97316]/10 rounded-full blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#1E3A5F]/10 rounded-full blur-3xl" />
+    <div className="min-h-screen bg-[#F4F6F9] flex flex-col lg:flex-row font-sans text-[#0E2239]">
+      {/* Left Brand Panel (Desktop) — GoRéparr Navy + subtle White Brand Motif */}
+      <aside className="hidden lg:flex lg:w-[46%] xl:w-[44%] relative bg-[#0E3864] text-white p-12 xl:p-16 flex-col justify-between overflow-hidden border-r-[6px] border-[#FD6D00]">
+        <BrandMotifPattern variant="white" opacity={0.028} size="480px" />
 
-          <div className="relative z-10">
-            {/* Top Navigation Row: Back Button */}
-            <div className="mb-4">
-              <Link 
-                to="/" 
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors group px-3 py-1.5 rounded-xl hover:bg-slate-100/80 -ml-2"
-              >
-                <ArrowLeft className="w-4 h-4 text-slate-400 group-hover:-translate-x-0.5 group-hover:text-slate-800 transition-all" />
-                <span>Retour à l'accueil</span>
-              </Link>
+        <div className="relative z-10">
+          <Link to="/" className="inline-flex items-center group">
+            <img
+              src={logoLightImg}
+              alt="GoRéparr"
+              className="h-14 w-auto object-contain group-hover:scale-[1.03] transition-transform"
+            />
+          </Link>
+        </div>
+
+        <div className="relative z-10 space-y-6 max-w-md">
+          <h2 className="text-4xl font-black text-white leading-[1.08] tracking-[-0.025em] font-heading">
+            Votre espace <span className="text-[#FD6D00]">dépannage &amp; suivi</span> au Bénin.
+          </h2>
+          <p className="text-sm sm:text-base text-white/80 leading-relaxed font-medium">
+            Retrouvez vos commandes en direct, téléchargez vos factures PDF certifiées et gérez vos interventions en toute sérénité.
+          </p>
+
+          <ul className="space-y-3.5 pt-2 text-sm font-semibold text-white/90">
+            <li className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4 text-[#FD6D00]" />
+              </span>
+              <span>Artisans certifiés et identité vérifiée</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4 text-[#FD6D00]" />
+              </span>
+              <span>Dispatch express en moins de 30 minutes</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4 text-[#FD6D00]" />
+              </span>
+              <span>Factures PDF &amp; paiements Mobile Money sécurisés</span>
+            </li>
+          </ul>
+        </div>
+
+        <p className="relative z-10 text-xs text-white/60 font-medium">
+          © 2026 GoRéparr Bénin · Cotonou, Abomey-Calavi &amp; Porto-Novo
+        </p>
+      </aside>
+
+      {/* Right Form Panel */}
+      <main className="flex-1 flex flex-col justify-center items-center p-4 sm:p-8 lg:p-12">
+        <div className="w-full max-w-md space-y-6">
+          {/* Back link */}
+          <div className="flex items-center justify-between">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4A5D75] hover:text-[#0E3864] transition-colors font-heading"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Retour à l&apos;accueil</span>
+            </Link>
+            <Link to="/" className="lg:hidden">
+              <img src={logoImg} alt="GoRéparr" className="h-9 w-auto object-contain" />
+            </Link>
+          </div>
+
+          {/* Crisp Elevated Card */}
+          <div className="bg-white rounded-3xl shadow-editorial-md border border-[#E6E0D6] border-t-4 border-t-[#FD6D00] p-6 sm:p-8">
+            <div className="mb-7 space-y-1.5">
+              <h1 className="text-2xl sm:text-3xl font-black text-[#0E3864] tracking-tight font-heading">
+                Connexion
+              </h1>
+              <p className="text-sm text-[#4A5D75] font-medium">
+                Accédez à votre espace client, artisan ou entreprise.
+              </p>
             </div>
 
-            {/* Header */}
-            <div className="text-center mb-8">
-              <Link to="/" className="inline-block">
-                <img src={logoImg} alt="GoRéparr Logo" className="w-16 h-16 object-contain mx-auto mb-4 hover:scale-105 transition-transform" />
-              </Link>
-              <h1 className="text-3xl font-bold text-[#1E3A5F] mb-2 font-heading">Connexion</h1>
-              <p className="text-gray-600 text-sm">Connectez-vous à votre compte GoRéparr</p>
-            </div>
-
-            {/* Form */}
             {apiError && (
-              <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium">
+              <div
+                role="alert"
+                className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm font-semibold"
+              >
                 {apiError}
               </div>
             )}
+
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Email ou Téléphone *
+                <label
+                  htmlFor="login-email"
+                  className="block text-xs font-extrabold text-[#0E3864] uppercase tracking-wider mb-2 font-heading"
+                >
+                  Email ou téléphone *
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64768C]" />
                   <input
+                    id="login-email"
                     type="text"
                     value={formData.email}
                     onChange={(e) => {
-                      setFormData(prev => ({ ...prev, email: e.target.value }))
-                      setErrors(prev => ({ ...prev, email: '' }))
+                      setFormData((prev) => ({ ...prev, email: e.target.value }))
+                      setErrors((prev) => ({ ...prev, email: '' }))
                     }}
-                    placeholder="ex: exemple@gmail.com ou 01XXXXXXXX"
-                    className={`
-                      w-full pl-12 pr-4 py-3 rounded-xl border-2 transition-all duration-300
-                      ${errors.email 
-                        ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
-                        : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
-                      }
-                      focus:outline-none focus:ring-2
-                    `}
+                    placeholder="ex: nom@email.com ou 01XXXXXXXX"
+                    className={`w-full pl-11 pr-4 py-3 rounded-xl border text-sm font-medium transition-colors ${
+                      errors.email
+                        ? 'border-red-500 bg-red-50/40 focus:border-red-500'
+                        : 'border-[#E6E0D6] bg-[#FAF8F5]/60 focus:bg-white focus:border-[#FD6D00]'
+                    } focus:outline-none`}
                   />
                 </div>
                 {errors.email && (
-                  <p className="text-red-500 text-sm mt-1">{errors.email}</p>
+                  <p className="text-red-600 text-xs font-semibold mt-1.5">{errors.email}</p>
                 )}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-extrabold text-[#0E3864] uppercase tracking-wider mb-2 font-heading"
+                >
                   Mot de passe *
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64768C]" />
                   <input
-                    type={showPassword ? "text" : "password"}
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
                     value={formData.password}
                     onChange={(e) => {
-                      setFormData(prev => ({ ...prev, password: e.target.value }))
-                      setErrors(prev => ({ ...prev, password: '' }))
+                      setFormData((prev) => ({ ...prev, password: e.target.value }))
+                      setErrors((prev) => ({ ...prev, password: '' }))
                     }}
                     placeholder="••••••••"
-                    className={`
-                      w-full pl-12 pr-12 py-3 rounded-xl border-2 transition-all duration-300
-                      ${errors.password 
-                        ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
-                        : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'
-                      }
-                      focus:outline-none focus:ring-2
-                    `}
+                    className={`w-full pl-11 pr-11 py-3 rounded-xl border text-sm font-medium transition-colors ${
+                      errors.password
+                        ? 'border-red-500 bg-red-50/40 focus:border-red-500'
+                        : 'border-[#E6E0D6] bg-[#FAF8F5]/60 focus:bg-white focus:border-[#FD6D00]'
+                    } focus:outline-none`}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64768C] hover:text-[#0E3864] transition-colors"
                   >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
                 {errors.password && (
-                  <p className="text-red-500 text-sm mt-1">{errors.password}</p>
+                  <p className="text-red-600 text-xs font-semibold mt-1.5">{errors.password}</p>
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-sm">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]" />
-                  <span className="text-gray-600">Se souvenir de moi</span>
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <label className="flex items-center gap-2 cursor-pointer text-[#4A5D75] font-medium">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 rounded border-[#E6E0D6] text-[#FD6D00] focus:ring-[#FD6D00]"
+                  />
+                  <span>Se souvenir de moi</span>
                 </label>
-                <Link to="/forgot-password" className="text-[#F97316] font-semibold hover:underline">
+                <Link
+                  to="/forgot-password"
+                  className="text-[#FD6D00] font-bold hover:underline"
+                >
                   Mot de passe oublié ?
                 </Link>
               </div>
@@ -165,41 +239,31 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-white font-semibold shadow-lg transition-all duration-300 ${
-                  isSubmitting 
-                    ? 'bg-orange-400 cursor-not-allowed opacity-80' 
-                    : 'bg-gradient-to-r from-[#F97316] to-orange-600 shadow-orange-500/30 hover:shadow-xl hover:shadow-orange-500/40 hover:scale-105'
-                }`}
+                className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#FD6D00] hover:bg-[#DF5E00] text-white font-extrabold text-sm transition-colors shadow-sm disabled:opacity-60 disabled:cursor-not-allowed font-heading"
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Connexion en cours...</span>
                   </>
                 ) : (
                   <>
                     <span>Se connecter</span>
-                    <ArrowRight className="w-5 h-5" />
+                    <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
             </form>
 
-            {/* Signup Link */}
-            <p className="text-center text-gray-600 text-sm mt-6">
-              Vous n'avez pas de compte ?{' '}
-              <Link to="/signup" className="text-[#F97316] font-semibold hover:underline">
-                S'inscrire
+            <p className="text-center text-[#4A5D75] text-sm font-medium mt-6 pt-6 border-t border-[#F2EFE9]">
+              Pas encore de compte ?{' '}
+              <Link to="/signup" className="text-[#0E3864] hover:text-[#FD6D00] font-extrabold underline-offset-4 hover:underline font-heading">
+                Créer un compte
               </Link>
             </p>
           </div>
         </div>
-
-        {/* Footer */}
-        <p className="text-center text-gray-500 text-sm mt-6">
-          En continuant, vous acceptez nos conditions d'utilisation
-        </p>
-      </div>
+      </main>
     </div>
   )
 }

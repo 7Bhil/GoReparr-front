@@ -38,7 +38,7 @@ export default function BlogDetailPage() {
 
       <Header />
 
-      <main className="flex-1 pt-24 pb-16 px-4 sm:px-6 lg:px-8">
+      <main className="flex-1 pt-8 pb-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto space-y-6">
           <Link to="/blog" className="inline-flex items-center gap-2 text-sm font-bold text-[#0E3864] hover:text-[#FD6D00]">
             <ArrowLeft className="w-4 h-4" />

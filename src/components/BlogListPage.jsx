@@ -52,7 +52,7 @@ export default function BlogListPage() {
 
       <Header />
 
-      <main className="flex-1 pt-20">
+      <main className="flex-1">
         <section className="bg-[#0E3864] text-white py-14 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto text-center space-y-4">
             <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-orange-300">

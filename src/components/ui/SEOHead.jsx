@@ -13,6 +13,11 @@ export default function SEOHead({
   jsonLd = null,
 }) {
   const fullTitle = title.includes("GoRéparr") ? title : `${title} | GoRéparr Bénin`
+  const isPreviewHost =
+    typeof window !== 'undefined' &&
+    Boolean(window.location?.hostname) &&
+    window.location.hostname !== 'goreparr.com' &&
+    window.location.hostname !== 'www.goreparr.com'
 
   return (
     <Helmet>
@@ -20,6 +25,7 @@ export default function SEOHead({
       <title>{fullTitle}</title>
       <meta name="title" content={fullTitle} />
       <meta name="description" content={description} />
+      {isPreviewHost && <meta name="robots" content="noindex, nofollow" />}
       <link rel="canonical" href={canonical} />
 
       {/* Open Graph / Facebook / WhatsApp */}
