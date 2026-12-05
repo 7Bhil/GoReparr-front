@@ -4,6 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { buildInvoiceFromOrder, generateInvoicePdfBytes } from '@/utils/invoicePdf'
 import { downloadInvoicePdf } from '@/services/invoices'
 import {
+  computeMonthlyLoyaltyStatus,
+  validateAndApplyVoucher,
+  MONTHLY_LOYALTY_TARGET
+} from '@/services/loyalty'
+import {
   fetchAllTransactions,
   filterTransactions,
   computeTransactionsSummary,
@@ -63,6 +68,86 @@ describe('Module Facturation PDF, Suivi Transactions Admin & Comptabilité Autom
     expect(pdfAscii).toContain('%%EOF')
     expect(pdfAscii).toContain('FACTURE CLIENT')
     expect(pdfAscii).toContain('11 800 FCFA')
+    expect(pdfAscii).toContain('/ExtGState')
+    expect(pdfAscii).toContain('/GS1 gs')
+    expect(pdfAscii).toContain('FACTURE ACQUITT')
+  })
+
+  it('génère un Proforma PDF avant paiement avec filigrane GoRéparr et ligne remise fidélité', () => {
+    const proforma = buildInvoiceFromOrder({
+      id: 'PROFORMA',
+      order_ref: 'GR-2026-0100',
+      service_name: 'Maintenance Climatisation',
+      gross_ttc: 20000,
+      discount_amount: 2000,
+      coupon_code: 'FID-202612-01',
+      total_ttc: 18000,
+      paid_at: null
+    })
+
+    expect(proforma.documentType).toBe('proforma')
+    expect(proforma.invoiceNumber).toBe('PRO-2026-2026-0100')
+    expect(proforma.discountAmount).toBe(2000)
+    expect(proforma.totalTtc).toBe(18000)
+
+    const bytes = generateInvoicePdfBytes(proforma)
+    const pdfAscii = new TextDecoder('latin1').decode(bytes)
+    expect(pdfAscii).toContain('FACTURE PROFORMA')
+    expect(pdfAscii).toContain('DOCUMENT PROFORMA')
+    expect(pdfAscii).toContain('FID-202612-01')
+    expect(pdfAscii).toContain('- 2 000 FCFA')
+    expect(pdfAscii).toContain('/GS1 gs')
+  })
+
+  it('débloque automatiquement un bon de réduction (-10%) après 10 commandes réglées dans le mois', async () => {
+    const now = new Date('2026-12-15T12:00:00Z')
+    const makePaidOrder = (idx, dateStr = '2026-12-05T10:00:00Z') => ({
+      id: idx,
+      status: 'terminee',
+      paid_at: dateStr,
+      price: 15000
+    })
+
+    // 9 commandes payées ce mois + 1 annulée + 1 du mois dernier -> 0 bon débloqué
+    const nineOrders = [
+      ...Array.from({ length: 9 }, (_, i) => makePaidOrder(i + 1)),
+      { id: 90, status: 'annulee', paid_at: null, created_at: '2026-12-06T10:00:00Z' },
+      makePaidOrder(91, '2026-11-20T10:00:00Z')
+    ]
+    const statusBefore = computeMonthlyLoyaltyStatus(nineOrders, { now })
+    expect(statusBefore.monthlyOrderCount).toBe(9)
+    expect(statusBefore.remainingForNextVoucher).toBe(1)
+    expect(statusBefore.vouchersEarnedCount).toBe(0)
+    expect(statusBefore.activeVouchers).toHaveLength(0)
+
+    // 10e commande payée dans le mois -> bon FID-202612-01 débloqué
+    const tenOrders = [...nineOrders, makePaidOrder(10)]
+    const statusTen = computeMonthlyLoyaltyStatus(tenOrders, { now })
+    expect(statusTen.monthlyOrderCount).toBe(MONTHLY_LOYALTY_TARGET)
+    expect(statusTen.vouchersEarnedCount).toBe(1)
+    expect(statusTen.activeVouchers[0].code).toBe('FID-202612-01')
+
+    // Application du bon sur une prestation de 20 000 FCFA -> -2 000 FCFA (net 18 000 FCFA)
+    const err404 = new Error('Not found')
+    err404.status = 404
+    vi.spyOn(api, 'post').mockRejectedValueOnce(err404)
+
+    const applied = await validateAndApplyVoucher({
+      code: 'FID-202612-01',
+      amountTtc: 20000,
+      availableVouchers: statusTen.activeVouchers
+    })
+    expect(applied.valid).toBe(true)
+    expect(applied.discountAmount).toBe(2000)
+    expect(applied.finalTtc).toBe(18000)
+
+    // Bon déjà consommé -> refusé
+    const statusUsed = computeMonthlyLoyaltyStatus(tenOrders, {
+      now,
+      usedCodes: ['FID-202612-01']
+    })
+    expect(statusUsed.activeVouchers).toHaveLength(0)
+    expect(statusUsed.vouchers[0].status).toBe('used')
   })
 
   it('télécharge un PDF local valide lorsque le serveur renvoie 404 sur /invoices/:id/pdf', async () => {

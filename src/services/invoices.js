@@ -50,7 +50,7 @@ export async function downloadInvoicePdf(orderOrInvoice, user = null) {
   let pdfBlob = null
   let source = 'client_pdf'
 
-  if (invoice.rawOrderId || invoice.id) {
+  if ((invoice.rawOrderId || invoice.id) && invoice.rawOrderId !== 'PROFORMA') {
     try {
       const serverBlob = await api.getBlob(`/invoices/${encodeURIComponent(invoice.id || invoice.rawOrderId)}/pdf`, {
         timeout: 8000
@@ -68,7 +68,8 @@ export async function downloadInvoicePdf(orderOrInvoice, user = null) {
     pdfBlob = generateInvoicePdfBlob(invoice)
   }
 
-  const filename = `Facture-${invoice.invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`
+  const docPrefix = invoice.documentType === 'proforma' ? 'Proforma' : 'Facture'
+  const filename = `${docPrefix}-${invoice.invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`
 
   if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
     const blobUrl = URL.createObjectURL(pdfBlob)
