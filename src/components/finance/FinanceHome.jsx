@@ -39,6 +39,9 @@ export default function FinanceHome() {
     net_commission_goreparr: 0,
     artisan_payouts_total: 0
   }
+  const serverRate = financials.commission_rate ?? financials.average_commission_rate ?? null
+  const rateSuffix = serverRate !== null ? ` (${serverRate}% serveur)` : ''
+  const netSuffix = serverRate !== null ? ` (${Math.round((100 - Number(serverRate)) * 10) / 10}%)` : ''
 
   const kpis = [
     {
@@ -50,15 +53,15 @@ export default function FinanceHome() {
       bgColor: 'bg-blue-50 border-blue-200'
     },
     {
-      label: 'Produits d\'Exploitation (15% Net)',
+      label: `Produits d'Exploitation${rateSuffix}`,
       value: `${Number(financials.net_commission_goreparr || 0).toLocaleString('fr-FR')} FCFA`,
-      detail: 'Revenus nets commissions GoRéparr',
+      detail: 'Revenus nets commissions GoRéparr (grille serveur)',
       icon: DollarSign,
       color: 'text-emerald-600',
       bgColor: 'bg-emerald-50 border-emerald-200'
     },
     {
-      label: 'Total Règlements Artisans (85%)',
+      label: `Total Règlements Artisans${netSuffix}`,
       value: `${Number(financials.artisan_payouts_total || 0).toLocaleString('fr-FR')} FCFA`,
       detail: 'Dettes fournisseurs de services réglées',
       icon: CreditCard,

@@ -9,9 +9,11 @@ vi.mock('@/services/api', () => ({
     get: vi.fn(() => Promise.resolve({ data: [] })),
     post: vi.fn(() => Promise.resolve({ data: {} })),
   },
-  getToken: () => 'fake-token',
+  getToken: () => null,
   setToken: vi.fn(),
   removeToken: vi.fn(),
+  fetchSanctumCsrfCookie: vi.fn(() => Promise.resolve(true)),
+  getBackendOrigin: () => 'http://localhost:8001',
 }))
 
 describe('DashboardOrder Component Rendering', () => {

@@ -119,9 +119,24 @@ self.addEventListener('push', (event) => {
         for (const client of windowClients) {
           client.postMessage({ type: 'GOREPARR_PUSH_RECEIVED', payload: data })
         }
-      })
+      }),
+      Promise.resolve().then(() => {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const ch = new BroadcastChannel('goreparr-notifications')
+          ch.postMessage({ type: 'GOREPARR_PUSH_RECEIVED', payload: data })
+          ch.close()
+        }
+      }).catch(() => {})
     ])
   )
+})
+
+self.addEventListener('message', (event) => {
+  if (event?.data?.type === 'GOREPARR_PURGE_CACHE') {
+    event.waitUntil(
+      caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n))))
+    )
+  }
 })
 
 // Notification Click Event (Ouvrir directement l'application sur l'espace cible)

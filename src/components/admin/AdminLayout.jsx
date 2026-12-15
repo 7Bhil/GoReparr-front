@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -35,7 +35,6 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
-  const token = getToken()
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -45,7 +44,7 @@ export default function AdminLayout() {
   useEffect(() => {
     let isMounted = true
     const isStaff = user?.role === 'admin' || user?.role === 'moderator'
-    if (token && isStaff) {
+    if (isStaff) {
       api.get('/admin/stats')
         .then((res) => {
           if (!isMounted) return
@@ -59,7 +58,7 @@ export default function AdminLayout() {
         })
     }
     return () => { isMounted = false }
-  }, [token, user])
+  }, [user])
 
   const handleLogout = async () => {
     try {
@@ -74,11 +73,11 @@ export default function AdminLayout() {
   useEffect(() => {
     if (!loading) {
       const isStaff = user?.role === 'admin' || user?.role === 'moderator'
-      if (!token || !user || !isStaff) {
+      if (!user || !isStaff) {
         navigate('/login', { replace: true })
       }
     }
-  }, [token, user, loading, navigate])
+  }, [user, loading, navigate])
 
   if (loading) {
     return (
@@ -87,7 +86,7 @@ export default function AdminLayout() {
   }
 
   const isStaff = user?.role === 'admin' || user?.role === 'moderator'
-  if (!token || !user || !isStaff) {
+  if (!user || !isStaff) {
     return null
   }
 
@@ -122,7 +121,7 @@ export default function AdminLayout() {
       path: '/go/payments', 
       label: 'Finances & Payouts', 
       icon: CreditCard, 
-      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : '15%' 
+      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : undefined 
     },
     { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets' },
     { 
