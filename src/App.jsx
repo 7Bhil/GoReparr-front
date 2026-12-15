@@ -132,6 +132,7 @@ function App() {
             <Route path="/redaction" element={<BlogEditorDashboard />} />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
             <Route path="/tracking" element={<OrderTrackingPage />} />
+            <Route path="/tracking/:orderId" element={<OrderTrackingPage />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
