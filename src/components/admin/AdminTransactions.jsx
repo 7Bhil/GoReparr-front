@@ -58,6 +58,7 @@ export default function AdminTransactions() {
   const [gatewayFilter, setGatewayFilter] = useState('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
 
   const loadTransactions = useCallback(async (signal) => {
     setLoading(true)
@@ -82,18 +83,42 @@ export default function AdminTransactions() {
     return () => controller.abort()
   }, [loadTransactions])
 
-  const filtered = useMemo(
-    () =>
-      filterTransactions(transactions, {
-        search,
-        type: typeFilter,
-        status: statusFilter,
-        gateway: gatewayFilter,
-        dateFrom,
-        dateTo
-      }),
-    [transactions, search, typeFilter, statusFilter, gatewayFilter, dateFrom, dateTo]
-  )
+  const filtered = useMemo(() => {
+    const baseFiltered = filterTransactions(transactions, {
+      search,
+      type: typeFilter,
+      status: statusFilter === 'attention' ? 'all' : statusFilter,
+      gateway: gatewayFilter,
+      dateFrom,
+      dateTo
+    })
+    if (statusFilter === 'attention') {
+      return baseFiltered.filter(
+        (tx) =>
+          tx.status === TRANSACTION_STATUSES.PENDING ||
+          tx.status === TRANSACTION_STATUSES.VERIFICATION_REQUIRED ||
+          tx.status === TRANSACTION_STATUSES.FAILED
+      )
+    }
+    return baseFiltered
+  }, [transactions, search, typeFilter, statusFilter, gatewayFilter, dateFrom, dateTo])
+
+  const globalCounts = useMemo(() => {
+    let pending = 0
+    let failed = 0
+    let paid = 0
+    for (const tx of transactions) {
+      if (tx.status === TRANSACTION_STATUSES.PAID) paid += 1
+      else if (tx.status === TRANSACTION_STATUSES.FAILED) failed += 1
+      else if (
+        tx.status === TRANSACTION_STATUSES.PENDING ||
+        tx.status === TRANSACTION_STATUSES.VERIFICATION_REQUIRED
+      ) {
+        pending += 1
+      }
+    }
+    return { all: transactions.length, attention: pending + failed, pending, failed, paid }
+  }, [transactions])
 
   const summary = useMemo(() => computeTransactionsSummary(filtered), [filtered])
 
@@ -258,94 +283,148 @@ export default function AdminTransactions() {
         </div>
       </div>
 
-      {/* Multi-criteria Filter Bar */}
+      {/* Multi-criteria Filter Bar (Simple Quick Views + Collapsible Advanced Filters) */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Filter className="w-4 h-4 text-[#FD6D00]" />
-            <span>Filtres multi-critères</span>
-          </span>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="text-xs font-bold text-slate-500 hover:text-[#FD6D00] transition-colors"
-          >
-            Réinitialiser les filtres
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="relative lg:col-span-2">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Réf, commande #GR, client, artisan..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#FD6D00]"
-            />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'all', label: 'Toutes', count: globalCounts.all, tone: 'bg-slate-900 text-white' },
+              {
+                id: 'attention',
+                label: 'À surveiller',
+                count: globalCounts.attention,
+                tone: 'bg-amber-600 text-white',
+              },
+              {
+                id: TRANSACTION_STATUSES.FAILED,
+                label: 'Échouées',
+                count: globalCounts.failed,
+                tone: 'bg-rose-600 text-white',
+              },
+              {
+                id: TRANSACTION_STATUSES.PAID,
+                label: 'Validées',
+                count: globalCounts.paid,
+                tone: 'bg-emerald-600 text-white',
+              },
+            ].map((pill) => {
+              const active = statusFilter === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setStatusFilter(pill.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                    active ? pill.tone : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <span>{pill.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums ${
+                      active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
+                    }`}
+                  >
+                    {pill.count}
+                  </span>
+                </button>
+              )
+            })}
           </div>
 
-          <select
-            aria-label="Filtrer par type"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
-          >
-            <option value="all">Tous les types</option>
-            <option value={TRANSACTION_TYPES.CLIENT_PAYMENT}>Encaissement client</option>
-            <option value={TRANSACTION_TYPES.ARTISAN_PAYOUT}>Virement artisan</option>
-            <option value={TRANSACTION_TYPES.PLATFORM_COMMISSION}>Commission plateforme</option>
-            <option value={TRANSACTION_TYPES.REFUND}>Remboursement</option>
-          </select>
-
-          <select
-            aria-label="Filtrer par statut"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
-          >
-            <option value="all">Tous les statuts</option>
-            <option value={TRANSACTION_STATUSES.PAID}>Validée</option>
-            <option value={TRANSACTION_STATUSES.PENDING}>En attente</option>
-            <option value={TRANSACTION_STATUSES.VERIFICATION_REQUIRED}>Vérification requise</option>
-            <option value={TRANSACTION_STATUSES.FAILED}>Échouée</option>
-            <option value={TRANSACTION_STATUSES.REFUNDED}>Remboursée</option>
-          </select>
-
-          <select
-            aria-label="Filtrer par passerelle"
-            value={gatewayFilter}
-            onChange={(e) => setGatewayFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
-          >
-            <option value="all">Toutes passerelles</option>
-            <option value="saspay">SasPay USSD</option>
-            <option value="kkiapay">Kkiapay</option>
-            <option value="mtn_momo">MTN MoMo</option>
-            <option value="moov_money">Moov Money</option>
-            <option value="celtiis_cash">Celtiis Cash</option>
-            <option value="bank">Banque / Carte</option>
-            <option value="cash">Espèces</option>
-          </select>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            <input
-              type="date"
-              aria-label="Date début"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px]"
-            />
-            <input
-              type="date"
-              aria-label="Date fin"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px]"
-            />
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              className="text-xs font-bold text-[#0E3864] hover:text-[#FD6D00] inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>{showAdvancedFilters ? 'Masquer les filtres avancés' : 'Filtres avancés'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-xs font-bold text-slate-500 hover:text-[#FD6D00] transition-colors"
+            >
+              Réinitialiser
+            </button>
           </div>
         </div>
+
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher par réf, commande #GR, client ou artisan..."
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#FD6D00]"
+          />
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+            <select
+              aria-label="Filtrer par type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+            >
+              <option value="all">Tous les types</option>
+              <option value={TRANSACTION_TYPES.CLIENT_PAYMENT}>Encaissement client</option>
+              <option value={TRANSACTION_TYPES.ARTISAN_PAYOUT}>Virement artisan</option>
+              <option value={TRANSACTION_TYPES.PLATFORM_COMMISSION}>Commission plateforme</option>
+              <option value={TRANSACTION_TYPES.REFUND}>Remboursement</option>
+            </select>
+
+            <select
+              aria-label="Filtrer par statut"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+            >
+              <option value="all">Tous les statuts</option>
+              <option value="attention">À surveiller (attente / échec)</option>
+              <option value={TRANSACTION_STATUSES.PAID}>Validée</option>
+              <option value={TRANSACTION_STATUSES.PENDING}>En attente</option>
+              <option value={TRANSACTION_STATUSES.VERIFICATION_REQUIRED}>Vérification requise</option>
+              <option value={TRANSACTION_STATUSES.FAILED}>Échouée</option>
+              <option value={TRANSACTION_STATUSES.REFUNDED}>Remboursée</option>
+            </select>
+
+            <select
+              aria-label="Filtrer par passerelle"
+              value={gatewayFilter}
+              onChange={(e) => setGatewayFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+            >
+              <option value="all">Toutes passerelles</option>
+              <option value="saspay">SasPay USSD</option>
+              <option value="kkiapay">Kkiapay</option>
+              <option value="mtn_momo">MTN MoMo</option>
+              <option value="moov_money">Moov Money</option>
+              <option value="celtiis_cash">Celtiis Cash</option>
+              <option value="bank">Banque / Carte</option>
+              <option value="cash">Espèces</option>
+            </select>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="date"
+                aria-label="Date début"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px]"
+              />
+              <input
+                type="date"
+                aria-label="Date fin"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px]"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Transactions Table */}
@@ -377,8 +456,15 @@ export default function AdminTransactions() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((tx) => {
                   const isInflow = tx.type === TRANSACTION_TYPES.CLIENT_PAYMENT
+                  const rowHighlight =
+                    tx.status === TRANSACTION_STATUSES.FAILED
+                      ? 'bg-rose-50/45 border-l-4 border-l-rose-500 hover:bg-rose-50/75'
+                      : tx.status === TRANSACTION_STATUSES.PENDING ||
+                        tx.status === TRANSACTION_STATUSES.VERIFICATION_REQUIRED
+                      ? 'bg-amber-50/45 border-l-4 border-l-amber-400 hover:bg-amber-50/75'
+                      : 'hover:bg-slate-50/70'
                   return (
-                    <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={tx.id} className={`${rowHighlight} transition-colors`}>
                       <td className="py-3.5 px-4">
                         <p className="font-mono font-bold text-slate-900">{tx.reference}</p>
                         <p className="text-[11px] text-slate-400">

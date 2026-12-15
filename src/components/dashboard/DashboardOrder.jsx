@@ -148,6 +148,7 @@ export default function DashboardOrder() {
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
   const [isVerifyingSasPay, setIsVerifyingSasPay] = useState(false)
+  const [showWaitEscape, setShowWaitEscape] = useState(false)
   
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
@@ -192,6 +193,17 @@ export default function DashboardOrder() {
     }
     return () => clearInterval(timer)
   }, [saspayStatusStep, saspayCountdown])
+
+  useEffect(() => {
+    if (!showSasPayModal || (saspayStatusStep !== 'waiting_pin' && !isVerifyingSasPay)) {
+      setShowWaitEscape(false)
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setShowWaitEscape(true)
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [showSasPayModal, saspayStatusStep, isVerifyingSasPay])
 
   // Fermeture du modal GPS avec la touche Échap
   useEffect(() => {
@@ -543,8 +555,8 @@ export default function DashboardOrder() {
         const isPending = ['pending', 'processing', 'initiated'].includes(normalizedStatus)
         setSaspayApiError(
           isPending
-            ? 'Paiement encore en attente de confirmation opérateur. Validez votre code PIN puis relancez la vérification.'
-            : (verifyRes?.message || 'Le serveur n\'a pas encore confirmé ce paiement. Aucune validation locale n\'est autorisée.')
+            ? 'Votre paiement est toujours en cours de validation. Validez le code PIN sur votre téléphone si ce n’est pas encore fait, puis appuyez sur « Vérifier mon paiement ».'
+            : (verifyRes?.message || 'Votre paiement n’est pas encore confirmé. Si vous venez de valider sur votre téléphone, patientez un instant ou continuez sans attendre : vous recevrez une notification dès confirmation.')
         )
         return
       }
@@ -559,8 +571,8 @@ export default function DashboardOrder() {
           finalizeOrderSubmission()
         }
       }, 1200)
-    } catch (err) {
-      setSaspayApiError(err?.message || 'Vérification serveur indisponible. Le paiement reste en attente de confirmation backend.')
+    } catch {
+      setSaspayApiError('La vérification prend un peu plus de temps que prévu. Votre paiement reste en cours de traitement et vous recevrez une notification dès confirmation.')
     } finally {
       setIsVerifyingSasPay(false)
     }
@@ -1363,7 +1375,7 @@ export default function DashboardOrder() {
               <span className="text-blue-800 ml-1">
                 {selectedService?.is_quote_required
                   ? "Aucun paiement immédiat. L'artisan établira un diagnostic ou un devis précis sur place avec vous avant le démarrage des travaux."
-                  : "Consultez votre Proforma dès maintenant. Une fois le paiement confirmé, la Facture officielle acquittée (avec filigrane GoRéparr) sera disponible en téléchargement PDF dans Mes Factures (aucun envoi automatique par e-mail ou WhatsApp)."}
+                  : "Votre Proforma (facture de doit) est générée automatiquement dès la commande. Après confirmation de votre paiement, la Facture acquittée (facture d'avance avec filigrane GoRéparr) est débloquée dans Mes Factures. En cas d'annulation avant intervention, le montant peut être conservé en avoir client."}
               </span>
             </div>
           </div>
@@ -1641,8 +1653,29 @@ export default function DashboardOrder() {
                 </div>
 
                 {saspayApiError && (
-                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-semibold text-left">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-semibold text-left leading-relaxed">
                     {saspayApiError}
+                  </div>
+                )}
+
+                {showWaitEscape && (
+                  <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl text-left text-xs text-blue-900 space-y-2">
+                    <p className="font-semibold leading-relaxed">
+                      La confirmation prend un peu plus de temps que prévu, veuillez nous excuser pour l&apos;attente. Vous pouvez quitter cet écran : vous recevrez une notification dès que votre paiement sera confirmé.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSasPayModal(false)
+                        if (createdOrderRef.current) {
+                          setSubmittedOrderId(createdOrderRef.current)
+                          setCurrentStep(5)
+                        }
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-bold text-xs transition-colors"
+                    >
+                      Continuer sans attendre (me notifier à réception)
+                    </button>
                   </div>
                 )}
 
@@ -1653,7 +1686,7 @@ export default function DashboardOrder() {
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {isVerifyingSasPay ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  <span>Vérifier la confirmation serveur du paiement</span>
+                  <span>Vérifier mon paiement</span>
                 </button>
               </div>
             )}

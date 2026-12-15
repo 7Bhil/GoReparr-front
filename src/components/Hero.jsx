@@ -17,6 +17,8 @@ import {
   Tv,
   ShoppingBag,
   Check,
+  LocateFixed,
+  Loader2,
 } from 'lucide-react'
 import OptimizedImage from '@/components/ui/OptimizedImage'
 import BrandMotifPattern from '@/components/ui/BrandMotifPattern'
@@ -64,10 +66,49 @@ const CATEGORIES = [
 
 export default function Hero() {
   const [selectedCategory, setSelectedCategory] = useState('batiment')
-  const [location, setLocation] = useState('')
+  const [location, setLocation] = useState('Cotonou')
+  const [isLocating, setIsLocating] = useState(false)
+  const [locationHint, setLocationHint] = useState('')
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
   const navigate = useNavigate()
+
+  const QUICK_CITIES = ['Cotonou', 'Abomey-Calavi', 'Porto-Novo', 'Parakou']
+
+  const handleDetectCity = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationHint('Saisissez votre ville ou quartier (ex: Cotonou, Haie Vive).')
+      return
+    }
+    setIsLocating(true)
+    setLocationHint('')
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
+          )
+          const data = await res.json()
+          const addr = data?.address || {}
+          const detected = addr.suburb || addr.neighbourhood || addr.city || addr.town || addr.state
+          if (detected) {
+            setLocation(detected)
+            setLocationHint(`Position détectée : ${detected}`)
+          }
+        } catch {
+          setLocationHint('Position GPS détectée. Vérifiez ou précisez votre quartier.')
+        } finally {
+          setIsLocating(false)
+        }
+      },
+      () => {
+        setIsLocating(false)
+        setLocationHint('Sélectionnez une ville ci-dessous ou tapez votre quartier.')
+      },
+      { timeout: 8000, maximumAge: 60000 }
+    )
+  }
 
   const activeCategoryObj = CATEGORIES.find((c) => c.id === selectedCategory) || CATEGORIES[0]
   const ActiveIcon = activeCategoryObj.icon
@@ -217,16 +258,33 @@ export default function Hero() {
               </div>
 
               {/* Location Input */}
-              <div className="group sm:w-52 flex items-center gap-2.5 px-3.5 py-3 bg-[#F3F6FA] rounded-xl border border-transparent focus-within:border-[#FD6D00] focus-within:bg-white transition-colors">
+              <div className="group sm:w-56 flex items-center gap-2 px-3 py-3 bg-[#F3F6FA] rounded-xl border border-transparent focus-within:border-[#FD6D00] focus-within:bg-white transition-colors">
                 <MapPin className="w-4 h-4 text-[#FD6D00] shrink-0 gp-anim-pin" />
                 <input
                   type="text"
                   value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Quartier (ex: Haie Vive)..."
+                  onChange={(e) => {
+                    setLocation(e.target.value)
+                    setLocationHint('')
+                  }}
+                  placeholder="Ville ou quartier (ex: Cotonou)..."
                   aria-label="Votre quartier ou ville"
-                  className="w-full bg-transparent text-[#0E2239] text-xs font-semibold placeholder-[#64768C] focus:outline-none"
+                  className="w-full min-w-0 bg-transparent text-[#0E2239] text-xs font-semibold placeholder-[#64768C] focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={handleDetectCity}
+                  disabled={isLocating}
+                  title="Détecter ma position"
+                  aria-label="Détecter ma position"
+                  className="p-1 rounded-lg text-[#0E3864] hover:text-[#FD6D00] hover:bg-[#EBF0F6] transition-colors shrink-0 disabled:opacity-50"
+                >
+                  {isLocating ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <LocateFixed className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
 
               {/* Submit CTA */}
@@ -238,6 +296,29 @@ export default function Hero() {
                 <span>Commander</span>
               </button>
             </form>
+
+            {/* Quick City Suggestions & Location Guidance */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/75">
+              <span className="font-semibold text-white/65">Zone d&apos;intervention :</span>
+              {QUICK_CITIES.map((city) => (
+                <button
+                  key={city}
+                  type="button"
+                  onClick={() => {
+                    setLocation(city)
+                    setLocationHint('')
+                  }}
+                  className={`px-2.5 py-1 rounded-full font-bold transition-colors border ${
+                    location.toLowerCase() === city.toLowerCase()
+                      ? 'bg-[#FD6D00] text-white border-[#FD6D00]'
+                      : 'bg-white/10 text-white/85 border-white/15 hover:bg-white/20'
+                  }`}
+                >
+                  {city}
+                </button>
+              ))}
+              {locationHint && <span className="text-amber-300 font-semibold">{locationHint}</span>}
+            </div>
 
             {/* Primary & Secondary CTAs (Preserved from live online version) */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
@@ -268,7 +349,7 @@ export default function Hero() {
               </span>
               <span className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Prix Fixés à l&apos;avance</span>
+                <span>Tarifs transparents &amp; devis</span>
               </span>
             </div>
           </div>

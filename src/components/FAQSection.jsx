@@ -110,18 +110,27 @@ export default function FAQSection() {
                       {item.question}
                     </span>
                     <span
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                        isOpen ? 'bg-[#FD6D00] text-white' : 'bg-white border border-[#D6E0EB] text-[#0E3864]'
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-300 ${
+                        isOpen
+                          ? 'bg-[#FD6D00] text-white rotate-180'
+                          : 'bg-white border border-[#D6E0EB] text-[#0E3864] rotate-0'
                       }`}
                     >
                       {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                     </span>
                   </button>
-                  {isOpen && (
-                    <p className="mt-3.5 pr-10 text-sm text-[#3D526B] leading-relaxed font-medium">
-                      {item.answer}
-                    </p>
-                  )}
+                  <div
+                    className={`grid transition-all duration-300 ease-out ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100 mt-3.5' : 'grid-rows-[0fr] opacity-0 mt-0'
+                    }`}
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="pr-10 text-sm text-[#3D526B] leading-relaxed font-medium">
+                        {item.answer}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )
             })}

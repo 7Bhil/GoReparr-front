@@ -12,7 +12,7 @@ import {
   ChevronRight,
   BadgeCheck,
 } from 'lucide-react'
-import { DOMAINS_CONFIG, SERVICES_CATALOG } from '@/data/servicesCatalog'
+import { DOMAINS_CONFIG, SERVICES_CATALOG, PRICING_MODES } from '@/data/servicesCatalog'
 import BrandMotifPattern from './ui/BrandMotifPattern'
 
 const ICON_MAP = {
@@ -70,8 +70,19 @@ export default function Services() {
               Six corps de métiers, des tarifs connus avant d&apos;appeler.
             </h2>
             <p className="text-sm sm:text-base text-[#3D526B] leading-relaxed font-medium">
-              Explorez chaque domaine en images avec nos grilles forfaitaires officielles en FCFA et réservez en un clic.
+              Distinguez en un coup d&apos;œil les prestations à <strong>prix fixe</strong>, celles <strong>selon diagnostic</strong> (tarif indicatif) et celles <strong>sur devis</strong>.
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {PRICING_MODES.map((mode) => (
+                <span
+                  key={mode.id}
+                  title={mode.description}
+                  className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-[11px] font-extrabold ${mode.badgeClass}`}
+                >
+                  {mode.label}
+                </span>
+              ))}
+            </div>
           </div>
 
           <Link
@@ -190,40 +201,55 @@ export default function Services() {
 
               {/* Real Prestation Rows */}
               <div className="divide-y divide-[#EEF2F7]">
-                {featuredServices.map((service) => (
-                  <div
-                    key={service.id}
-                    className="px-6 py-3.5 hover:bg-[#F4F7FB] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-extrabold text-[#0E3864] leading-snug font-heading">
-                        {service.name}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#5B6F86] font-semibold">
-                        <span>{service.category}</span>
-                        {service.estimated_time && (
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Clock className="w-3.5 h-3.5 text-[#FD6D00]" />
-                            {service.estimated_time}
+                {featuredServices.map((service) => {
+                  const modeMeta = PRICING_MODES.find((m) => m.id === service.pricingType) || PRICING_MODES[0]
+                  return (
+                    <div
+                      key={service.id}
+                      className="px-6 py-3.5 hover:bg-[#F4F7FB] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-extrabold text-[#0E3864] leading-snug font-heading">
+                            {service.name}
+                          </p>
+                          <span className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${modeMeta.badgeClass}`}>
+                            {service.pricingLabel}
                           </span>
-                        )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#5B6F86] font-semibold">
+                          <span>{service.category}</span>
+                          {service.estimated_time && (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Clock className="w-3.5 h-3.5 text-[#FD6D00]" />
+                              {service.estimated_time}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                        <div className="text-left sm:text-right">
+                          <span className="text-sm sm:text-base font-black text-[#0E3864] font-heading tabular-nums block">
+                            {service.formattedPrice}
+                          </span>
+                          {service.pricingType !== 'fixed' && (
+                            <span className="text-[10px] font-semibold text-[#5B6F86] block">
+                              {service.pricingType === 'diagnostic' ? 'Confirmé après diagnostic' : 'Validation avant travaux'}
+                            </span>
+                          )}
+                        </div>
+                        <Link
+                          to={`/dashboard/order?service=${encodeURIComponent(service.name)}`}
+                          className="group inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#0E3864] hover:bg-[#FD6D00] text-white text-xs font-extrabold transition-colors font-heading"
+                        >
+                          <span>Commander</span>
+                          <ChevronRight className="w-3.5 h-3.5 gp-anim-arrow" />
+                        </Link>
                       </div>
                     </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-                      <span className="text-sm sm:text-base font-black text-[#0E3864] font-heading tabular-nums">
-                        {service.formattedPrice}
-                      </span>
-                      <Link
-                        to={`/dashboard/order?service=${encodeURIComponent(service.name)}`}
-                        className="group inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#0E3864] hover:bg-[#FD6D00] text-white text-xs font-extrabold transition-colors font-heading"
-                      >
-                        <span>Commander</span>
-                        <ChevronRight className="w-3.5 h-3.5 gp-anim-arrow" />
-                      </Link>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
 

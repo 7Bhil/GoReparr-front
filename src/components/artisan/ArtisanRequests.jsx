@@ -20,6 +20,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { api } from '@/services/api'
+import OrderQrPass from '@/components/ui/OrderQrPass'
 
 export default function ArtisanRequests() {
   const [searchQuery, setSearchQuery] = useState('')
@@ -477,6 +478,14 @@ export default function ArtisanRequests() {
                   </button>
                 </div>
               )}
+
+              {/* Vérification client par QR code / code court */}
+              <OrderQrPass
+                orderRef={selectedOrder.order_ref || `GR-${selectedOrder.id}`}
+                clientName={selClientName}
+                serverCode={selectedOrder.verification_code || ''}
+                mode="artisan"
+              />
 
               {/* Actions Footer Modal */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">

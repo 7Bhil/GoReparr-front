@@ -72,6 +72,16 @@ function getOrderTimestamp(order) {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
+export function extractServerUsedVoucherCodes(ordersOrInvoices = []) {
+  if (!Array.isArray(ordersOrInvoices)) return []
+  const codes = []
+  for (const item of ordersOrInvoices) {
+    const code = item?.coupon_code || item?.couponCode || item?.voucher_code || item?.discount_code
+    if (code) codes.push(String(code).trim().toUpperCase())
+  }
+  return Array.from(new Set(codes))
+}
+
 /**
  * Calcule le statut mensuel de fidélité et les bons de réduction débloqués
  * à partir de la liste des commandes ou factures d'un client.
@@ -82,7 +92,10 @@ export function computeMonthlyLoyaltyStatus(ordersOrInvoices = [], { now = new D
   const monthKey = `${currentYear}${String(currentMonth + 1).padStart(2, '0')}`
   const monthLabel = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
 
-  const usedSet = new Set((usedCodes || []).map((c) => String(c).trim().toUpperCase()))
+  const serverUsed = extractServerUsedVoucherCodes(ordersOrInvoices)
+  const usedSet = new Set(
+    [...serverUsed, ...(usedCodes || [])].map((c) => String(c).trim().toUpperCase())
+  )
 
   const monthlyEligible = (Array.isArray(ordersOrInvoices) ? ordersOrInvoices : []).filter((item) => {
     if (!isOrderCountedForLoyalty(item)) return false
@@ -191,9 +204,11 @@ export async function fetchClientLoyalty({ user = null, orders = null, signal } 
     }
   }
 
-  const usedCodes = getLocallyUsedVouchers(user?.id)
+  const serverUsedCodes = extractServerUsedVoucherCodes(sourceOrders)
+  const localUsedCodes = getLocallyUsedVouchers(user?.id)
+  const usedCodes = Array.from(new Set([...serverUsedCodes, ...localUsedCodes]))
   return {
-    source: 'orders_fallback',
+    source: 'orders_synced',
     ...computeMonthlyLoyaltyStatus(sourceOrders, { usedCodes })
   }
 }

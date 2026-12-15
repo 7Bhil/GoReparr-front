@@ -22,6 +22,8 @@ import {
 import {
   DOMAINS_CONFIG,
   SERVICES_CATALOG,
+  PRICING_MODES,
+  classifyServicePricing,
   getCategoriesByDomain,
   findDomainById,
 } from '@/data/servicesCatalog'
@@ -69,17 +71,10 @@ export default function ServicesPage() {
         if (!isMounted) return
         const list = res?.data || (Array.isArray(res) ? res : [])
         if (list && list.length > 0) {
-          const mapped = list.map((s) => {
-            const isQuote = Boolean(s.is_quote_required)
-            const numeric = isQuote ? 0 : Math.round(parseFloat(s.base_price) || 0)
-            return {
-              ...s,
-              numericPrice: numeric,
-              formattedPrice: isQuote
-                ? 'Sur devis'
-                : s.formatted_price || `${numeric.toLocaleString('fr-FR')} FCFA`,
-            }
-          })
+          const mapped = list.map((s) => ({
+            ...s,
+            ...classifyServicePricing(s),
+          }))
           setServicesList(mapped)
         }
       })
@@ -256,7 +251,7 @@ export default function ServicesPage() {
                   <span>Garantie GoRéparr 30 jours</span>
                 </div>
                 <p className="text-xs text-[#4A5D75] leading-relaxed font-medium">
-                  Tous nos tarifs affichés sont forfaitaires. Facture PDF automatique après paiement Mobile Money ou espèces.
+                  Les prestations à <strong>prix fixe</strong> sont garanties à l&apos;avance ; celles <strong>selon diagnostic</strong> ou <strong>sur devis</strong> sont confirmées avec vous avant le début des travaux.
                 </p>
               </div>
             </aside>
@@ -330,65 +325,75 @@ export default function ServicesPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-                  {filteredServices.map((service) => (
-                    <div
-                      key={service.id}
-                      className="group bg-white rounded-2xl border border-[#E6E0D6] border-t-[3px] border-t-[#0E3864] hover:border-t-[#FD6D00] overflow-hidden shadow-editorial-sm hover:shadow-editorial-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
-                    >
-                      <div className="p-5 space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-[11px] font-extrabold text-[#0E3864] bg-[#FAF8F5] px-2.5 py-1 rounded-lg border border-[#E6E0D6]">
-                            {service.category}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200/80 shrink-0">
-                            <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Certifié</span>
-                          </span>
-                        </div>
-
-                        <div>
-                          <h2 className="font-black text-[#0E3864] text-base group-hover:text-[#FD6D00] transition-colors leading-snug font-heading">
-                            {service.name}
-                          </h2>
-                          {service.description && (
-                            <p className="text-xs text-[#4A5D75] mt-1.5 leading-relaxed line-clamp-2 font-medium">
-                              {service.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="px-5 py-3.5 border-t border-[#F2EFE9] flex items-center justify-between text-xs bg-[#FAF8F5]/75">
-                          <div>
-                            <span className="text-[10px] text-[#64768C] block font-bold uppercase tracking-wider">
-                              Tarif officiel
+                  {filteredServices.map((service) => {
+                    const modeMeta =
+                      PRICING_MODES.find((m) => m.id === service.pricingType) || PRICING_MODES[0]
+                    return (
+                      <div
+                        key={service.id}
+                        className="group bg-white rounded-2xl border border-[#E6E0D6] border-t-[3px] border-t-[#0E3864] hover:border-t-[#FD6D00] overflow-hidden shadow-editorial-sm hover:shadow-editorial-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
+                      >
+                        <div className="p-5 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-[#0E3864] bg-[#FAF8F5] px-2.5 py-1 rounded-lg border border-[#E6E0D6]">
+                              {service.category}
                             </span>
-                            <span className="text-base font-black text-[#0E3864] font-heading tabular-nums">
-                              {service.formattedPrice}
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg border shrink-0 ${modeMeta.badgeClass}`}
+                            >
+                              <BadgeCheck className="w-3.5 h-3.5" />
+                              <span>{service.pricingLabel}</span>
                             </span>
                           </div>
 
-                          {service.estimated_time && (
-                            <span className="text-xs font-bold text-[#4A5D75] flex items-center gap-1 tabular-nums">
-                              <Clock className="w-3.5 h-3.5 text-[#FD6D00]" />
-                              {service.estimated_time}
-                            </span>
-                          )}
+                          <div>
+                            <h2 className="font-black text-[#0E3864] text-base group-hover:text-[#FD6D00] transition-colors leading-snug font-heading">
+                              {service.name}
+                            </h2>
+                            {service.description && (
+                              <p className="text-xs text-[#4A5D75] mt-1.5 leading-relaxed line-clamp-2 font-medium">
+                                {service.description}
+                              </p>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="p-4 pt-3 bg-white">
-                          <Link
-                            to={`/dashboard/order?service=${encodeURIComponent(service.name)}`}
-                            className="w-full py-2.5 px-4 rounded-xl bg-[#FD6D00] hover:bg-[#DF5E00] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-1.5 font-heading"
-                          >
-                            <span>Commander cette prestation</span>
-                            <ChevronRight className="w-4 h-4" />
-                          </Link>
+                        <div>
+                          <div className="px-5 py-3.5 border-t border-[#F2EFE9] flex items-center justify-between gap-2 text-xs bg-[#FAF8F5]/75">
+                            <div>
+                              <span className="text-[10px] text-[#64768C] block font-bold uppercase tracking-wider">
+                                {service.pricingType === 'fixed'
+                                  ? 'Prix fixe garanti'
+                                  : service.pricingType === 'diagnostic'
+                                  ? 'Tarif indicatif (hors pièces)'
+                                  : 'Estimation sur place'}
+                              </span>
+                              <span className="text-base font-black text-[#0E3864] font-heading tabular-nums">
+                                {service.formattedPrice}
+                              </span>
+                            </div>
+
+                            {service.estimated_time && (
+                              <span className="text-xs font-bold text-[#4A5D75] flex items-center gap-1 tabular-nums shrink-0">
+                                <Clock className="w-3.5 h-3.5 text-[#FD6D00]" />
+                                {service.estimated_time}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="p-4 pt-3 bg-white">
+                            <Link
+                              to={`/dashboard/order?service=${encodeURIComponent(service.name)}`}
+                              className="w-full py-2.5 px-4 rounded-xl bg-[#FD6D00] hover:bg-[#DF5E00] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-1.5 font-heading"
+                            >
+                              <span>Commander cette prestation</span>
+                              <ChevronRight className="w-4 h-4" />
+                            </Link>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>

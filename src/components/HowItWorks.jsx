@@ -18,29 +18,37 @@ const MISSION_STEPS = [
   {
     id: 'book',
     num: '01',
+    actor: 'Client',
+    actorStyle: 'bg-[#FD6D00] text-white',
     title: 'Décrivez la panne et votre quartier',
-    desc: 'Choisissez la prestation au tarif officiel en FCFA et indiquez votre quartier. Aucune avance imprévue.',
+    desc: 'Vous choisissez la prestation (prix fixe, sur diagnostic ou sur devis) et indiquez votre quartier. Aucun paiement immédiat n’est exigé.',
     icon: MapPin,
   },
   {
     id: 'assign',
     num: '02',
-    title: 'Un artisan vérifié accepte en direct',
-    desc: "Vous recevez son nom, sa spécialité vérifiée CNI/ANIP et son heure d'arrivée estimée en moins de 30 minutes.",
+    actor: 'GoRéparr',
+    actorStyle: 'bg-emerald-500 text-white',
+    title: 'Confirmation de l’artisan en < 30 min',
+    desc: "GoRéparr assigne un artisan certifié. Vous recevez sa confirmation avec son nom, sa vérification CNI/ANIP et son heure d'arrivée.",
     icon: ShieldCheck,
   },
   {
     id: 'work',
     num: '03',
-    title: 'Intervention conforme au devis',
-    desc: 'Le technicien intervient à votre domicile, réalise le travail et vous validez la fin de mission depuis votre téléphone.',
+    actor: 'GoRéparr & Client',
+    actorStyle: 'bg-white/20 text-white',
+    title: 'Montant définitif confirmé & intervention',
+    desc: 'Pour un prix fixe, le tarif est connu dès la commande. Si un diagnostic ou devis est requis, l’artisan vous confirme le montant définitif avant le début des travaux.',
     icon: Wrench,
   },
   {
     id: 'pay',
     num: '04',
-    title: 'Mobile Money sécurisé et facture PDF',
-    desc: 'Payez par MTN MoMo, Moov Money, Celtiis ou espèces. Votre facture PDF certifiée est disponible instantanément.',
+    actor: 'Client → GoRéparr',
+    actorStyle: 'bg-[#FD6D00] text-white',
+    title: 'Paiement après accord & facture PDF',
+    desc: 'Une fois le montant définitif connu ou l’intervention validée, vous réglez par Mobile Money ou espèces et téléchargez votre facture PDF.',
     icon: FileText,
   },
 ]
@@ -62,8 +70,12 @@ export default function HowItWorks() {
             Comment se déroule une intervention GoRéparr.
           </h2>
           <p className="text-sm sm:text-base text-white/75 leading-relaxed font-medium">
-            Cliquez sur chaque étape pour voir exactement ce qui se passe dans votre espace client, de la commande à la facture PDF.
+            Chaque étape indique clairement ce que vous faites (Client) et ce que GoRéparr gère pour vous : confirmation artisan, montant définitif et moment du paiement.
           </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-[#FD6D00] text-white">Ce que vous faites (Client)</span>
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500 text-white">Ce que gère GoRéparr</span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -90,6 +102,11 @@ export default function HowItWorks() {
                     {step.num}
                   </span>
                   <div className="space-y-1.5 min-w-0">
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${step.actorStyle}`}
+                    >
+                      {step.actor}
+                    </span>
                     <h3
                       className={`text-base sm:text-lg font-extrabold leading-snug font-heading transition-colors ${
                         isActive ? 'text-white' : 'text-white/75'

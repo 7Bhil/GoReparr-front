@@ -22,9 +22,11 @@ import { useAuth } from '@/context/AuthContext'
 import { fetchClientInvoices, downloadInvoicePdf } from '@/services/invoices'
 import {
   computeMonthlyLoyaltyStatus,
+  extractServerUsedVoucherCodes,
   getLocallyUsedVouchers,
   MONTHLY_LOYALTY_TARGET
 } from '@/services/loyalty'
+import OrderQrPass from '@/components/ui/OrderQrPass'
 import { formatFcfa } from '@/utils/invoicePdf'
 import logoImg from '@/assets/logo sans bg.png'
 
@@ -62,7 +64,9 @@ export default function DashboardInvoices() {
   }, [user])
 
   const loyalty = useMemo(() => {
-    const usedCodes = getLocallyUsedVouchers(user?.id)
+    const usedCodes = Array.from(
+      new Set([...extractServerUsedVoucherCodes(invoices), ...getLocallyUsedVouchers(user?.id)])
+    )
     return computeMonthlyLoyaltyStatus(invoices, { usedCodes })
   }, [invoices, user?.id])
 
@@ -160,7 +164,7 @@ export default function DashboardInvoices() {
                 : `Plus que ${loyalty.remainingForNextVoucher} commande(s) ce mois-ci pour gagner -${loyalty.discountPercent}%`}
             </h2>
             <p className="text-xs text-white/75 max-w-2xl leading-relaxed">
-              Dès {MONTHLY_LOYALTY_TARGET} commandes réglées sur le mois, un bon de réduction fidélité de{' '}
+              Dès {MONTHLY_LOYALTY_TARGET} commandes réglées sur le mois (compteur synchronisé avec votre compte sur tous vos appareils), un bon de réduction fidélité de{' '}
               <strong className="text-white">-{loyalty.discountPercent}%</strong> (jusqu&apos;à{' '}
               {formatFcfa(loyalty.maxDiscountFcfa)}, valable 30 jours) est débloqué automatiquement et applicable avant paiement.
             </p>
@@ -574,6 +578,12 @@ export default function DashboardInvoices() {
                     </div>
                   </div>
                 </div>
+
+                <OrderQrPass
+                  orderRef={previewInvoice.orderRef}
+                  clientName={previewInvoice.client?.name}
+                  mode="client"
+                />
 
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                   <button

@@ -17,6 +17,29 @@ import { useAuth } from '@/context/AuthContext'
 import TermsModal from '@/components/ui/TermsModal'
 import { SIGNUP_STEPS } from '@/components/auth/signupSteps'
 
+const MAX_NAME_LEN = 50
+const MAX_EMAIL_LEN = 100
+const MIN_SIGNUP_AGE = 18
+
+function getMaxAdultBirthDate() {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - MIN_SIGNUP_AGE)
+  return d.toISOString().split('T')[0]
+}
+
+function isAtLeastAge(birthDateStr, minAge = MIN_SIGNUP_AGE) {
+  if (!birthDateStr) return false
+  const birth = new Date(birthDateStr)
+  if (Number.isNaN(birth.getTime())) return false
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  const monthDiff = today.getMonth() - birth.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age -= 1
+  }
+  return age >= minAge
+}
+
 export default function SignupFormCard({
   step,
   setStep,
@@ -68,20 +91,28 @@ export default function SignupFormCard({
     const newErrors = {}
 
     if (currentStep === 1) {
-      if (!formData.lastName.trim()) {
+      const lastTrim = formData.lastName.trim()
+      const firstTrim = formData.firstName.trim()
+      if (!lastTrim) {
         newErrors.lastName = 'Veuillez entrer votre nom'
-      } else if (/\d/.test(formData.lastName)) {
+      } else if (lastTrim.length > MAX_NAME_LEN) {
+        newErrors.lastName = `Le nom ne doit pas dépasser ${MAX_NAME_LEN} caractères`
+      } else if (/\d/.test(lastTrim)) {
         newErrors.lastName = 'Le nom ne doit pas contenir de chiffres'
       }
-      if (!formData.firstName.trim()) {
+      if (!firstTrim) {
         newErrors.firstName = 'Veuillez entrer votre prénom'
-      } else if (/\d/.test(formData.firstName)) {
+      } else if (firstTrim.length > MAX_NAME_LEN) {
+        newErrors.firstName = `Le prénom ne doit pas dépasser ${MAX_NAME_LEN} caractères`
+      } else if (/\d/.test(firstTrim)) {
         newErrors.firstName = 'Le prénom ne doit pas contenir de chiffres'
       }
       if (!formData.birthDate) {
         newErrors.birthDate = 'Veuillez renseigner votre date de naissance'
       } else if (new Date(formData.birthDate) >= new Date()) {
         newErrors.birthDate = "La date de naissance doit être antérieure à aujourd'hui"
+      } else if (!isAtLeastAge(formData.birthDate, MIN_SIGNUP_AGE)) {
+        newErrors.birthDate = `Vous devez avoir au moins ${MIN_SIGNUP_AGE} ans pour créer un compte`
       }
     }
 
@@ -93,6 +124,8 @@ export default function SignupFormCard({
       }
       if (!formData.email.trim()) {
         newErrors.email = 'Veuillez entrer votre email'
+      } else if (formData.email.trim().length > MAX_EMAIL_LEN) {
+        newErrors.email = `L'email ne doit pas dépasser ${MAX_EMAIL_LEN} caractères`
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
         newErrors.email = 'Veuillez entrer un email valide'
       }
@@ -157,6 +190,26 @@ export default function SignupFormCard({
           })
           setShowSuccess(true)
         } catch (err) {
+          const serverErrors = err?.errors || {}
+          const mappedFieldErrors = {}
+          if (serverErrors.email?.[0]) mappedFieldErrors.email = serverErrors.email[0]
+          if (serverErrors.phone?.[0]) mappedFieldErrors.phone = serverErrors.phone[0]
+          if (serverErrors.birth_date?.[0]) mappedFieldErrors.birthDate = serverErrors.birth_date[0]
+          if (serverErrors.name?.[0]) mappedFieldErrors.lastName = serverErrors.name[0]
+          if (serverErrors.password?.[0]) mappedFieldErrors.password = serverErrors.password[0]
+          if (serverErrors.department?.[0]) mappedFieldErrors.department = serverErrors.department[0]
+          if (serverErrors.commune?.[0]) mappedFieldErrors.commune = serverErrors.commune[0]
+
+          if (Object.keys(mappedFieldErrors).length > 0) {
+            setErrors((prev) => ({ ...prev, ...mappedFieldErrors }))
+            if (mappedFieldErrors.lastName || mappedFieldErrors.birthDate) {
+              setStep(1)
+            } else if (mappedFieldErrors.phone || mappedFieldErrors.email || mappedFieldErrors.password) {
+              setStep(2)
+            } else if (mappedFieldErrors.department || mappedFieldErrors.commune) {
+              setStep(3)
+            }
+          }
           setApiError(err.message || "Erreur lors de l'inscription. Veuillez réessayer.")
         } finally {
           setIsSubmitting(false)
@@ -189,7 +242,7 @@ export default function SignupFormCard({
     return selectedDept ? Array.from(new Set(selectedDept.communes)) : []
   }
 
-  const progress = (step / totalSteps) * 100
+  const remainingSteps = Math.max(0, totalSteps - step)
   const inputClass = (hasErr) =>
     `w-full px-4 py-3 rounded-xl border text-sm font-medium transition-colors focus:outline-none ${
       hasErr
@@ -209,19 +262,74 @@ export default function SignupFormCard({
       />
 
       {!showSuccess && (
-        <div className="space-y-2">
+        <div className="bg-white rounded-2xl border border-[#DCE5EF] p-4 space-y-3 shadow-xs">
           <div className="flex justify-between items-center text-xs font-extrabold font-heading tabular-nums">
             <span className="text-[#0E3864]">
               Étape {step} sur {totalSteps}
             </span>
-            <span className="text-[#FD6D00]">{Math.round(progress)}%</span>
+            <span className="text-[#FD6D00]">
+              {remainingSteps === 0
+                ? 'Dernière étape'
+                : `${remainingSteps} étape${remainingSteps > 1 ? 's' : ''} restante${remainingSteps > 1 ? 's' : ''}`}
+            </span>
           </div>
-          <div className="h-2 bg-[#DCE5EF] rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#FD6D00] transition-all duration-300 ease-out rounded-full"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+
+          <ol className="grid grid-cols-4 gap-2">
+            {SIGNUP_STEPS.map((s) => {
+              const Icon = s.icon
+              const isDone = s.num < step
+              const isCurrent = s.num === step
+              return (
+                <li key={s.num}>
+                  <button
+                    type="button"
+                    disabled={s.num > step}
+                    onClick={() => {
+                      if (s.num < step) {
+                        setStep(s.num)
+                        setErrors({})
+                      }
+                    }}
+                    className={`w-full flex flex-col items-center gap-1.5 text-center transition-all ${
+                      s.num < step ? 'cursor-pointer' : 'cursor-default'
+                    }`}
+                  >
+                    <div className="relative flex items-center justify-center">
+                      {isCurrent && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -inset-1.5 rounded-full border-2 border-dashed border-[#FD6D00]/70 animate-spin"
+                          style={{ animationDuration: '9s' }}
+                        />
+                      )}
+                      <span
+                        className={`relative w-9 h-9 rounded-full flex items-center justify-center text-xs font-black transition-all ${
+                          isDone
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : isCurrent
+                            ? 'bg-[#FD6D00] text-white ring-4 ring-[#FD6D00]/20 shadow-sm scale-105'
+                            : 'bg-[#EBF0F6] text-[#64768C] border border-[#DCE5EF]'
+                        }`}
+                      >
+                        {isDone ? <Check className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-[11px] font-extrabold leading-tight font-heading ${
+                        isCurrent
+                          ? 'text-[#FD6D00]'
+                          : isDone
+                          ? 'text-emerald-700'
+                          : 'text-[#64768C]'
+                      }`}
+                    >
+                      {s.title}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
         </div>
       )}
 
@@ -283,10 +391,12 @@ export default function SignupFormCard({
                   </label>
                   <input
                     type="text"
+                    maxLength={MAX_NAME_LEN}
                     value={formData.lastName}
                     onChange={(e) => {
                       setFormData((prev) => ({ ...prev, lastName: e.target.value }))
                       setErrors((prev) => ({ ...prev, lastName: '' }))
+                      setApiError('')
                     }}
                     placeholder="Ex: Kpodé"
                     className={inputClass(errors.lastName)}
@@ -302,10 +412,12 @@ export default function SignupFormCard({
                   </label>
                   <input
                     type="text"
+                    maxLength={MAX_NAME_LEN}
                     value={formData.firstName}
                     onChange={(e) => {
                       setFormData((prev) => ({ ...prev, firstName: e.target.value }))
                       setErrors((prev) => ({ ...prev, firstName: '' }))
+                      setApiError('')
                     }}
                     placeholder="Ex: Jean"
                     className={inputClass(errors.firstName)}
@@ -317,15 +429,16 @@ export default function SignupFormCard({
 
                 <div>
                   <label className="block text-xs font-extrabold text-[#0E3864] uppercase tracking-wider mb-1.5 font-heading">
-                    Date de naissance *
+                    Date de naissance * (18 ans minimum)
                   </label>
                   <input
                     type="date"
-                    max={new Date().toISOString().split('T')[0]}
+                    max={getMaxAdultBirthDate()}
                     value={formData.birthDate}
                     onChange={(e) => {
                       setFormData((prev) => ({ ...prev, birthDate: e.target.value }))
                       setErrors((prev) => ({ ...prev, birthDate: '' }))
+                      setApiError('')
                     }}
                     className={inputClass(errors.birthDate)}
                   />
@@ -365,11 +478,13 @@ export default function SignupFormCard({
                     </div>
                     <input
                       type="tel"
+                      maxLength={14}
                       value={formData.phone}
                       onChange={(e) => {
                         const value = e.target.value.replace(/[^0-9\s]/g, '')
                         setFormData((prev) => ({ ...prev, phone: value }))
                         setErrors((prev) => ({ ...prev, phone: '' }))
+                        setApiError('')
                       }}
                       placeholder="01 00 00 00 00"
                       className={`flex-1 px-4 py-3 rounded-r-xl border text-sm font-medium transition-colors focus:outline-none tabular-nums ${
@@ -390,10 +505,12 @@ export default function SignupFormCard({
                   </label>
                   <input
                     type="email"
+                    maxLength={MAX_EMAIL_LEN}
                     value={formData.email}
                     onChange={(e) => {
                       setFormData((prev) => ({ ...prev, email: e.target.value }))
                       setErrors((prev) => ({ ...prev, email: '' }))
+                      setApiError('')
                     }}
                     placeholder="exemple@email.com"
                     className={inputClass(errors.email)}
