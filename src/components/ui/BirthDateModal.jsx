@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Calendar, AlertCircle, Loader2, Check, ShieldAlert, LogOut } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
-import { getMaxAdultBirthDate, isAtLeastAge, MIN_USER_AGE } from '@/utils/age'
+
+import { getMaxAdultBirthDate, isAdultBirthDate } from '@/utils/age'
 
 export default function BirthDateModal() {
   const { user, updateBirthDate, logout } = useAuth()
@@ -15,14 +16,8 @@ export default function BirthDateModal() {
     return null
   }
 
-  const hasBirthDate = Boolean(user.birth_date)
-  const isUnderageProfile = hasBirthDate && !isAtLeastAge(user.birth_date, MIN_USER_AGE)
 
-  if (hasBirthDate && !isUnderageProfile) {
-    return null
-  }
-
-  const maxAdultDate = getMaxAdultBirthDate(MIN_USER_AGE)
+  const maxAdultDate = getMaxAdultBirthDate()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -33,18 +28,8 @@ export default function BirthDateModal() {
       return
     }
 
-    if (new Date(birthDate) >= new Date()) {
-      setError("La date de naissance doit être antérieure à aujourd'hui.")
-      return
-    }
-
-    if (!isAtLeastAge(birthDate, MIN_USER_AGE)) {
-      setError(`Accès réservé aux personnes âgées d'au moins ${MIN_USER_AGE} ans.`)
-      return
-    }
-
-    if (!confirmedAdult) {
-      setError(`Veuillez confirmer que vous avez au moins ${MIN_USER_AGE} ans.`)
+    if (!isAdultBirthDate(birthDate)) {
+      setError('Accès réservé aux personnes majeures (18 ans révolus - conformité APDP Bénin).')
       return
     }
 
@@ -143,7 +128,7 @@ export default function BirthDateModal() {
                     setError('')
                   }}
                   required
-                  className="block w-full min-w-0 max-w-full box-border appearance-none px-3.5 py-3 rounded-xl border-2 border-gray-200 focus:border-[#FD6D00] focus:ring-[#FD6D00]/20 focus:outline-none transition-all text-gray-800 text-sm"
+                  className="w-full min-w-0 max-w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#FD6D00] focus:ring-[#FD6D00]/20 focus:outline-none transition-all text-gray-800"
                 />
               </div>
 

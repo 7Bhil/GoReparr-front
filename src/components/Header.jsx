@@ -72,8 +72,8 @@ export default function Header() {
         : user?.role === 'support'
           ? '/service-client'
           : user?.role === 'finance'
-            ? '/finance'
-            : user?.role === 'artisan' 
+            ? '/direction-financiere'
+            : user?.role === 'artisan'  
               ? '/artisan-dashboard' 
               : '/dashboard'
 
@@ -110,9 +110,10 @@ export default function Header() {
           </form>
 
           {/* Navigation Links with Generous Spacing on Desktop */}
-          <nav className="hidden lg:flex items-center gap-10 xl:gap-14 text-sm font-extrabold text-slate-100 tracking-wide font-sans">
+          <nav className="hidden lg:flex items-center gap-8 xl:gap-12 text-sm font-extrabold text-slate-100 tracking-wide font-sans">
             <Link to="/" className="hover:text-[#FD6D00] transition-colors py-2">Accueil</Link>
             <Link to="/services" className="hover:text-[#FD6D00] transition-colors py-2">Services</Link>
+            <Link to="/annuaire" className="hover:text-[#FD6D00] transition-colors py-2">Annuaire</Link>
             <Link to="/entreprises" className="hover:text-[#FD6D00] transition-colors py-2">Offres B2B</Link>
             <Link to="/blog" className="hover:text-[#FD6D00] transition-colors py-2">Blog</Link>
             <Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors py-2">Devenir partenaire</Link>
@@ -209,6 +210,14 @@ export default function Header() {
                 className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
               >
                 <span>Services</span>
+                <span className="text-slate-400 text-xs">→</span>
+              </Link>
+              <Link 
+                to="/annuaire" 
+                onClick={() => setMobileMenuOpen(false)} 
+                className="px-4 py-3.5 rounded-2xl text-sm font-extrabold text-slate-100 hover:bg-white/10 hover:text-[#FD6D00] transition-all flex items-center justify-between"
+              >
+                <span>Annuaire Artisans</span>
                 <span className="text-slate-400 text-xs">→</span>
               </Link>
               <Link 
