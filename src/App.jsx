@@ -36,7 +36,9 @@ const DashboardBecomeArtisan = lazy(() => import('@/components/dashboard/Dashboa
 const ArtisanDirectory = lazy(() => import('@/components/dashboard/ArtisanDirectory'))
 const DashboardNotifications = lazy(() => import('@/components/dashboard/DashboardNotifications'))
 const DashboardSupport = lazy(() => import('@/components/dashboard/DashboardSupport'))
+const DashboardReferral = lazy(() => import('@/components/dashboard/DashboardReferral'))
 const AdminComplaints = lazy(() => import('@/components/admin/AdminComplaints'))
+const AdminB2BContracts = lazy(() => import('@/components/admin/AdminB2BContracts'))
 
 // Artisan Pro Space
 const ArtisanLayout = lazy(() => import('@/components/artisan/ArtisanLayout'))
@@ -147,6 +149,8 @@ function App() {
               <Route path="become-artisan" element={<DashboardBecomeArtisan />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
+              <Route path="parrainage" element={<DashboardReferral />} />
+              <Route path="referral" element={<Navigate to="/dashboard/parrainage" replace />} />
             </Route>
 
             {/* Artisan Pro Space */}
@@ -157,6 +161,8 @@ function App() {
               <Route path="profile" element={<ArtisanProfile />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
+              <Route path="parrainage" element={<DashboardReferral />} />
+              <Route path="referral" element={<Navigate to="/dashboard/parrainage" replace />} />
             </Route>
 
             <Route path="/artisan-dashboard" element={<ArtisanLayout />}>
@@ -166,6 +172,8 @@ function App() {
               <Route path="profile" element={<ArtisanProfile />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
+              <Route path="parrainage" element={<DashboardReferral />} />
+              <Route path="referral" element={<Navigate to="/dashboard/parrainage" replace />} />
             </Route>
 
             {/* Admin Portal Space */}
@@ -177,6 +185,7 @@ function App() {
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
+              <Route path="b2b-contracts" element={<AdminB2BContracts />} />
               <Route path="payments" element={<AdminPayments />} />
               <Route path="complaints" element={<AdminComplaints />} />
               <Route path="notifications" element={<DashboardNotifications />} />

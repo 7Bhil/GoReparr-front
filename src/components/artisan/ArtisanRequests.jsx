@@ -17,11 +17,15 @@ import {
   User,
   X,
   Eye,
-  ChevronRight
+  ChevronRight,
+  FileText,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
+import { useAuth } from '@/context/AuthContext'
 
 export default function ArtisanRequests() {
+  const { user } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -29,6 +33,7 @@ export default function ArtisanRequests() {
   const [actionFeedback, setActionFeedback] = useState(null)
   const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [quoteOrder, setQuoteOrder] = useState(null)
 
   const fetchOrders = async () => {
     setLoading(true)
@@ -269,6 +274,15 @@ export default function ArtisanRequests() {
                     >
                       <Eye className="w-3.5 h-3.5 text-slate-600" />
                       <span>Voir tous les détails</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setQuoteOrder(req)}
+                      className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Devis & Photos</span>
                     </button>
 
                     {req.status === 'en_attente' && (
@@ -548,6 +562,25 @@ export default function ArtisanRequests() {
                 className="max-h-[72vh] w-auto rounded-xl object-contain"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Devis complémentaire & Photos Avant/Après (#73) */}
+      {quoteOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQuoteOrder(null)}
+        >
+          <div className="max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderQuotePanel
+              orderId={quoteOrder.id}
+              orderRef={quoteOrder.order_ref || `GR-${quoteOrder.id}`}
+              role="artisan"
+              user={user}
+              onOrderUpdated={() => fetchOrders()}
+              onClose={() => setQuoteOrder(null)}
+            />
           </div>
         </div>
       )}

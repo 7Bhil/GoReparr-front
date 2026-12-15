@@ -21,7 +21,8 @@ import {
   Clock,
   HelpCircle,
   User,
-  KeyRound
+  KeyRound,
+  Building2,
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -118,6 +119,7 @@ export default function AdminLayout() {
       badge: `${totalClientsCount}` 
     },
     { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers },
+    { path: '/go/b2b-contracts', label: 'Contrats B2B', icon: Building2 },
     { 
       path: '/go/payments', 
       label: 'Finances & Payouts', 

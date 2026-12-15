@@ -23,17 +23,20 @@ import {
   Lock,
   AlertCircle,
   Info,
-  ExternalLink
+  ExternalLink,
+  FileText,
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
 import { useAuth } from '@/context/AuthContext'
+import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
 
 export default function DashboardOrders() {
   const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('toutes')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [quoteOrder, setQuoteOrder] = useState(null)
   const [downloadToast, setDownloadToast] = useState(null)
   const [apiOrders, setApiOrders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -440,7 +443,16 @@ export default function DashboardOrders() {
               </div>
 
               {/* Actions & Rating Button */}
-              <div className="pt-1 flex items-center justify-end gap-2">
+              <div className="pt-1 flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuoteOrder(order)}
+                    className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors flex items-center gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Devis & Photos</span>
+                  </button>
+
                   {/* Bouton de règlement si non payé */}
                   {!order.isPaid && order.status !== 'annule' && (
                     <button
@@ -936,6 +948,25 @@ export default function DashboardOrders() {
                 <p className="text-xs text-slate-500">Mise à jour immédiate du statut de votre commande...</p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Devis complémentaires & Photos Avant/Après (#73) */}
+      {quoteOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQuoteOrder(null)}
+        >
+          <div className="max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderQuotePanel
+              orderId={quoteOrder.rawId}
+              orderRef={quoteOrder.id}
+              role="client"
+              user={user}
+              onOrderUpdated={() => fetchOrders()}
+              onClose={() => setQuoteOrder(null)}
+            />
           </div>
         </div>
       )}

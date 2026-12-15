@@ -28,7 +28,8 @@ import {
   Info,
   Compass,
   RotateCcw,
-  ExternalLink
+  ExternalLink,
+  Tag,
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
@@ -145,6 +146,10 @@ export default function DashboardOrder() {
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [promoCode, setPromoCode] = useState('')
+  const [promoApplying, setPromoApplying] = useState(false)
+  const [promoResult, setPromoResult] = useState(null)
+  const [promoError, setPromoError] = useState('')
 
   // Pre-fill user phone number if available
   useEffect(() => {
@@ -198,6 +203,46 @@ export default function DashboardOrder() {
 
   const getServicePrice = () => {
     return selectedService?.numericPrice || 2500
+  }
+
+  const getFinalOrderPrice = () => {
+    const base = getServicePrice()
+    if (promoResult && Number.isFinite(Number(promoResult.final_amount))) {
+      return Math.max(0, Number(promoResult.final_amount))
+    }
+    return base
+  }
+
+  const handleApplyPromoCode = async () => {
+    const code = promoCode.trim().toUpperCase()
+    if (!code) {
+      setPromoError('Saisissez un code promotionnel.')
+      return
+    }
+    setPromoApplying(true)
+    setPromoError('')
+    try {
+      const base = getServicePrice()
+      const res = await api.post('/promo-codes/validate', {
+        code,
+        amount: base,
+        domain: selectedDomain,
+      })
+      const payload = res?.data || res
+      const discountAmount = Number(payload?.discount_amount ?? 0)
+      const finalAmount = Number(payload?.final_amount ?? Math.max(0, base - discountAmount))
+      setPromoResult({
+        code: payload?.code || code,
+        discount_amount: discountAmount,
+        final_amount: finalAmount,
+        label: payload?.label || 'Remise appliquée',
+      })
+    } catch (err) {
+      setPromoResult(null)
+      setPromoError(err?.message || 'Code promo invalide ou expiré.')
+    } finally {
+      setPromoApplying(false)
+    }
   }
 
   const handlePhotoChange = (e) => {
@@ -320,7 +365,7 @@ export default function DashboardOrder() {
   const createdOrderRef = useRef('')
 
   const createOrderInDatabase = async () => {
-    const realAmount = getServicePrice()
+    const realAmount = getFinalOrderPrice()
     const serviceTitle = selectedService?.name || 'Prestation GoRéparr'
     const finalDescription = description.trim() || `Prestation demandée : ${serviceTitle} (${selectedService?.category})`
 
@@ -336,6 +381,7 @@ export default function DashboardOrder() {
       if (coords.lat) payload.append('latitude', coords.lat)
       if (coords.lng) payload.append('longitude', coords.lng)
       payload.append('price', realAmount)
+      if (promoResult?.code) payload.append('promo_code', promoResult.code)
       payload.append('urgency', urgency === 'urgente' ? 'Urgent' : 'Normal')
       payload.append('scheduled_date', date)
       payload.append('time_slot', timeSlot)
@@ -352,6 +398,7 @@ export default function DashboardOrder() {
         latitude: coords.lat,
         longitude: coords.lng,
         price: realAmount,
+        ...(promoResult?.code ? { promo_code: promoResult.code } : {}),
         urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
         scheduled_date: date,
         time_slot: timeSlot,
@@ -1064,10 +1111,45 @@ export default function DashboardOrder() {
               <span className="text-slate-500">Date & Créneau :</span>
               <span className="font-bold text-slate-900">{date} à {timeSlot}</span>
             </div>
+
+            {/* Code Promo / Parrainage (Calcul serveur #74) */}
+            {!selectedService?.is_quote_required && (
+              <div className="pt-3 border-t border-slate-200 space-y-2">
+                <label className="text-[11px] font-bold text-slate-600 uppercase flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-orange-500" />
+                  Code promo ou parrainage
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                    placeholder="Ex: BIENVENUE10"
+                    className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold uppercase focus:outline-none focus:border-orange-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyPromoCode}
+                    disabled={promoApplying || !promoCode.trim()}
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    {promoApplying ? 'Calcul...' : 'Appliquer'}
+                  </button>
+                </div>
+                {promoError && <p className="text-[11px] font-semibold text-red-600">{promoError}</p>}
+                {promoResult && (
+                  <div className="flex items-center justify-between text-xs text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                    <span>Code {promoResult.code} ({promoResult.label})</span>
+                    <span>-{Number(promoResult.discount_amount || 0).toLocaleString('fr-FR')} FCFA</span>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
               <span className="font-bold text-slate-700">Tarif de l'intervention :</span>
               <span className="font-black text-emerald-600 text-lg">
-                {selectedService?.is_quote_required ? 'Déterminé sur devis' : selectedService?.formattedPrice}
+                {selectedService?.is_quote_required ? 'Déterminé sur devis' : `${getFinalOrderPrice().toLocaleString('fr-FR')} FCFA`}
               </span>
             </div>
           </div>
@@ -1114,7 +1196,7 @@ export default function DashboardOrder() {
                   <span>
                     {selectedService?.is_quote_required 
                       ? "Confirmer la demande d'intervention (Sur devis)" 
-                      : `Confirmer la demande (${getServicePrice().toLocaleString('fr-FR')} FCFA)`}
+                      : `Confirmer la demande (${getFinalOrderPrice().toLocaleString('fr-FR')} FCFA)`}
                   </span>
                 </>
               )}

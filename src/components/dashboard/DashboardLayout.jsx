@@ -18,7 +18,8 @@ import {
   Clock, 
   HelpCircle,
   ChevronDown,
-  AlertTriangle
+  AlertTriangle,
+  Gift,
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -93,6 +94,7 @@ export default function DashboardLayout() {
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
     { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: null },
+    { path: '/dashboard/parrainage', icon: Gift, label: 'Parrainage', badge: 'Bonus' },
     { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan', badge: 'Pro' }
   ]
