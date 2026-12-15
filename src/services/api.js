@@ -56,8 +56,47 @@ function dispatchUnauthorized(endpoint) {
   }
 }
 
-async function request(endpoint, options = {}, retries = 2) {
+const DEFAULT_TIMEOUT_MS = 15000
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+function waitWithBackoff(attempt) {
+  const baseMs = Math.min(400 * (2 ** attempt), 4000)
+  const jitter = Math.floor(Math.random() * 150)
+  return new Promise((res) => setTimeout(res, baseMs + jitter))
+}
+
+async function fetchWithTimeout(url, config, timeoutMs = DEFAULT_TIMEOUT_MS) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, config)
+  }
+
+  const controller = new AbortController()
+  const externalSignal = config.signal
+  const onExternalAbort = () => controller.abort(externalSignal?.reason)
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason)
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+  }
+
+  const timer = setTimeout(() => controller.abort(new DOMException('Timeout', 'AbortError')), timeoutMs)
+  try {
+    return await fetch(url, { ...config, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort)
+    }
+  }
+}
+
+async function request(endpoint, options = {}, retries) {
   const method = String(options.method || 'GET').toUpperCase()
+  const effectiveRetries = retries ?? (IDEMPOTENT_METHODS.has(method) ? 2 : 0)
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const headers = { ...options.headers }
 
   if (!(options.body instanceof FormData)) {
@@ -76,25 +115,26 @@ async function request(endpoint, options = {}, retries = 2) {
     }
   }
 
+  const { timeoutMs: _ignoredTimeout, retries: _ignoredRetries, ...fetchOptions } = options
   const config = {
-    ...options,
+    ...fetchOptions,
     method,
     headers,
     credentials: 'include',
   }
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  for (let attempt = 0; attempt <= effectiveRetries; attempt++) {
     try {
-      const response = await fetch(`${BASE_URL}${endpoint}`, config)
+      const response = await fetchWithTimeout(`${BASE_URL}${endpoint}`, config, timeoutMs)
 
       // 401 Unauthorized: session expirée ou révoquée -> purge immédiate
       if (response.status === 401) {
         dispatchUnauthorized(endpoint)
       }
 
-      // Handle gateway timeouts (502/503/504) with automatic silent retry
-      if ([502, 503, 504].includes(response.status) && attempt < retries) {
-        await new Promise((res) => setTimeout(res, 2000))
+      // Retry uniquement sur requêtes idempotentes en cas d'indisponibilité passerelle
+      if ([502, 503, 504].includes(response.status) && IDEMPOTENT_METHODS.has(method) && attempt < effectiveRetries) {
+        await waitWithBackoff(attempt)
         continue
       }
 
@@ -121,14 +161,20 @@ async function request(endpoint, options = {}, retries = 2) {
 
       return data
     } catch (err) {
-      if (!err.status && attempt < retries) {
-        await new Promise((res) => setTimeout(res, 2000))
+      if (err?.name === 'AbortError' && options.signal?.aborted) {
+        throw err
+      }
+
+      if (!err.status && IDEMPOTENT_METHODS.has(method) && attempt < effectiveRetries) {
+        await waitWithBackoff(attempt)
         continue
       }
 
       if (!err.status) {
         err.isNetworkError = true
-        err.message = 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion internet.'
+        err.message = err?.name === 'AbortError'
+          ? 'Le serveur GoRéparr a mis trop de temps à répondre (délai dépassé).'
+          : 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion internet.'
       }
       throw err
     }

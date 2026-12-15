@@ -1,4 +1,20 @@
-const CACHE_NAME = 'goreparr-v1.0.2'
+const CACHE_NAME = 'goreparr-v1.0.3'
+const PRIVATE_ROUTE_PREFIXES = [
+  '/api/',
+  '/dashboard',
+  '/artisan-dashboard',
+  '/artisans',
+  '/go',
+  '/moderation',
+  '/service-client',
+  '/finance',
+  '/direction-financiere',
+  '/dev',
+  '/redaction',
+  '/notifications',
+  '/messages'
+]
+const CACHEABLE_EXTENSIONS = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ico|json)$/i
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +23,22 @@ const STATIC_ASSETS = [
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png'
 ]
+
+function isCacheablePublicRequest(requestUrl) {
+  try {
+    const parsed = new URL(requestUrl)
+    if (parsed.origin !== self.location.origin) {
+      return false
+    }
+    const pathname = parsed.pathname || '/'
+    if (PRIVATE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+      return false
+    }
+    return STATIC_ASSETS.includes(pathname) || CACHEABLE_EXTENSIONS.test(pathname) || pathname.startsWith('/assets/')
+  } catch {
+    return false
+  }
+}
 
 // Install Event
 self.addEventListener('install', (event) => {
@@ -43,16 +75,23 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // API Requests: Network only / direct fetch
-  if (event.request.url.includes('/api/v1/')) {
+  // API Requests & private portal routes: strictly Network only (never cache)
+  if (!isCacheablePublicRequest(event.request.url)) {
     return
   }
 
-  // Assets (JS/CSS chunks): Try network first, if fail try cache, do not block app
+  // Public static assets: Network first, cache only explicitly allowed public/static resources
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200) {
+        const cacheControl = (response.headers?.get('Cache-Control') || '').toLowerCase()
+        if (
+          response &&
+          response.status === 200 &&
+          response.type === 'basic' &&
+          !cacheControl.includes('no-store') &&
+          !cacheControl.includes('private')
+        ) {
           const responseClone = response.clone()
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseClone)
