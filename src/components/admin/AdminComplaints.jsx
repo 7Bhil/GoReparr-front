@@ -12,16 +12,22 @@ import {
   Send,
   Filter,
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  X,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
+import OrderChatPanel from '@/components/shared/OrderChatPanel'
 
 export default function AdminComplaints() {
+  const { user } = useAuth()
   const [complaints, setComplaints] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedTicket, setSelectedTicket] = useState(null)
+  const [chatTicket, setChatTicket] = useState(null)
+  const [unreadByOrder, setUnreadByOrder] = useState({})
   const [adminReply, setAdminReply] = useState('')
   const [replyStatus, setReplyStatus] = useState('resolue')
   const [submitting, setSubmitting] = useState(false)
@@ -238,13 +244,34 @@ export default function AdminComplaints() {
                       </td>
 
                       <td className="p-4 text-right">
-                        <button
-                          onClick={() => handleOpenReplyModal(ticket)}
-                          className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 ml-auto"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                          {ticket.admin_response ? 'Modifier réponse' : 'Répondre'}
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          {(ticket.order?.id || ticket.order_id) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ordId = ticket.order?.id || ticket.order_id
+                                setUnreadByOrder((prev) => ({ ...prev, [ordId]: 0 }))
+                                setChatTicket(ticket)
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5 text-orange-400" />
+                              <span>Chat Litige</span>
+                              {(unreadByOrder[ticket.order?.id || ticket.order_id] || 0) > 0 && (
+                                <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px]">
+                                  {unreadByOrder[ticket.order?.id || ticket.order_id]}
+                                </span>
+                              )}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleOpenReplyModal(ticket)}
+                            className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            {ticket.admin_response ? 'Modifier réponse' : 'Répondre'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -264,7 +291,9 @@ export default function AdminComplaints() {
                 <h2 className="text-lg font-black text-slate-900">Répondre à la Réclamation #{selectedTicket.id}</h2>
                 <p className="text-xs text-slate-500">Auteur : {selectedTicket.user?.name} ({selectedTicket.user?.email})</p>
               </div>
-              <button onClick={() => setSelectedTicket(null)} className="text-slate-400 hover:text-slate-600 font-bold text-sm">✕</button>
+              <button onClick={() => setSelectedTicket(null)} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg" aria-label="Fermer">
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="p-3 bg-slate-50 rounded-2xl space-y-1">
@@ -316,6 +345,27 @@ export default function AdminComplaints() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Chat Arbitrage Support / Litige */}
+      {chatTicket && (chatTicket.order?.id || chatTicket.order_id) && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setChatTicket(null)}
+        >
+          <div className="max-w-xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderChatPanel
+              orderId={chatTicket.order?.id || chatTicket.order_id}
+              orderRef={chatTicket.order?.order_ref || `GR-${chatTicket.order?.id || chatTicket.order_id}`}
+              currentUser={user}
+              title={`Arbitrage Support — Réclamation #${chatTicket.id}`}
+              onUnreadCountChange={(ordId, count) =>
+                setUnreadByOrder((prev) => ({ ...prev, [ordId]: count }))
+              }
+              onClose={() => setChatTicket(null)}
+            />
           </div>
         </div>
       )}
