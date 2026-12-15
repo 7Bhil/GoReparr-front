@@ -22,7 +22,6 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { getToken } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -45,7 +44,6 @@ export default function DashboardLayout() {
   }
 
   const userInitials = getInitials(userName)
-  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -62,9 +60,9 @@ export default function DashboardLayout() {
   }
 
   useEffect(() => {
-    if (!loading && (!token || !user)) {
+    if (!loading && !user) {
       navigate('/login', { replace: true })
-    } else if (token && user) {
+    } else if (user) {
       // Fetch Orders for in-progress count
       api.get('/orders')
         .then((data) => {
@@ -74,7 +72,7 @@ export default function DashboardLayout() {
         })
         .catch(() => {})
     }
-  }, [token, user, loading, navigate])
+  }, [user, loading, navigate])
 
   if (loading) {
     return (
@@ -82,7 +80,7 @@ export default function DashboardLayout() {
     )
   }
 
-  if (!token || !user) {
+  if (!user) {
     return null
   }
 

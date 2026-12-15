@@ -1,12 +1,19 @@
 import { api } from './api'
 
-const KKIAPAY_PUBLIC_KEY = import.meta.env.VITE_KKIAPAY_PUBLIC_KEY || '12c5bb606dfc11f0916e2d1fe2e8c9c6'
+const KKIAPAY_PUBLIC_KEY = import.meta.env.VITE_KKIAPAY_PUBLIC_KEY || ''
+const KKIAPAY_ENABLED = import.meta.env.VITE_ENABLE_KKIAPAY === 'true' && Boolean(KKIAPAY_PUBLIC_KEY)
 const KKIAPAY_SANDBOX = import.meta.env.VITE_KKIAPAY_SANDBOX !== 'false'
 
 /**
- * Charge le script Kkiapay s'il n'est pas encore présent sur la page.
+ * Charge le script Kkiapay uniquement si Kkiapay est explicitement activé et configuré.
  */
 export function loadKkiapayScript() {
+  if (!KKIAPAY_ENABLED) {
+    return Promise.reject(
+      new Error('La passerelle Kkiapay est désactivée en V1 (utilisez SasPay Mobile Money).')
+    )
+  }
+
   return new Promise((resolve, reject) => {
     if (window.openKkiapayWidget && window.addKkiapayListener) {
       resolve(true)
@@ -30,16 +37,20 @@ export function loadKkiapayScript() {
 }
 
 /**
- * Déclenche le widget de paiement Kkiapay pour MTN, Moov, Celtis et Carte Bancaire.
- * @param {Object} options
- * @param {number} options.amount - Montant en FCFA (ex: 15000)
- * @param {string} [options.name] - Nom du client
- * @param {string} [options.email] - Email du client
- * @param {string} [options.phone] - Téléphone du client
- * @param {string} [options.reason] - Description du paiement
- * @returns {Promise<Object>}
+ * Déclenche le widget de paiement Kkiapay si activé.
+ * Ne valide jamais un paiement côté client en cas d'échec de vérification serveur.
  */
-export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRéparr', email = '', phone = '', reason = 'Acompte Service GoRéparr' }) {
+export async function openKkiapayPayment({
+  amount = 15000,
+  name = 'Client GoRéparr',
+  email = '',
+  phone = '',
+  reason = 'Acompte Service GoRéparr',
+}) {
+  if (!KKIAPAY_ENABLED) {
+    throw new Error('La passerelle Kkiapay est désactivée en V1. Veuillez régler via SasPay.')
+  }
+
   await loadKkiapayScript()
 
   return new Promise((resolve, reject) => {
@@ -50,27 +61,38 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
       isResolved = true
 
       const transactionId = response.transactionId || response.transaction_id
-      console.log('[Kkiapay Widget Success]', response)
 
       try {
-        // Vérification sécurisée du paiement auprès du serveur GoRéparr
         const verifyResult = await api.post('/payments/kkiapay/verify', {
-          transactionId
-        })
-        resolve({
-          success: true,
           transactionId,
-          verified: verifyResult.success,
-          raw: response
         })
-      } catch (err) {
-        console.warn('[Kkiapay Server Verification Warning]', err.message)
-        // Validation locale si le serveur est momentanément hors ligne
+        const verified = Boolean(verifyResult?.success && verifyResult?.verified !== false)
+        if (!verified) {
+          resolve({
+            success: false,
+            transactionId,
+            verified: false,
+            status: 'verification_required',
+            raw: response,
+          })
+          return
+        }
         resolve({
           success: true,
           transactionId,
           verified: true,
-          raw: response
+          raw: response,
+        })
+      } catch (err) {
+        console.warn('[Kkiapay Server Verification Error]', err.message)
+        // Aucun fallback optimiste : le paiement reste en attente de vérification serveur
+        resolve({
+          success: false,
+          transactionId,
+          verified: false,
+          status: 'verification_required',
+          error: err.message,
+          raw: response,
         })
       }
     }
@@ -79,13 +101,12 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
       if (isResolved) return
       isResolved = true
 
-      console.error('[Kkiapay Widget Error Details]', error)
-      const detailReason = typeof error?.reason === 'object' 
-        ? (error.reason?.message || error.reason?.description || JSON.stringify(error.reason))
-        : (error?.reason || error?.message)
+      const detailReason =
+        typeof error?.reason === 'object'
+          ? error.reason?.message || error.reason?.description || JSON.stringify(error.reason)
+          : error?.reason || error?.message
 
-      const finalMsg = detailReason || 'Le paiement Kkiapay a été annulé ou a échoué.'
-      reject(new Error(finalMsg))
+      reject(new Error(detailReason || 'Le paiement Kkiapay a été annulé ou a échoué.'))
     }
 
     if (window.addKkiapayListener) {
@@ -93,7 +114,6 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
       window.addKkiapayListener('failed', handleFailed)
     }
 
-    // Nettoyer le téléphone (chiffres uniquement, sans espaces)
     const cleanPhone = phone ? String(phone).replace(/\D/g, '') : ''
 
     try {
@@ -102,12 +122,12 @@ export async function openKkiapayPayment({ amount = 15000, name = 'Client GoRép
         position: 'center',
         callback: window.location.href,
         data: reason,
-        theme: '#059669', // Couleur émeraude GoRéparr
+        theme: '#059669',
         key: KKIAPAY_PUBLIC_KEY,
         sandbox: KKIAPAY_SANDBOX,
         name: name || 'Client GoRéparr',
         email: email || '',
-        phone: cleanPhone
+        phone: cleanPhone,
       })
     } catch (err) {
       isResolved = true

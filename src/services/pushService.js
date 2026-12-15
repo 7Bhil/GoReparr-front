@@ -1,4 +1,4 @@
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 
 // Convertir la clé VAPID base64 en Uint8Array pour le navigateur
 function urlBase64ToUint8Array(base64String) {
@@ -12,13 +12,12 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray
 }
 
-export async function registerPushNotifications() {
+export async function registerPushNotifications(currentUser = null) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return { success: false, reason: 'unsupported' }
   }
 
-  const token = getToken()
-  if (!token) {
+  if (currentUser === false) {
     return { success: false, reason: 'unauthenticated' }
   }
 
@@ -100,7 +99,7 @@ export async function unregisterPushNotifications() {
   }
 }
 
-export async function syncPushSubscriptionIfGranted() {
+export async function syncPushSubscriptionIfGranted(currentUser = null) {
   if (
     typeof window === 'undefined' ||
     !('serviceWorker' in navigator) ||
@@ -110,12 +109,12 @@ export async function syncPushSubscriptionIfGranted() {
     return { success: false, reason: 'unsupported' }
   }
 
-  if (Notification.permission !== 'granted' || !getToken()) {
+  if (Notification.permission !== 'granted' || !currentUser) {
     return { success: false, reason: 'not_eligible' }
   }
 
   try {
-    return await registerPushNotifications()
+    return await registerPushNotifications(currentUser)
   } catch (err) {
     console.warn('[syncPushSubscriptionIfGranted error]', err)
     return { success: false, error: err.message }

@@ -38,56 +38,85 @@ export default function DevDashboard() {
   const [searchLog, setSearchLog] = useState('')
   const [autoRefresh, setAutoRefresh] = useState(false)
   const logsContainerRef = useRef(null)
+  const refreshInFlightRef = useRef(false)
 
   const showToast = (msg, type = 'success') => {
     setToastMessage({ text: msg, type })
     setTimeout(() => setToastMessage(null), 3500)
   }
 
-  const fetchHealth = async () => {
+  const fetchHealth = async (signal) => {
     setLoadingHealth(true)
     try {
-      const res = await api.get('/dev/health')
-      setHealth(res)
+      const res = await api.get('/dev/health', signal ? { signal } : {})
+      if (!signal?.aborted) {
+        setHealth(res)
+      }
     } catch (err) {
-      showToast(err.message || 'Erreur lors du bilan de santé', 'error')
+      if (err?.name !== 'AbortError') {
+        showToast(err.message || 'Erreur lors du bilan de santé', 'error')
+      }
     } finally {
-      setLoadingHealth(false)
+      if (!signal?.aborted) {
+        setLoadingHealth(false)
+      }
     }
   }
 
-  const fetchLogs = async (level = logFilter) => {
+  const fetchLogs = async (level = logFilter, signal) => {
     setLoadingLogs(true)
     try {
       const endpoint = level === 'ALL' ? '/dev/logs?limit=150' : `/dev/logs?limit=150&level=${level.toLowerCase()}`
-      const res = await api.get(endpoint)
-      setLogs(res?.logs || [])
+      const res = await api.get(endpoint, signal ? { signal } : {})
+      if (!signal?.aborted) {
+        setLogs(res?.logs || [])
+      }
     } catch (err) {
-      showToast(err.message || 'Impossible de charger les logs', 'error')
+      if (err?.name !== 'AbortError') {
+        showToast(err.message || 'Impossible de charger les logs', 'error')
+      }
     } finally {
-      setLoadingLogs(false)
+      if (!signal?.aborted) {
+        setLoadingLogs(false)
+      }
     }
   }
 
   useEffect(() => {
-    // Vérification d'accès : seulement le compte technique dev
-    if (user && user.email !== 'dev@goreparr.bj' && user.phone !== 'dev') {
+    const role = String(user?.role || '').toLowerCase()
+    const isTechnicalDev = role === 'dev' || role === 'admin' || user?.email === 'dev@goreparr.bj'
+    if (user && !isTechnicalDev) {
       navigate('/go')
       return
     }
 
-    fetchHealth()
-    fetchLogs('ALL')
+    const controller = new AbortController()
+    fetchHealth(controller.signal)
+    fetchLogs('ALL', controller.signal)
+    return () => controller.abort()
   }, [user])
 
-  // Polling automatique si activé
+  // Polling automatique sans chevauchement (verrou in-flight + AbortController)
   useEffect(() => {
     if (!autoRefresh) return
-    const interval = setInterval(() => {
-      fetchLogs(logFilter)
-      fetchHealth()
+    const controller = new AbortController()
+    const interval = setInterval(async () => {
+      if (refreshInFlightRef.current) return
+      refreshInFlightRef.current = true
+      try {
+        await Promise.all([
+          fetchLogs(logFilter, controller.signal),
+          fetchHealth(controller.signal),
+        ])
+      } finally {
+        refreshInFlightRef.current = false
+      }
     }, 5000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      controller.abort()
+      refreshInFlightRef.current = false
+    }
   }, [autoRefresh, logFilter])
 
   const handleClearCache = async () => {

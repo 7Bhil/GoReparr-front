@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -24,7 +24,6 @@ export default function ModerationLayout() {
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
-  const token = getToken()
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -34,7 +33,7 @@ export default function ModerationLayout() {
   useEffect(() => {
     let isMounted = true
     const isAllowed = user?.role === 'moderator' || user?.role === 'admin'
-    if (token && isAllowed) {
+    if (isAllowed) {
       api.get('/admin/stats')
         .then((res) => {
           if (!isMounted) return
@@ -43,7 +42,7 @@ export default function ModerationLayout() {
         .catch(() => {})
     }
     return () => { isMounted = false }
-  }, [token, user])
+  }, [user])
 
   const handleLogout = async () => {
     try {
@@ -58,11 +57,11 @@ export default function ModerationLayout() {
   useEffect(() => {
     if (!loading) {
       const isAllowed = user?.role === 'moderator' || user?.role === 'admin'
-      if (!token || !user || !isAllowed) {
+      if (!user || !isAllowed) {
         navigate('/login', { replace: true })
       }
     }
-  }, [token, user, loading, navigate])
+  }, [user, loading, navigate])
 
   if (loading) {
     return (
@@ -71,7 +70,7 @@ export default function ModerationLayout() {
   }
 
   const isAllowed = user?.role === 'moderator' || user?.role === 'admin'
-  if (!token || !user || !isAllowed) {
+  if (!user || !isAllowed) {
     return null
   }
 

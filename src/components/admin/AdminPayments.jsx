@@ -93,9 +93,10 @@ export default function AdminPayments() {
   const pendingPayoutAmount = stats?.payouts?.pending_amount || 0
   const pendingPayoutCount = stats?.payouts?.pending_count || 0
 
+  const serverRate = stats?.financials?.commission_rate ?? null
   const financialKPIs = [
     { label: 'Volume d\'affaires Brut (GMV)', value: `${Number(gmv).toLocaleString('fr-FR')} FCFA`, change: 'Cumul réel DB', isUp: true },
-    { label: 'Commission GoRéparr (15%)', value: `${Number(commission).toLocaleString('fr-FR')} FCFA`, change: 'Commissions nettes', isUp: true },
+    { label: serverRate !== null ? `Commission GoRéparr (${serverRate}%)` : 'Commissions GoRéparr', value: `${Number(commission).toLocaleString('fr-FR')} FCFA`, change: 'Commissions nettes serveur', isUp: true },
     { label: 'Cotisations Mensuelles Artisans', value: `${(simArtisans * fontConfig.monthlyArtisanSubscription).toLocaleString('fr-FR')} FCFA`, change: `${simArtisans} artisans simulés`, isUp: true },
     { label: 'Virements Mobile Money en attente', value: `${Number(pendingPayoutAmount).toLocaleString('fr-FR')} FCFA`, change: `${pendingPayoutCount} demande(s)`, isUp: false }
   ]
@@ -113,7 +114,7 @@ export default function AdminPayments() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Finances & Virements Mobile Money</h1>
-          <p className="text-xs text-slate-500 mt-1">Supervisez les encaissements, la commission de 15% et les retraits d'artisans via MTN & Moov.</p>
+          <p className="text-xs text-slate-500 mt-1">Supervisez les encaissements, les commissions dynamiques serveur et les retraits d&apos;artisans via MTN &amp; Moov.</p>
         </div>
       </div>
 
@@ -145,7 +146,7 @@ export default function AdminPayments() {
             </div>
           </div>
           <span className="px-3 py-1 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 text-xs font-mono font-bold">
-            Commission: 15%
+            Grille dynamique Haversine
           </span>
         </div>
 
@@ -155,9 +156,9 @@ export default function AdminPayments() {
             <div className="flex items-center gap-2 text-xs font-bold text-orange-400 uppercase tracking-wider">
               <Percent className="w-4 h-4" /> Commission sur Prestation
             </div>
-            <p className="text-2xl font-black text-white">15%</p>
+            <p className="text-2xl font-black text-white">12% / 10% / 8%</p>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Prélevés automatiquement sur chaque intervention validée. Sur 10.000 FCFA, <strong>1.500 FCFA</strong> reviennent à l'admin et <strong>8.500 FCFA</strong> à l'artisan.
+              Calculée dynamiquement côté serveur selon la distance (grille Haversine) et retournée dans chaque commande.
             </p>
           </div>
 
@@ -179,7 +180,7 @@ export default function AdminPayments() {
             <p className="text-3xl font-black text-emerald-400">{retentionCalc.totalPlatformRevenue.toLocaleString('fr-FR')} FCFA / mois</p>
             <div className="text-xs text-slate-300 space-y-1 pt-1 border-t border-slate-700">
               <div className="flex justify-between">
-                <span className="text-slate-400">Commissions (15%):</span>
+                <span className="text-slate-400">Commissions ({Math.round(fontConfig.commissionRate * 100)}% sim.):</span>
                 <span className="font-mono font-bold text-white">{retentionCalc.commissionsRevenue.toLocaleString('fr-FR')} F</span>
               </div>
             </div>
