@@ -66,14 +66,14 @@ const CATEGORIES = [
 
 export default function Hero() {
   const [selectedCategory, setSelectedCategory] = useState('batiment')
-  const [location, setLocation] = useState('Cotonou')
+  const [location, setLocation] = useState('Porto-Novo')
   const [isLocating, setIsLocating] = useState(false)
   const [locationHint, setLocationHint] = useState('')
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const dropdownRef = useRef(null)
   const navigate = useNavigate()
 
-  const QUICK_CITIES = ['Cotonou', 'Abomey-Calavi', 'Porto-Novo', 'Parakou']
+  const QUICK_CITIES = ['Porto-Novo', 'Cotonou', 'Abomey-Calavi', 'Parakou']
 
   const handleDetectCity = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -267,7 +267,7 @@ export default function Hero() {
                     setLocation(e.target.value)
                     setLocationHint('')
                   }}
-                  placeholder="Ville ou quartier (ex: Cotonou)..."
+                  placeholder="Ville ou quartier (ex: Porto-Novo)..."
                   aria-label="Votre quartier ou ville"
                   className="w-full min-w-0 bg-transparent text-[#0E2239] text-xs font-semibold placeholder-[#64768C] focus:outline-none"
                 />
