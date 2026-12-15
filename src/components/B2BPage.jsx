@@ -223,7 +223,7 @@ export default function B2BPage() {
 
       <Header />
 
-      <main className="flex-1 pt-20">
+      <main className="flex-1">
         {/* 1. Hero Section */}
         <section className="bg-[#0E3864] text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto text-center space-y-6">

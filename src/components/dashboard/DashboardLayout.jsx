@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '@/services/api'
+import { fetchInProgressOrdersCount } from '@/services/orders'
 import { 
   Wrench, 
   Home, 
@@ -18,11 +18,11 @@ import {
   Clock, 
   HelpCircle,
   ChevronDown,
-  AlertTriangle
+  AlertTriangle,
+  Receipt
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { getToken } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -30,7 +30,7 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
   const userName = user?.name || user?.full_name || [user?.first_name || user?.prenom, user?.last_name || user?.nom].filter(Boolean).join(' ') || 'Client GoRéparr'
   const userEmail = user?.email || user?.phone || 'client@goreparr.bj'
@@ -45,7 +45,6 @@ export default function DashboardLayout() {
   }
 
   const userInitials = getInitials(userName)
-  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -62,19 +61,25 @@ export default function DashboardLayout() {
   }
 
   useEffect(() => {
-    if (!loading && (!token || !user)) {
+    if (!loading && (!isAuthenticated || !user)) {
       navigate('/login', { replace: true })
-    } else if (token && user) {
-      // Fetch Orders for in-progress count
-      api.get('/orders')
-        .then((data) => {
-          const list = Array.isArray(data) ? data : (data?.orders || data?.data || [])
-          const inProgress = list.filter(o => o.status === 'en_cours' || o.status === 'en_route' || o.status === 'en_attente').length
-          setInProgressCount(inProgress)
-        })
-        .catch(() => {})
+      return
     }
-  }, [token, user, loading, navigate])
+    if (!isAuthenticated || !user) return
+
+    let isMounted = true
+    const controller = new AbortController()
+    fetchInProgressOrdersCount({ signal: controller.signal })
+      .then((count) => {
+        if (isMounted) setInProgressCount(count)
+      })
+      .catch(() => {})
+
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isAuthenticated, user?.id, loading, navigate])
 
   if (loading) {
     return (
@@ -82,13 +87,14 @@ export default function DashboardLayout() {
     )
   }
 
-  if (!token || !user) {
+  if (!isAuthenticated || !user) {
     return null
   }
 
   const navItems = [
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount}` : null },
+    { path: '/dashboard/invoices', icon: Receipt, label: 'Mes factures PDF', badge: 'PDF' },
     { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
@@ -364,8 +370,11 @@ export default function DashboardLayout() {
                     <Link to="/dashboard/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <User className="w-4 h-4 text-slate-400" /> Mon profil & réglages
                     </Link>
+                    <Link to="/dashboard/invoices" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <Receipt className="w-4 h-4 text-slate-400" /> Mes factures PDF
+                    </Link>
                     <Link to="/dashboard/orders" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <ShoppingBag className="w-4 h-4 text-slate-400" /> Mes factures & commandes
+                      <ShoppingBag className="w-4 h-4 text-slate-400" /> Mes commandes
                     </Link>
                     <Link to="/dashboard/support" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <HelpCircle className="w-4 h-4 text-slate-400" /> Support & Plaintes GoRéparr

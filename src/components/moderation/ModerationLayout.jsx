@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { api, getToken } from '@/services/api'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
+import { api } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -22,9 +23,9 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function ModerationLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
-  const token = getToken()
+  const isAllowed = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_MODERATION)
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -33,17 +34,20 @@ export default function ModerationLayout() {
 
   useEffect(() => {
     let isMounted = true
-    const isAllowed = user?.role === 'moderator' || user?.role === 'admin'
-    if (token && isAllowed) {
-      api.get('/admin/stats')
+    const controller = new AbortController()
+    if (isAllowed) {
+      api.get('/admin/stats', { signal: controller.signal })
         .then((res) => {
           if (!isMounted) return
           setStats(res?.data || res)
         })
         .catch(() => {})
     }
-    return () => { isMounted = false }
-  }, [token, user])
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isAllowed, user?.id])
 
   const handleLogout = async () => {
     try {
@@ -56,13 +60,10 @@ export default function ModerationLayout() {
   }
 
   useEffect(() => {
-    if (!loading) {
-      const isAllowed = user?.role === 'moderator' || user?.role === 'admin'
-      if (!token || !user || !isAllowed) {
-        navigate('/login', { replace: true })
-      }
+    if (!loading && !isAllowed) {
+      navigate('/login', { replace: true })
     }
-  }, [token, user, loading, navigate])
+  }, [isAllowed, loading, navigate])
 
   if (loading) {
     return (
@@ -70,8 +71,7 @@ export default function ModerationLayout() {
     )
   }
 
-  const isAllowed = user?.role === 'moderator' || user?.role === 'admin'
-  if (!token || !user || !isAllowed) {
+  if (!isAllowed) {
     return null
   }
 

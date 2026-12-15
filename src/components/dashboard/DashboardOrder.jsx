@@ -28,10 +28,16 @@ import {
   Info,
   Compass,
   RotateCcw,
-  ExternalLink
+  ExternalLink,
+  Ticket,
+  Download,
+  Gift
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush } from '@/services/saspay'
+import { sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
+import { fetchClientLoyalty, validateAndApplyVoucher, markVoucherUsedLocally } from '@/services/loyalty'
+import { downloadInvoicePdf } from '@/services/invoices'
+import { BENIN_TVA_RATE, buildInvoiceFromOrder, formatFcfa } from '@/utils/invoicePdf'
 import { useAuth } from '@/context/AuthContext'
 import { 
   DOMAINS_CONFIG, 
@@ -56,6 +62,7 @@ export default function DashboardOrder() {
   // Form states & query params
   const preselectedServiceParam = searchParams.get('service') || ''
   const preselectedArtisan = searchParams.get('artisan') || ''
+  const preselectedCoupon = searchParams.get('coupon') || ''
 
   // Step state: 1 (Prestation Selection & Urgency), 2 (Details & Location), 3 (Schedule & Preferences), 4 (Summary & Payment), 5 (Success)
   const [currentStep, setCurrentStep] = useState(1)
@@ -140,11 +147,35 @@ export default function DashboardOrder() {
   const [saspayCheckoutUrl, setSaspayCheckoutUrl] = useState('')
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
+  const [isVerifyingSasPay, setIsVerifyingSasPay] = useState(false)
+  const [showWaitEscape, setShowWaitEscape] = useState(false)
   
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Fidélité (10 commandes/mois -> bon de réduction) & Proforma avant paiement
+  const [loyaltyStatus, setLoyaltyStatus] = useState(null)
+  const [couponInput, setCouponInput] = useState(preselectedCoupon)
+  const [appliedVoucher, setAppliedVoucher] = useState(null)
+  const [couponError, setCouponError] = useState('')
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false)
+  const [isDownloadingProforma, setIsDownloadingProforma] = useState(false)
+
+  useEffect(() => {
+    let isMounted = true
+    const controller = new AbortController()
+    fetchClientLoyalty({ user, signal: controller.signal })
+      .then((status) => {
+        if (isMounted) setLoyaltyStatus(status)
+      })
+      .catch(() => {})
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [user])
 
   // Pre-fill user phone number if available
   useEffect(() => {
@@ -162,6 +193,17 @@ export default function DashboardOrder() {
     }
     return () => clearInterval(timer)
   }, [saspayStatusStep, saspayCountdown])
+
+  useEffect(() => {
+    if (!showSasPayModal || (saspayStatusStep !== 'waiting_pin' && !isVerifyingSasPay)) {
+      setShowWaitEscape(false)
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setShowWaitEscape(true)
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [showSasPayModal, saspayStatusStep, isVerifyingSasPay])
 
   // Fermeture du modal GPS avec la touche Échap
   useEffect(() => {
@@ -196,8 +238,73 @@ export default function DashboardOrder() {
     return matchDomain && matchCategory && matchSearch
   })
 
-  const getServicePrice = () => {
+  const getGrossServicePrice = () => {
     return selectedService?.numericPrice || 2500
+  }
+
+  const getDiscountAmount = () => {
+    if (selectedService?.is_quote_required || !appliedVoucher) return 0
+    return Math.min(getGrossServicePrice(), Math.max(0, Number(appliedVoucher.discountAmount) || 0))
+  }
+
+  const getServicePrice = () => {
+    const gross = getGrossServicePrice()
+    const discount = getDiscountAmount()
+    return Math.max(0, gross - discount)
+  }
+
+  const handleApplyVoucher = async (codeOverride = null) => {
+    const rawCode = typeof codeOverride === 'string' ? codeOverride : couponInput
+    setCouponError('')
+    setIsValidatingCoupon(true)
+    try {
+      const result = await validateAndApplyVoucher({
+        code: rawCode,
+        amountTtc: getGrossServicePrice(),
+        availableVouchers: loyaltyStatus?.activeVouchers || []
+      })
+      if (!result.valid) {
+        setAppliedVoucher(null)
+        setCouponError(result.error || 'Bon de réduction invalide.')
+      } else {
+        setCouponInput(result.code)
+        setAppliedVoucher(result)
+      }
+    } finally {
+      setIsValidatingCoupon(false)
+    }
+  }
+
+  const handleDownloadProforma = async () => {
+    setIsDownloadingProforma(true)
+    try {
+      const grossTtc = selectedService?.is_quote_required ? 0 : getGrossServicePrice()
+      const discountAmount = getDiscountAmount()
+      const netTtc = selectedService?.is_quote_required ? 0 : getServicePrice()
+      const proformaDoc = buildInvoiceFromOrder(
+        {
+          id: 'PROFORMA',
+          order_ref: createdOrderRef.current || `PRO-${date.replace(/-/g, '')}`,
+          documentType: 'proforma',
+          isPaid: false,
+          service_name: selectedService?.name || 'Prestation GoRéparr',
+          description:
+            description.trim() ||
+            `Demande d'intervention (${selectedService?.category || currentDomainObj?.name}) — ${date} (${timeSlot})`,
+          category: selectedService?.category || currentDomainObj?.name,
+          address: address.trim() || `${neighborhood}, ${city}`,
+          gross_ttc: grossTtc,
+          discount_amount: discountAmount,
+          coupon_code: appliedVoucher?.code || null,
+          total_ttc: netTtc,
+          created_at: new Date().toISOString()
+        },
+        user
+      )
+      await downloadInvoicePdf(proformaDoc, user)
+    } finally {
+      setIsDownloadingProforma(false)
+    }
   }
 
   const handlePhotoChange = (e) => {
@@ -336,6 +443,10 @@ export default function DashboardOrder() {
       if (coords.lat) payload.append('latitude', coords.lat)
       if (coords.lng) payload.append('longitude', coords.lng)
       payload.append('price', realAmount)
+      if (appliedVoucher?.code) {
+        payload.append('coupon_code', appliedVoucher.code)
+        payload.append('discount_amount', getDiscountAmount())
+      }
       payload.append('urgency', urgency === 'urgente' ? 'Urgent' : 'Normal')
       payload.append('scheduled_date', date)
       payload.append('time_slot', timeSlot)
@@ -352,6 +463,9 @@ export default function DashboardOrder() {
         latitude: coords.lat,
         longitude: coords.lng,
         price: realAmount,
+        ...(appliedVoucher?.code
+          ? { coupon_code: appliedVoucher.code, discount_amount: getDiscountAmount() }
+          : {}),
         urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
         scheduled_date: date,
         time_slot: timeSlot,
@@ -360,6 +474,9 @@ export default function DashboardOrder() {
     }
 
     const data = await api.post('/orders', payload)
+    if (appliedVoucher?.code) {
+      markVoucherUsedLocally(appliedVoucher.code, user?.id)
+    }
     const serverOrderRef = data.order?.order_ref || ''
     if (serverOrderRef) {
       createdOrderRef.current = serverOrderRef
@@ -406,7 +523,7 @@ export default function DashboardOrder() {
       })
 
       if (res.success) {
-        setSaspayTxRef(res.transactionId || res.slug || '')
+        setSaspayTxRef(res.slug || res.transactionId || '')
         setSaspayCheckoutUrl(res.checkoutUrl || '')
         setSaspayStatusStep('waiting_pin')
         setSaspayCountdown(45)
@@ -420,16 +537,45 @@ export default function DashboardOrder() {
   }
 
   const confirmSasPayFinalPayment = async () => {
-    setSaspayStatusStep('verified')
-    setTimeout(() => {
-      setShowSasPayModal(false)
-      if (createdOrderRef.current) {
-        setSubmittedOrderId(createdOrderRef.current)
-        setCurrentStep(5)
-      } else {
-        finalizeOrderSubmission()
+    if (!saspayTxRef) {
+      setSaspayApiError('Référence de transaction introuvable. Impossible de vérifier le paiement côté serveur.')
+      return
+    }
+
+    setIsVerifyingSasPay(true)
+    setSaspayApiError('')
+    try {
+      const verifyRes = await verifySasPayTransaction(saspayTxRef)
+      const normalizedStatus = String(verifyRes?.status || verifyRes?.payment_status || '').toLowerCase().trim()
+      const isConfirmedByServer =
+        verifyRes?.success === true &&
+        ['paid', 'success', 'succeeded', 'completed', 'verified'].includes(normalizedStatus)
+
+      if (!isConfirmedByServer) {
+        const isPending = ['pending', 'processing', 'initiated'].includes(normalizedStatus)
+        setSaspayApiError(
+          isPending
+            ? 'Votre paiement est toujours en cours de validation. Validez le code PIN sur votre téléphone si ce n’est pas encore fait, puis appuyez sur « Vérifier mon paiement ».'
+            : (verifyRes?.message || 'Votre paiement n’est pas encore confirmé. Si vous venez de valider sur votre téléphone, patientez un instant ou continuez sans attendre : vous recevrez une notification dès confirmation.')
+        )
+        return
       }
-    }, 1200)
+
+      setSaspayStatusStep('verified')
+      setTimeout(() => {
+        setShowSasPayModal(false)
+        if (createdOrderRef.current) {
+          setSubmittedOrderId(createdOrderRef.current)
+          setCurrentStep(5)
+        } else {
+          finalizeOrderSubmission()
+        }
+      }, 1200)
+    } catch {
+      setSaspayApiError('La vérification prend un peu plus de temps que prévu. Votre paiement reste en cours de traitement et vous recevrez une notification dès confirmation.')
+    } finally {
+      setIsVerifyingSasPay(false)
+    }
   }
 
   const finalizeOrderSubmission = async () => {
@@ -1061,25 +1207,175 @@ export default function DashboardOrder() {
               <span className="font-bold text-slate-900">{address}</span>
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-slate-500">Date & Créneau :</span>
+              <span className="text-slate-500">Date &amp; Créneau :</span>
               <span className="font-bold text-slate-900">{date} à {timeSlot}</span>
             </div>
-            <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
-              <span className="font-bold text-slate-700">Tarif de l'intervention :</span>
-              <span className="font-black text-emerald-600 text-lg">
-                {selectedService?.is_quote_required ? 'Déterminé sur devis' : selectedService?.formattedPrice}
-              </span>
-            </div>
+
+            {!selectedService?.is_quote_required && (() => {
+              const grossTtc = getGrossServicePrice()
+              const discountAmt = getDiscountAmount()
+              const netTtc = getServicePrice()
+              const netHt = Math.round(netTtc / (1 + BENIN_TVA_RATE))
+              const tvaAmt = Math.max(0, netTtc - netHt)
+              return (
+                <div className="pt-3 border-t border-slate-200 space-y-2 text-xs tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#0E3864]">
+                    <span>Proforma avant paiement</span>
+                    <button
+                      type="button"
+                      disabled={isDownloadingProforma}
+                      onClick={handleDownloadProforma}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#FD6D00] text-[#0E3864] hover:text-[#FD6D00] font-bold normal-case tracking-normal transition-colors disabled:opacity-50"
+                    >
+                      {isDownloadingProforma ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                      <span>Télécharger le Proforma PDF</span>
+                    </button>
+                  </div>
+                  {discountAmt > 0 && (
+                    <>
+                      <div className="flex justify-between text-slate-500">
+                        <span>Tarif initial (TTC) :</span>
+                        <span className="line-through">{formatFcfa(grossTtc)}</span>
+                      </div>
+                      <div className="flex justify-between text-emerald-700 font-bold">
+                        <span>Remise fidélité ({appliedVoucher?.code}) :</span>
+                        <span>- {formatFcfa(discountAmt)}</span>
+                      </div>
+                    </>
+                  )}
+                  <div className="flex justify-between text-slate-500">
+                    <span>Sous-total HT :</span>
+                    <span className="font-semibold text-slate-700">{formatFcfa(netHt)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-500">
+                    <span>TVA incluse (18% - DGI Bénin) :</span>
+                    <span className="font-semibold text-slate-700">{formatFcfa(tvaAmt)}</span>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-sm">
+                    <span className="font-bold text-slate-800">Net à payer (TTC) :</span>
+                    <span className="font-black text-emerald-600 text-lg">
+                      {formatFcfa(netTtc)}
+                    </span>
+                  </div>
+                </div>
+              )
+            })()}
+
+            {selectedService?.is_quote_required && (
+              <div className="pt-3 border-t border-slate-200 flex justify-between items-center text-sm">
+                <span className="font-bold text-slate-700">Tarif de l'intervention :</span>
+                <span className="font-black text-emerald-600 text-lg">Déterminé sur devis</span>
+              </div>
+            )}
           </div>
+
+          {/* Bon de réduction fidélité (10 commandes/mois -> -10%) */}
+          {!selectedService?.is_quote_required && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#F4F7FB] border border-[#DCE5EF] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Ticket className="w-4 h-4 text-[#FD6D00]" />
+                  <span className="text-xs font-extrabold text-[#0E3864]">
+                    Bon de réduction fidélité
+                  </span>
+                </div>
+                {loyaltyStatus && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4A5D75] tabular-nums">
+                    <Gift className="w-3.5 h-3.5 text-[#FD6D00]" />
+                    {loyaltyStatus.monthlyOrderCount}/{loyaltyStatus.targetPerMonth} cmd ce mois-ci
+                  </span>
+                )}
+              </div>
+
+              {loyaltyStatus?.activeVouchers?.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {loyaltyStatus.activeVouchers.map((v) => {
+                    const isApplied = appliedVoucher?.code === v.code
+                    return (
+                      <button
+                        key={v.code}
+                        type="button"
+                        onClick={() => handleApplyVoucher(v.code)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+                          isApplied
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-[#0E3864] border-[#C9D6E5] hover:border-[#FD6D00]'
+                        }`}
+                      >
+                        <Ticket className="w-3.5 h-3.5" />
+                        <span className="font-mono">{v.code}</span>
+                        <span>(-{v.discountPercent}%)</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase())
+                    setCouponError('')
+                  }}
+                  placeholder="Code bon fidélité (ex: FID-202612-01)"
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-bold text-[#0E3864] focus:outline-none focus:border-[#FD6D00]"
+                />
+                {appliedVoucher ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedVoucher(null)
+                      setCouponInput('')
+                      setCouponError('')
+                    }}
+                    className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition-colors"
+                  >
+                    Retirer
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isValidatingCoupon || !couponInput.trim()}
+                    onClick={() => handleApplyVoucher()}
+                    className="px-4 py-2 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-bold text-xs transition-colors disabled:opacity-50"
+                  >
+                    {isValidatingCoupon ? 'Vérification...' : 'Appliquer'}
+                  </button>
+                )}
+              </div>
+
+              {couponError && (
+                <p className="text-[11px] font-semibold text-red-600">{couponError}</p>
+              )}
+              {appliedVoucher && (
+                <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {appliedVoucher.label} appliqué : -{formatFcfa(getDiscountAmount())} sur cette commande.
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200 flex items-center gap-3 text-xs text-blue-900">
             <Info className="w-5 h-5 text-blue-600 shrink-0" />
             <div>
-              <span className="font-bold">{selectedService?.is_quote_required ? 'Tarification sur devis :' : 'Paiement sécurisé après prestation :'}</span>
+              <span className="font-bold">
+                {selectedService?.is_quote_required
+                  ? 'Tarification sur devis :'
+                  : 'Proforma avant paiement → Facture acquittée après règlement :'}
+              </span>
               <span className="text-blue-800 ml-1">
-                {selectedService?.is_quote_required 
+                {selectedService?.is_quote_required
                   ? "Aucun paiement immédiat. L'artisan établira un diagnostic ou un devis précis sur place avec vous avant le démarrage des travaux."
-                  : "L'artisan doit d'abord accepter votre mission. Vous réglerez via Mobile Money (SasPay) une fois les travaux terminés, ou vous pourrez anticiper le règlement dès validation de l'artisan."}
+                  : "Votre Proforma (facture de doit) est générée automatiquement dès la commande. Après confirmation de votre paiement, la Facture acquittée (facture d'avance avec filigrane GoRéparr) est débloquée dans Mes Factures. En cas d'annulation avant intervention, le montant peut être conservé en avoir client."}
               </span>
             </div>
           </div>
@@ -1356,13 +1652,41 @@ export default function DashboardOrder() {
                   )}
                 </div>
 
+                {saspayApiError && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-semibold text-left leading-relaxed">
+                    {saspayApiError}
+                  </div>
+                )}
+
+                {showWaitEscape && (
+                  <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl text-left text-xs text-blue-900 space-y-2">
+                    <p className="font-semibold leading-relaxed">
+                      La confirmation prend un peu plus de temps que prévu, veuillez nous excuser pour l&apos;attente. Vous pouvez quitter cet écran : vous recevrez une notification dès que votre paiement sera confirmé.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSasPayModal(false)
+                        if (createdOrderRef.current) {
+                          setSubmittedOrderId(createdOrderRef.current)
+                          setCurrentStep(5)
+                        }
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-bold text-xs transition-colors"
+                    >
+                      Continuer sans attendre (me notifier à réception)
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
+                  disabled={isVerifyingSasPay}
                   onClick={confirmSasPayFinalPayment}
-                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>J'ai tapé mon Code PIN et Validé la Transaction</span>
+                  {isVerifyingSasPay ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  <span>Vérifier mon paiement</span>
                 </button>
               </div>
             )}

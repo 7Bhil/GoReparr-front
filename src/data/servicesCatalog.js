@@ -51,16 +51,80 @@ export const DOMAINS_CONFIG = [
   }
 ]
 
-export const SERVICES_CATALOG = rawServices.map(s => {
-  const isQuote = Boolean(s.is_quote_required)
-  const numeric = isQuote ? 0 : Math.round(parseFloat(s.base_price) || 0)
-  return {
-    ...s,
-    is_quote_required: isQuote,
-    numericPrice: numeric,
-    formattedPrice: isQuote ? 'Sur devis' : numeric.toLocaleString('fr-FR') + ' FCFA'
+const DIAGNOSTIC_PATTERN = /diagnostic|recherche.*panne|r[eé]paration|sur mesure|reconditionnement/i
+
+export const PRICING_MODES = [
+  {
+    id: 'fixed',
+    label: 'Prix fixe',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    description: 'Tarif forfaitaire connu et garanti dès la commande.',
+  },
+  {
+    id: 'diagnostic',
+    label: 'Selon diagnostic',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    description: 'Prix de base indicatif : montant définitif confirmé après diagnostic sur place.',
+  },
+  {
+    id: 'quote',
+    label: 'Sur devis',
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+    description: 'Montant définitif établi sur devis validé par le client avant travaux.',
+  },
+]
+
+/**
+ * Normalise la tarification d'une prestation (prix fixe, selon diagnostic ou sur devis)
+ * afin d'éviter qu'un prix indicatif ne soit interprété comme un montant définitif.
+ */
+export function classifyServicePricing(service = {}) {
+  const isQuote = Boolean(service.is_quote_required)
+  const numeric = isQuote ? 0 : Math.round(parseFloat(service.base_price) || 0)
+
+  if (isQuote) {
+    return {
+      pricingType: 'quote',
+      pricingLabel: 'Sur devis',
+      pricingHint: 'Devis gratuit avant travaux — aucun paiement immédiat',
+      numericPrice: 0,
+      is_quote_required: true,
+      formattedPrice: 'Sur devis',
+    }
   }
-})
+
+  const rawType = String(service.pricing_type || '').toLowerCase()
+  const isDiagnostic =
+    rawType === 'diagnostic' ||
+    (rawType !== 'fixed' &&
+      (DIAGNOSTIC_PATTERN.test(service.name || '') ||
+        String(service.estimated_time || '').toLowerCase().includes('sur mesure')))
+
+  if (isDiagnostic) {
+    return {
+      pricingType: 'diagnostic',
+      pricingLabel: 'Selon diagnostic',
+      pricingHint: 'Tarif indicatif hors pièces — confirmé après diagnostic',
+      numericPrice: numeric,
+      is_quote_required: false,
+      formattedPrice: numeric > 0 ? `À partir de ${numeric.toLocaleString('fr-FR')} FCFA` : 'Selon diagnostic',
+    }
+  }
+
+  return {
+    pricingType: 'fixed',
+    pricingLabel: 'Prix fixe',
+    pricingHint: 'Tarif forfaitaire garanti à l’avance',
+    numericPrice: numeric,
+    is_quote_required: false,
+    formattedPrice: service.formatted_price || `${numeric.toLocaleString('fr-FR')} FCFA`,
+  }
+}
+
+export const SERVICES_CATALOG = rawServices.map((s) => ({
+  ...s,
+  ...classifyServicePricing(s),
+}))
 
 export const getServicesByDomain = (domainId) => {
   return SERVICES_CATALOG.filter(s => s.domain === domainId)

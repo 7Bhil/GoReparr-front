@@ -1,33 +1,37 @@
 import { useState, useEffect, useCallback } from 'react'
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 
 const READ_NOTIFS_PREFIX = 'goreparr_read_notifs'
 const CLEARED_NOTIFS_PREFIX = 'goreparr_cleared_notifs'
 const CACHE_TTL_MS = 15000
 const VISIBILITY_REFRESH_MS = 5 * 60 * 1000 // 5 minutes d'inactivité avant rafraîchissement au retour sur l'onglet
+const NOTIF_PAGE_LIMIT = 25
 
 let inflightFetch = null
 let lastFetchAt = 0
 let cachedUserId = null
 let cachedNotifs = null
+let activeSessionUserId = null
 
 function invalidateNotificationsCache() {
   lastFetchAt = 0
   cachedNotifs = null
 }
 
+export function resetNotificationsCacheForTests() {
+  inflightFetch = null
+  lastFetchAt = 0
+  cachedUserId = null
+  cachedNotifs = null
+  activeSessionUserId = null
+}
+
 function resolveUserSuffix(explicitUserId) {
   if (explicitUserId !== undefined && explicitUserId !== null) {
     return String(explicitUserId)
   }
-  try {
-    const cached = localStorage.getItem('goreparr_user')
-    const parsed = cached ? JSON.parse(cached) : null
-    return parsed?.id ? String(parsed.id) : 'guest'
-  } catch {
-    return 'guest'
-  }
+  return activeSessionUserId ? String(activeSessionUserId) : 'guest'
 }
 
 function getReadKey(userId) {
@@ -90,20 +94,26 @@ export function clearReadNotificationsHistory(userId) {
 }
 
 export function useDynamicNotifications() {
-  const { user } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loadingNotifs, setLoadingNotifs] = useState(true)
 
+  useEffect(() => {
+    activeSessionUserId = isAuthenticated && user?.id ? user.id : null
+  }, [isAuthenticated, user?.id])
+
   const fetchNotifications = useCallback(async (force = false) => {
-    const token = getToken()
-    if (!token || !user) {
+    if (!isAuthenticated || !user) {
+      activeSessionUserId = null
       invalidateNotificationsCache()
       setNotifications([])
       setUnreadCount(0)
       setLoadingNotifs(false)
       return
     }
+
+    activeSessionUserId = user.id ?? null
 
     if (!force && cachedNotifs && cachedUserId === user.id && (Date.now() - lastFetchAt < CACHE_TTL_MS)) {
       setNotifications(cachedNotifs)
@@ -117,8 +127,8 @@ export function useDynamicNotifications() {
         const activeUser = user
         cachedUserId = activeUser.id
         inflightFetch = (async () => {
-          const readIds = getReadNotificationIds(activeUser.id)
-          const clearedIds = getClearedNotificationIds(activeUser.id)
+          const readIdsSet = new Set(getReadNotificationIds(activeUser.id))
+          const clearedIdsSet = new Set(getClearedNotificationIds(activeUser.id))
           const newNotifs = []
 
           const getOrderLink = (role) => {
@@ -133,8 +143,19 @@ export function useDynamicNotifications() {
             return '/dashboard/support'
           }
 
-          // 1. Fetch User / Artisan / Admin Orders
-          const orderRes = await api.get('/orders').catch(() => null)
+          const complaintsEndpoint = ['admin', 'support'].includes(activeUser.role)
+            ? `/admin/complaints?per_page=${NOTIF_PAGE_LIMIT}`
+            : `/support/complaints?per_page=${NOTIF_PAGE_LIMIT}`
+
+          // 1 & 2. Requêtes parallèles paginées (évite les chargements complets non bornés)
+          const [orderRes, complaintRes, artisanRes] = await Promise.all([
+            api.get(`/orders?per_page=${NOTIF_PAGE_LIMIT}`).catch(() => null),
+            api.get(complaintsEndpoint).catch(() => null),
+            (activeUser.role === 'client' || activeUser.role === 'artisan')
+              ? api.get('/artisan/status').catch(() => null)
+              : Promise.resolve(null)
+          ])
+
           const orderList = Array.isArray(orderRes) ? orderRes : (orderRes?.orders || orderRes?.requests || orderRes?.data || [])
           
           orderList.forEach((order) => {
@@ -148,7 +169,7 @@ export function useDynamicNotifications() {
             const timeSlot = order.schedule?.time_slot || order.time_slot || ''
 
             // A notification is read if marked by generic ID or by state-specific signature
-            const isRead = readIds.includes(id) || readIds.includes(stateSignature) || readIds.includes(`ord-${order.id}`)
+            const isRead = readIdsSet.has(id) || readIdsSet.has(stateSignature) || readIdsSet.has(`ord-${order.id}`)
 
             newNotifs.push({
               id,
@@ -169,9 +190,6 @@ export function useDynamicNotifications() {
             })
           })
 
-          // 2. Fetch Support & Complaints
-          const complaintsEndpoint = ['admin', 'support'].includes(activeUser.role) ? '/admin/complaints' : '/support/complaints'
-          const complaintRes = await api.get(complaintsEndpoint).catch(() => null)
           const complaintList = Array.isArray(complaintRes) ? complaintRes : (complaintRes?.complaints || complaintRes?.data || [])
 
           complaintList.forEach((comp) => {
@@ -179,7 +197,7 @@ export function useDynamicNotifications() {
             const stateSignature = `complaint-${comp.id}-${comp.status}-${comp.admin_response ? 'replied' : 'pending'}`
             const hasAdminReply = Boolean(comp.admin_response)
             const rawDate = comp.responded_at || comp.updated_at || comp.created_at || new Date().toISOString()
-            const isRead = readIds.includes(id) || readIds.includes(stateSignature) || readIds.includes(`cmp-resp-${comp.id}`)
+            const isRead = readIdsSet.has(id) || readIdsSet.has(stateSignature) || readIdsSet.has(`cmp-resp-${comp.id}`)
 
             if (hasAdminReply) {
               newNotifs.push({
@@ -210,14 +228,13 @@ export function useDynamicNotifications() {
             }
           })
 
-          // 3. Fetch Artisan Verification Status (if artisan or client applying)
-          if (activeUser.role === 'client' || activeUser.role === 'artisan') {
-            const artisanRes = await api.get('/artisan/status').catch(() => null)
+          // 3. Process Artisan Verification Status (already fetched in parallel)
+          if (artisanRes) {
             const statusObj = artisanRes?.status || artisanRes
             if (statusObj?.verification_status) {
               const rawDate = statusObj.updated_at || new Date().toISOString()
               const stateSignature = `artisan-${statusObj.verification_status}`
-              const isRead = readIds.includes(stateSignature)
+              const isRead = readIdsSet.has(stateSignature)
 
               if (statusObj.verification_status === 'approved') {
                 const id = 'artisan-app'
@@ -270,7 +287,7 @@ export function useDynamicNotifications() {
           const visibleNotifs = []
           
           for (const n of newNotifs) {
-            if (clearedIds.includes(n.id) || clearedIds.includes(n.stateSignature) || clearedIds.includes(`ord-${n.id.replace('order-', '')}`)) {
+            if (clearedIdsSet.has(n.id) || clearedIdsSet.has(n.stateSignature) || clearedIdsSet.has(`ord-${n.id.replace('order-', '')}`)) {
               continue
             }
             if (!seenIds.has(n.id)) {
@@ -296,7 +313,7 @@ export function useDynamicNotifications() {
     } finally {
       setLoadingNotifs(false)
     }
-  }, [user])
+  }, [isAuthenticated, user])
 
   const markAllAsRead = useCallback(() => {
     const ids = notifications.flatMap(n => [n.id, n.stateSignature].filter(Boolean))
@@ -343,7 +360,16 @@ export function useDynamicNotifications() {
       }
     }
 
+    const handleSessionCleared = () => {
+      activeSessionUserId = null
+      invalidateNotificationsCache()
+      setNotifications([])
+      setUnreadCount(0)
+    }
+
     window.addEventListener('goreparr:notifs-updated', handleUpdateEvent)
+    window.addEventListener('goreparr:session-cleared', handleSessionCleared)
+    window.addEventListener('goreparr:unauthorized', handleSessionCleared)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange)
     }
@@ -353,6 +379,8 @@ export function useDynamicNotifications() {
 
     return () => {
       window.removeEventListener('goreparr:notifs-updated', handleUpdateEvent)
+      window.removeEventListener('goreparr:session-cleared', handleSessionCleared)
+      window.removeEventListener('goreparr:unauthorized', handleSessionCleared)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange)
       }

@@ -21,11 +21,13 @@ import {
   Clock,
   HelpCircle,
   User,
-  KeyRound
+  KeyRound,
+  Receipt
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { api, getToken } from '@/services/api'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
+import { api } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -33,9 +35,9 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function AdminLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
-  const token = getToken()
+  const isStaff = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_ADMIN)
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -44,22 +46,26 @@ export default function AdminLayout() {
 
   useEffect(() => {
     let isMounted = true
-    const isStaff = user?.role === 'admin' || user?.role === 'moderator'
-    if (token && isStaff) {
-      api.get('/admin/stats')
+    const controller = new AbortController()
+    if (isStaff) {
+      api.get('/admin/stats', { signal: controller.signal })
         .then((res) => {
           if (!isMounted) return
           setStats(res?.data || res)
         })
         .catch((err) => {
+          if (err?.isAborted) return
           console.warn('[AdminLayout] Failed to load admin stats for badges:', err.message)
           if (isMounted) {
             setStats(null)
           }
         })
     }
-    return () => { isMounted = false }
-  }, [token, user])
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isStaff, user?.id])
 
   const handleLogout = async () => {
     try {
@@ -72,13 +78,10 @@ export default function AdminLayout() {
   }
 
   useEffect(() => {
-    if (!loading) {
-      const isStaff = user?.role === 'admin' || user?.role === 'moderator'
-      if (!token || !user || !isStaff) {
-        navigate('/login', { replace: true })
-      }
+    if (!loading && !isStaff) {
+      navigate('/login', { replace: true })
     }
-  }, [token, user, loading, navigate])
+  }, [isStaff, loading, navigate])
 
   if (loading) {
     return (
@@ -86,8 +89,7 @@ export default function AdminLayout() {
     )
   }
 
-  const isStaff = user?.role === 'admin' || user?.role === 'moderator'
-  if (!token || !user || !isStaff) {
+  if (!isStaff) {
     return null
   }
 
@@ -118,6 +120,12 @@ export default function AdminLayout() {
       badge: `${totalClientsCount}` 
     },
     { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers },
+    {
+      path: '/go/transactions',
+      label: 'Suivi Transactions',
+      icon: Receipt,
+      badge: 'Audit'
+    },
     { 
       path: '/go/payments', 
       label: 'Finances & Payouts', 

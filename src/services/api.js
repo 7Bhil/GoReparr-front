@@ -1,37 +1,173 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001/api/v1'
+export const AUTH_MODE = (import.meta.env.VITE_AUTH_MODE || 'token').toLowerCase()
 
-export const getToken = () => localStorage.getItem('goreparr_token')
-export const setToken = (token) => localStorage.setItem('goreparr_token', token)
-export const removeToken = () => {
-  localStorage.removeItem('goreparr_token')
-  localStorage.removeItem('goreparr_user')
+export const DEFAULT_TIMEOUT_MS = 15000
+export const BASE_BACKOFF_MS = 500
+export const MAX_BACKOFF_MS = 8000
+
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const RETRYABLE_STATUS_CODES = new Set([408, 429, 502, 503, 504])
+
+export const isIdempotentMethod = (method = 'GET') =>
+  IDEMPOTENT_METHODS.has(String(method || 'GET').toUpperCase())
+
+export const getCsrfTokenFromCookie = () => {
+  if (typeof document === 'undefined' || !document.cookie) return null
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith('XSRF-TOKEN='))
+  if (!match) return null
+  try {
+    return decodeURIComponent(match.split('=').slice(1).join('='))
+  } catch {
+    return null
+  }
 }
 
-async function request(endpoint, options = {}, retries = 2) {
-  const token = getToken()
-  const headers = { ...options.headers }
+export const getToken = () => {
+  if (AUTH_MODE === 'cookie') return null
+  try {
+    return localStorage.getItem('goreparr_token')
+  } catch {
+    return null
+  }
+}
 
-  if (token) {
+export const setToken = (token) => {
+  if (AUTH_MODE === 'cookie' || !token) return
+  try {
+    localStorage.setItem('goreparr_token', token)
+  } catch {
+    // Ignorer si storage indisponible
+  }
+}
+
+export const removeToken = () => {
+  try {
+    localStorage.removeItem('goreparr_token')
+    // Nettoyage des anciennes clés locales (ne jamais utiliser comme source d'autorisation)
+    localStorage.removeItem('goreparr_user')
+    localStorage.removeItem('goreparr_admin_login_at')
+  } catch {
+    // Ignorer si storage indisponible
+  }
+}
+
+export function calculateBackoffDelay(attempt, retryAfterHeader = null, baseDelayMs = BASE_BACKOFF_MS) {
+  if (retryAfterHeader) {
+    const seconds = Number(retryAfterHeader)
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(seconds * 1000, MAX_BACKOFF_MS)
+    }
+  }
+  const exponential = baseDelayMs * Math.pow(2, attempt)
+  const jitter = Math.floor(Math.random() * Math.min(250, Math.max(1, baseDelayMs * 0.5)))
+  return Math.min(exponential + jitter, MAX_BACKOFF_MS)
+}
+
+function sleepWithAbort(delayMs, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const abortErr = new DOMException('La requête a été annulée.', 'AbortError')
+      abortErr.isAborted = true
+      reject(abortErr)
+      return
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer)
+      const abortErr = new DOMException('La requête a été annulée.', 'AbortError')
+      abortErr.isAborted = true
+      reject(abortErr)
+    }
+
+    const timer = setTimeout(() => {
+      if (signal) {
+        signal.removeEventListener('abort', onAbort)
+      }
+      resolve()
+    }, delayMs)
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true })
+    }
+  })
+}
+
+async function request(endpoint, options = {}, explicitRetries) {
+  const {
+    timeout = DEFAULT_TIMEOUT_MS,
+    retries: optionRetries,
+    retryDelayMs = BASE_BACKOFF_MS,
+    allowUnsafeRetry = false,
+    signal: callerSignal,
+    headers: optionHeaders = {},
+    ...fetchRest
+  } = options
+
+  const method = String(fetchRest.method || 'GET').toUpperCase()
+  const canRetry = isIdempotentMethod(method) || allowUnsafeRetry === true
+  const requestedRetries = explicitRetries ?? optionRetries ?? (isIdempotentMethod(method) ? 2 : 0)
+  const maxRetries = canRetry ? Math.max(0, Number(requestedRetries) || 0) : 0
+
+  const token = getToken()
+  const headers = { ...optionHeaders }
+
+  if (token && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  if (!(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json'
-    headers['Accept'] = 'application/json'
+  if (!(fetchRest.body instanceof FormData)) {
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    headers['Accept'] = headers['Accept'] || 'application/json'
   } else {
-    headers['Accept'] = 'application/json'
+    headers['Accept'] = headers['Accept'] || 'application/json'
   }
 
-  const config = {
-    ...options,
-    headers
+  const useCookieCredentials = AUTH_MODE === 'cookie' || fetchRest.credentials === 'include'
+  if (useCookieCredentials && MUTATING_METHODS.has(method)) {
+    const xsrfToken = getCsrfTokenFromCookie()
+    if (xsrfToken && !headers['X-XSRF-TOKEN']) {
+      headers['X-XSRF-TOKEN'] = xsrfToken
+    }
+    headers['X-Requested-With'] = headers['X-Requested-With'] || 'XMLHttpRequest'
   }
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (callerSignal?.aborted) {
+      const abortErr = new DOMException('La requête a été annulée.', 'AbortError')
+      abortErr.isAborted = true
+      throw abortErr
+    }
+
+    const controller = new AbortController()
+    let timedOut = false
+
+    const onCallerAbort = () => controller.abort()
+    if (callerSignal) {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true })
+    }
+
+    const timeoutId = timeout > 0
+      ? setTimeout(() => {
+          timedOut = true
+          controller.abort()
+        }, timeout)
+      : null
+
+    const config = {
+      ...fetchRest,
+      method,
+      headers,
+      signal: controller.signal,
+      ...(useCookieCredentials ? { credentials: 'include' } : {})
+    }
+
     try {
       const response = await fetch(`${BASE_URL}${endpoint}`, config)
 
-      // 401 Unauthorized: token expired or invalid -> clear session and dispatch global event
+      // 401 Unauthorized : session expirée ou révoquée -> purge immédiate
       if (response.status === 401) {
         removeToken()
         if (typeof window !== 'undefined') {
@@ -39,9 +175,11 @@ async function request(endpoint, options = {}, retries = 2) {
         }
       }
 
-      // Handle gateway timeouts (502/503/504) with automatic silent retry
-      if ([502, 503, 504].includes(response.status) && attempt < retries) {
-        await new Promise(res => setTimeout(res, 2000))
+      // Retry uniquement pour les opérations idempotentes sur statuts transitoires
+      if (RETRYABLE_STATUS_CODES.has(response.status) && canRetry && attempt < maxRetries) {
+        const retryAfter = response.headers?.get ? response.headers.get('Retry-After') : null
+        const delay = calculateBackoffDelay(attempt, retryAfter, retryDelayMs)
+        await sleepWithAbort(delay, callerSignal)
         continue
       }
 
@@ -68,9 +206,28 @@ async function request(endpoint, options = {}, retries = 2) {
 
       return data
     } catch (err) {
-      // Network failure retry
-      if (!err.status && attempt < retries) {
-        await new Promise(res => setTimeout(res, 2000))
+      // Annulation explicite par l'appelant (AbortController) : ne jamais relancer
+      if (callerSignal?.aborted || err?.isAborted) {
+        err.isAborted = true
+        throw err
+      }
+
+      if (timedOut) {
+        const timeoutErr = new Error('Le serveur GoRéparr met trop de temps à répondre (délai dépassé).')
+        timeoutErr.isTimeout = true
+        timeoutErr.isNetworkError = true
+        if (canRetry && attempt < maxRetries) {
+          const delay = calculateBackoffDelay(attempt, null, retryDelayMs)
+          await sleepWithAbort(delay, callerSignal)
+          continue
+        }
+        throw timeoutErr
+      }
+
+      // Erreur réseau transitoire : retry uniquement si opération idempotente
+      if (!err.status && canRetry && attempt < maxRetries) {
+        const delay = calculateBackoffDelay(attempt, null, retryDelayMs)
+        await sleepWithAbort(delay, callerSignal)
         continue
       }
 
@@ -79,32 +236,76 @@ async function request(endpoint, options = {}, retries = 2) {
         err.message = 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion internet.'
       }
       throw err
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId)
+      if (callerSignal) {
+        callerSignal.removeEventListener('abort', onCallerAbort)
+      }
     }
   }
 }
 
 export const api = {
   get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }, options.retries ?? 2),
-  getBlob: async (endpoint) => {
+  getBlob: async (endpoint, options = {}) => {
+    const { timeout = DEFAULT_TIMEOUT_MS, signal: callerSignal, headers: optionHeaders = {} } = options
     const token = getToken()
-    const headers = {}
-    if (token) {
+    const headers = { ...optionHeaders }
+    if (token && !headers['Authorization']) {
       headers['Authorization'] = `Bearer ${token}`
     }
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'GET',
-      headers
-    })
-    if (!response.ok) {
-      throw new Error(`Erreur ${response.status}: Impossible de récupérer le document sécurisé.`)
+
+    const controller = new AbortController()
+    const onCallerAbort = () => controller.abort()
+    if (callerSignal) {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true })
     }
-    return response.blob()
+    const timeoutId = timeout > 0 ? setTimeout(() => controller.abort(), timeout) : null
+
+    try {
+      const response = await fetch(`${BASE_URL}${endpoint}`, {
+        method: 'GET',
+        headers,
+        signal: controller.signal,
+        ...(AUTH_MODE === 'cookie' ? { credentials: 'include' } : {})
+      })
+
+      if (response.status === 401) {
+        removeToken()
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('goreparr:unauthorized', { detail: { endpoint } }))
+        }
+      }
+
+      if (!response.ok) {
+        throw new Error(`Erreur ${response.status}: Impossible de récupérer le document sécurisé.`)
+      }
+      return response.blob()
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId)
+      if (callerSignal) {
+        callerSignal.removeEventListener('abort', onCallerAbort)
+      }
+    }
   },
-  post: (endpoint, body, options = {}) => 
-    request(endpoint, { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
-  patch: (endpoint, body, options = {}) => 
-    request(endpoint, { ...options, method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
-  put: (endpoint, body, options = {}) => 
-    request(endpoint, { ...options, method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body) }, options.retries ?? 0),
-  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: 'DELETE' }, options.retries ?? 0)
+  post: (endpoint, body, options = {}) =>
+    request(
+      endpoint,
+      { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) },
+      options.retries ?? 0
+    ),
+  patch: (endpoint, body, options = {}) =>
+    request(
+      endpoint,
+      { ...options, method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body) },
+      options.retries ?? 0
+    ),
+  put: (endpoint, body, options = {}) =>
+    request(
+      endpoint,
+      { ...options, method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body) },
+      options.retries ?? 0
+    ),
+  delete: (endpoint, options = {}) =>
+    request(endpoint, { ...options, method: 'DELETE' }, options.retries ?? 0)
 }

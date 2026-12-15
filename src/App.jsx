@@ -7,8 +7,7 @@ import WhyUs from '@/components/WhyUs'
 import FAQSection from '@/components/FAQSection'
 import Footer from '@/components/Footer'
 import SEOHead from '@/components/ui/SEOHead'
-import Signup from '@/components/Signup'
-import Login from '@/components/Login'
+import AuthPortal from '@/components/AuthPortal'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 
 import { lazy, Suspense } from 'react'
@@ -31,6 +30,7 @@ const DashboardLayout = lazy(() => import('@/components/dashboard/DashboardLayou
 const DashboardHome = lazy(() => import('@/components/dashboard/DashboardHome'))
 const DashboardOrders = lazy(() => import('@/components/dashboard/DashboardOrders'))
 const DashboardOrder = lazy(() => import('@/components/dashboard/DashboardOrder'))
+const DashboardInvoices = lazy(() => import('@/components/dashboard/DashboardInvoices'))
 const DashboardProfile = lazy(() => import('@/components/dashboard/DashboardProfile'))
 const DashboardBecomeArtisan = lazy(() => import('@/components/dashboard/DashboardBecomeArtisan'))
 const ArtisanDirectory = lazy(() => import('@/components/dashboard/ArtisanDirectory'))
@@ -53,6 +53,7 @@ const AdminArtisans = lazy(() => import('@/components/admin/AdminArtisans'))
 const AdminUsers = lazy(() => import('@/components/admin/AdminUsers'))
 const AdminServices = lazy(() => import('@/components/admin/AdminServices'))
 const AdminPayments = lazy(() => import('@/components/admin/AdminPayments'))
+const AdminTransactions = lazy(() => import('@/components/admin/AdminTransactions'))
 const AdminSettings = lazy(() => import('@/components/admin/AdminSettings'))
 const AdminProfile = lazy(() => import('@/components/admin/AdminProfile'))
 
@@ -75,6 +76,8 @@ const FinanceTresorerie = lazy(() => import('@/components/finance/FinanceTresore
 const FinanceProfile = lazy(() => import('@/components/finance/FinanceProfile'))
 
 import { AuthProvider } from '@/context/AuthContext'
+import RouteGuard from '@/components/auth/RouteGuard'
+import { CAPABILITIES } from '@/auth/permissions'
 import OfflineBanner from '@/components/ui/OfflineBanner'
 import SplashScreen from '@/components/ui/SplashScreen'
 import BirthDateModal from '@/components/ui/BirthDateModal'
@@ -129,18 +132,35 @@ function App() {
             <Route path="/b2b" element={<Navigate to="/entreprises" replace />} />
             <Route path="/blog" element={<BlogListPage />} />
             <Route path="/blog/:slug" element={<BlogDetailPage />} />
-            <Route path="/redaction" element={<BlogEditorDashboard />} />
+            <Route
+              path="/redaction"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_EDITORIAL} loadingMessage="Vérification de l'espace rédaction...">
+                  <BlogEditorDashboard />
+                </RouteGuard>
+              }
+            />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
             <Route path="/tracking" element={<OrderTrackingPage />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/login" element={<Login />} />
+            <Route element={<AuthPortal />}>
+              <Route path="/signup" element={null} />
+              <Route path="/login" element={null} />
+            </Route>
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             
             {/* Client Space */}
-            <Route path="/dashboard" element={<DashboardLayout />}>
+            <Route
+              path="/dashboard"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Chargement de votre espace GoRéparr...">
+                  <DashboardLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<DashboardHome />} />
               <Route path="orders" element={<DashboardOrders />} />
+              <Route path="invoices" element={<DashboardInvoices />} />
               <Route path="directory" element={<ArtisanDirectory />} />
               <Route path="order" element={<DashboardOrder />} />
               <Route path="profile" element={<DashboardProfile />} />
@@ -150,7 +170,14 @@ function App() {
             </Route>
 
             {/* Artisan Pro Space */}
-            <Route path="/artisans" element={<ArtisanLayout />}>
+            <Route
+              path="/artisans"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Vérification de l'espace artisan...">
+                  <ArtisanLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<ArtisanHome />} />
               <Route path="requests" element={<ArtisanRequests />} />
               <Route path="earnings" element={<ArtisanEarnings />} />
@@ -159,7 +186,14 @@ function App() {
               <Route path="support" element={<DashboardSupport />} />
             </Route>
 
-            <Route path="/artisan-dashboard" element={<ArtisanLayout />}>
+            <Route
+              path="/artisan-dashboard"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Vérification de l'espace artisan...">
+                  <ArtisanLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<ArtisanHome />} />
               <Route path="requests" element={<ArtisanRequests />} />
               <Route path="earnings" element={<ArtisanEarnings />} />
@@ -169,7 +203,14 @@ function App() {
             </Route>
 
             {/* Admin Portal Space */}
-            <Route path="/go" element={<AdminLayout />}>
+            <Route
+              path="/go"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_ADMIN} loadingMessage="Vérification de la session administrateur...">
+                  <AdminLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<AdminHome />} />
               <Route path="orders" element={<AdminOrders />} />
               <Route path="commande" element={<Navigate to="/go/orders" replace />} />
@@ -177,6 +218,7 @@ function App() {
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
+              <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payments" element={<AdminPayments />} />
               <Route path="complaints" element={<AdminComplaints />} />
               <Route path="notifications" element={<DashboardNotifications />} />
@@ -185,7 +227,14 @@ function App() {
             </Route>
 
             {/* Moderation Portal Space */}
-            <Route path="/moderation" element={<ModerationLayout />}>
+            <Route
+              path="/moderation"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_MODERATION} loadingMessage="Vérification de la session modérateur...">
+                  <ModerationLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<ModerationHome />} />
               <Route path="orders" element={<AdminOrders />} />
               <Route path="artisans" element={<AdminArtisans />} />
@@ -194,7 +243,14 @@ function App() {
             </Route>
 
             {/* Service Client & SAV Portal Space */}
-            <Route path="/service-client" element={<SupportLayout />}>
+            <Route
+              path="/service-client"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_SUPPORT} loadingMessage="Vérification de la session Service Client...">
+                  <SupportLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<SupportHome />} />
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="complaints" element={<AdminComplaints />} />
@@ -203,22 +259,38 @@ function App() {
             </Route>
 
             {/* Finance & DAF Portal Space */}
-            <Route path="/finance" element={<FinanceLayout />}>
+            <Route
+              path="/finance"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_FINANCE} loadingMessage="Vérification de la session Direction Financière...">
+                  <FinanceLayout />
+                </RouteGuard>
+              }
+            >
               <Route index element={<FinanceHome />} />
               <Route path="syscohada" element={<FinanceSyscohada />} />
               <Route path="fiscalite" element={<FinanceFiscalite />} />
               <Route path="tresorerie" element={<FinanceTresorerie />} />
+              <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payouts" element={<AdminPayments />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="profile" element={<FinanceProfile />} />
             </Route>
 
-            {/* Direct aliases for /commande and /commandes */}
+            {/* Direct aliases for /commande, /commandes and /factures */}
             <Route path="/commande" element={<Navigate to="/dashboard/order" replace />} />
             <Route path="/commandes" element={<Navigate to="/dashboard/orders" replace />} />
+            <Route path="/factures" element={<Navigate to="/dashboard/invoices" replace />} />
 
-            {/* Developer Console Space */}
-            <Route path="/dev" element={<DevDashboard />} />
+            {/* Developer Console Space (UI guard uniquement — autorisation serveur requise sur /dev/*) */}
+            <Route
+              path="/dev"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_DEV} loadingMessage="Vérification des droits techniques...">
+                  <DevDashboard />
+                </RouteGuard>
+              }
+            />
 
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />
