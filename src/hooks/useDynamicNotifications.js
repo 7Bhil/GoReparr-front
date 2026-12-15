@@ -161,7 +161,7 @@ export function useDynamicNotifications() {
           })
 
           // 1. Fetch User / Artisan / Admin Orders
-          const orderRes = await api.get('/orders').catch(() => null)
+          const orderRes = await api.get('/orders?per_page=25').catch(() => null)
           const orderList = Array.isArray(orderRes) ? orderRes : (orderRes?.orders || orderRes?.requests || orderRes?.data || [])
           
           orderList.forEach((order) => {

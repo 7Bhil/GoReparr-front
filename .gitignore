@@ -27,3 +27,8 @@ dist-ssr
 *.sw?
 test-results/
 playwright-report/
+
+# Local design source packs (only web-optimized motif-*.webp are tracked)
+public/Pack de motifs*.zip
+public/motifs/motifs *.png
+

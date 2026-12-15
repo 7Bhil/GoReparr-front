@@ -52,7 +52,7 @@ export default function BlogListPage() {
 
       <Header />
 
-      <main className="flex-1 pt-20">
+      <main className="flex-1">
         <section className="bg-[#0E3864] text-white py-14 px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto text-center space-y-4">
             <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-orange-300">
@@ -109,39 +109,77 @@ export default function BlogListPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {posts.map((post) => (
-                <article key={post.id} className="bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow">
-                  <div className="p-6 space-y-3">
-                    <span className="inline-block px-2.5 py-1 rounded-lg bg-orange-50 text-[#FD6D00] text-[11px] font-bold uppercase tracking-wider">
-                      {post.category}
-                    </span>
-                    <h2 className="text-lg font-black font-heading text-[#0E3864] leading-snug">
-                      <Link to={`/blog/${post.slug}`} className="hover:text-[#FD6D00] transition-colors">
-                        {post.title}
+              {posts.map((post) => {
+                const coverUrl = post.cover_image || post.image_url || post.image || null
+                return (
+                  <article
+                    key={post.id}
+                    className="bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
+                  >
+                    <div>
+                      <Link
+                        to={`/blog/${post.slug}`}
+                        className="block relative aspect-[16/9] w-full bg-gradient-to-br from-[#0E3864] to-[#082544] overflow-hidden group"
+                      >
+                        {coverUrl ? (
+                          <img
+                            src={coverUrl}
+                            alt={post.title}
+                            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none'
+                            }}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white/90">
+                            <Newspaper className="w-8 h-8 text-[#FD6D00] mb-2" />
+                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-orange-300">
+                              GoRéparr Mag
+                            </span>
+                          </div>
+                        )}
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 text-[#FD6D00] text-[11px] font-bold uppercase tracking-wider shadow-xs">
+                          {post.category}
+                        </span>
                       </Link>
-                    </h2>
-                    {post.excerpt && (
-                      <p className="text-sm text-slate-600 font-sans line-clamp-3">{post.excerpt}</p>
-                    )}
-                  </div>
-                  <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />
-                        {post.published_at ? new Date(post.published_at).toLocaleDateString('fr-FR') : ''}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Eye className="w-3.5 h-3.5" />
-                        {post.views_count || 0}
-                      </span>
+
+                      <div className="p-6 space-y-2.5">
+                        <h2
+                          title={post.title}
+                          className="text-lg font-black font-heading text-[#0E3864] leading-snug line-clamp-2 break-words min-h-[3.25rem]"
+                        >
+                          <Link to={`/blog/${post.slug}`} className="hover:text-[#FD6D00] transition-colors">
+                            {post.title}
+                          </Link>
+                        </h2>
+                        <p className="text-sm text-slate-600 font-sans line-clamp-3 break-words min-h-[3.75rem]">
+                          {post.excerpt || 'Consultez cet article complet sur le blog GoRéparr.'}
+                        </p>
+                      </div>
                     </div>
-                    <Link to={`/blog/${post.slug}`} className="font-bold text-[#FD6D00] inline-flex items-center gap-1 hover:underline">
-                      <span>Lire</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </article>
-              ))}
+
+                    <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <div className="flex items-center gap-3">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5" />
+                          {post.published_at ? new Date(post.published_at).toLocaleDateString('fr-FR') : ''}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3.5 h-3.5" />
+                          {post.views_count || 0}
+                        </span>
+                      </div>
+                      <Link
+                        to={`/blog/${post.slug}`}
+                        className="px-3 py-1.5 rounded-xl bg-[#0E3864] hover:bg-[#FD6D00] text-white font-bold inline-flex items-center gap-1 transition-colors shrink-0"
+                      >
+                        <span>Lire l&apos;article</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           )}
         </section>

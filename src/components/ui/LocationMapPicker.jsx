@@ -40,6 +40,8 @@ export default function LocationMapPicker({ city, coords, onSelectCoords, onAddr
       link.id = cssId
       link.rel = 'stylesheet'
       link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
+      link.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='
+      link.crossOrigin = 'anonymous'
       document.head.appendChild(link)
     }
 
@@ -49,21 +51,26 @@ export default function LocationMapPicker({ city, coords, onSelectCoords, onAddr
       script = document.createElement('script')
       script.id = scriptId
       script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+      script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='
+      script.crossOrigin = 'anonymous'
+      script.referrerPolicy = 'strict-origin-when-cross-origin'
       script.async = true
       script.onload = () => setLeafletReady(true)
       document.body.appendChild(script)
     } else {
-      script.addEventListener('load', () => setLeafletReady(true))
+      script.addEventListener('load', () => setLeafletReady(true), { once: true })
     }
   }, [])
 
   // Reverse geocoding (récupérer le nom du quartier/rue quand l'utilisateur déplace le Pin)
   const fetchReverseAddress = async (lat, lng) => {
     setReverseLoading(true)
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 8000)
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-        { headers: { 'Accept-Language': 'fr' } }
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`,
+        { headers: { 'Accept-Language': 'fr' }, signal: controller.signal }
       )
       if (res.ok) {
         const data = await res.json()
@@ -83,6 +90,7 @@ export default function LocationMapPicker({ city, coords, onSelectCoords, onAddr
     } catch {
       // Silencieux si hors-ligne
     } finally {
+      clearTimeout(timer)
       setReverseLoading(false)
     }
   }

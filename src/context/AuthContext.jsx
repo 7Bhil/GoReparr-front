@@ -179,6 +179,7 @@ export function AuthProvider({ children }) {
         logout,
         refreshUser: fetchCurrentUser,
         isAuthenticated,
+        isSessionVerified: isAuthenticated,
         isAdmin: isAuthenticated && user?.role === 'admin',
         isModerator: isAuthenticated && user?.role === 'moderator',
         isSupport: isAuthenticated && user?.role === 'support',

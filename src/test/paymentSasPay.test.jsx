@@ -50,4 +50,12 @@ describe('Passerelle de Paiement SasPay Integration Unit Tests', () => {
     expect(res.reference).toBe('SAS-123456')
   })
 
+  it('ne retourne jamais un statut PAID si la vérification backend SasPay échoue (réseau/5xx)', async () => {
+    vi.spyOn(api, 'get').mockRejectedValueOnce(new Error('Network offline'))
+
+    const res = await verifySasPayTransaction('SAS-OFFLINE-1')
+    expect(res.success).toBe(false)
+    expect(res.status).not.toBe('PAID')
+  })
+
 })

@@ -1,50 +1,98 @@
-const CACHE_NAME = 'goreparr-v1.0.3'
+const CACHE_NAME = 'goreparr-static-v2'
+
+// Liste explicite et stricte des ressources publiques statiques pré-cachées
+const STATIC_ASSETS = [
+  '/index.html',
+  '/manifest.json',
+  '/favicon.svg',
+  '/favicon.ico',
+  '/favicon-32x32.png',
+  '/favicon.png',
+  '/apple-touch-icon.png',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
+  '/LOGO8.png',
+  '/logo9.png'
+]
+
+const STATIC_ASSETS_SET = new Set(STATIC_ASSETS)
+
+// Routes SPA privées : jamais mises en cache, jamais servies depuis un cache périmé/partagé
 const PRIVATE_ROUTE_PREFIXES = [
-  '/api/',
   '/dashboard',
-  '/artisan-dashboard',
   '/artisans',
+  '/artisan-dashboard',
   '/go',
   '/moderation',
   '/service-client',
   '/finance',
-  '/direction-financiere',
   '/dev',
   '/redaction',
-  '/notifications',
-  '/messages'
-]
-const CACHEABLE_EXTENSIONS = /\.(?:js|css|svg|png|jpe?g|webp|woff2?|ico|json)$/i
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/favicon.svg',
-  '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png'
+  '/commande',
+  '/commandes',
+  '/factures'
 ]
 
-function isCacheablePublicRequest(requestUrl) {
-  try {
-    const parsed = new URL(requestUrl)
-    if (parsed.origin !== self.location.origin) {
-      return false
-    }
-    const pathname = parsed.pathname || '/'
-    if (PRIVATE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-      return false
-    }
-    return STATIC_ASSETS.includes(pathname) || CACHEABLE_EXTENSIONS.test(pathname) || pathname.startsWith('/assets/')
-  } catch {
-    return false
-  }
+// Préfixes API & authentification : strictement réseau uniquement
+const BYPASS_PATH_PREFIXES = ['/api/', '/sanctum/', '/oauth/']
+
+// Préfixes d'assets statiques publics autorisés en cache runtime
+const CACHEABLE_ASSET_PREFIXES = ['/assets/', '/icons/', '/motifs/']
+const CACHEABLE_ASSET_EXTENSIONS = /\.(?:js|mjs|css|svg|png|jpe?g|webp|avif|ico|woff2?|ttf|json)$/i
+
+function isPrivateRoute(pathname) {
+  return PRIVATE_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
 }
 
-// Install Event
+function isBypassPath(pathname) {
+  return BYPASS_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
+
+function isCacheablePublicAsset(pathname) {
+  if (isPrivateRoute(pathname) || isBypassPath(pathname)) {
+    return false
+  }
+  if (STATIC_ASSETS_SET.has(pathname)) {
+    return pathname !== '/index.html'
+  }
+  return (
+    CACHEABLE_ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
+    CACHEABLE_ASSET_EXTENSIONS.test(pathname)
+  )
+}
+
+function isResponseCacheable(response) {
+  if (!response || response.status !== 200) return false
+  if (response.type && response.type !== 'basic') return false
+
+  const cacheControl = (response.headers?.get?.('cache-control') || '').toLowerCase()
+  if (
+    cacheControl.includes('no-store') ||
+    cacheControl.includes('private') ||
+    cacheControl.includes('no-cache')
+  ) {
+    return false
+  }
+
+  if (response.headers?.get?.('set-cookie')) {
+    return false
+  }
+
+  return true
+}
+
+function purgeAllCaches() {
+  return caches.keys().then((cacheNames) =>
+    Promise.all(cacheNames.map((name) => caches.delete(name)))
+  )
+}
+
+// Install Event : pré-cache uniquement la liste explicite des assets publics statiques
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[GoRéparr Service Worker] Caching app shell & static assets...')
       return cache.addAll(STATIC_ASSETS).catch((err) => {
         console.warn('[SW Install Warning]', err)
       })
@@ -52,63 +100,113 @@ self.addEventListener('install', (event) => {
   )
 })
 
-// Activate Event
+// Activate Event : purge tous les anciens caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cache) => {
           if (cache !== CACHE_NAME) {
-            console.log('[GoRéparr Service Worker] Purging old cache:', cache)
             return caches.delete(cache)
           }
+          return Promise.resolve(false)
         })
       )
     }).then(() => self.clients.claim())
   )
 })
 
-// Fetch Event - Network first with Cache fallback for navigation, Network only for API
+// Message Event : purge complète du cache après déconnexion ou expiration 401
+self.addEventListener('message', (event) => {
+  const msgType = event?.data?.type
+  if (msgType === 'GOREPARR_PURGE_CACHE' || msgType === 'GOREPARR_LOGOUT') {
+    event.waitUntil(
+      purgeAllCaches().then(() => {
+        if (event.ports && event.ports[0]) {
+          event.ports[0].postMessage({ purged: true })
+        }
+      })
+    )
+  }
+})
+
+// Fetch Event : stratégie restrictive par liste blanche uniquement
 self.addEventListener('fetch', (event) => {
-  // Skip non-GET requests or chrome-extension requests
-  if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) {
+  const { request } = event
+
+  // Ignorer les requêtes non-GET ou hors HTTP(S)
+  if (request.method !== 'GET' || !request.url.startsWith('http')) {
     return
   }
 
-  // API Requests & private portal routes: strictly Network only (never cache)
-  if (!isCacheablePublicRequest(event.request.url)) {
+  let url
+  try {
+    url = new URL(request.url)
+  } catch {
     return
   }
 
-  // Public static assets: Network first, cache only explicitly allowed public/static resources
+  // Ne jamais intercepter ni mettre en cache les requêtes cross-origin
+  if (url.origin !== self.location.origin) {
+    return
+  }
+
+  // Ne jamais intercepter ni mettre en cache les requêtes portant un en-tête Authorization
+  if (request.headers?.has?.('authorization')) {
+    return
+  }
+
+  // API / Sanctum / OAuth : réseau uniquement
+  if (isBypassPath(url.pathname)) {
+    return
+  }
+
+  // Routes SPA privées : réseau uniquement (aucune mise en cache ni fallback caché)
+  if (isPrivateRoute(url.pathname)) {
+    return
+  }
+
+  // Navigation HTML sur routes publiques uniquement : network-first avec fallback shell statique hors-ligne
+  const isNavigation =
+    request.mode === 'navigate' ||
+    (request.headers?.get?.('accept') || '').includes('text/html')
+
+  if (isNavigation) {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const fallback = await caches.match('/index.html')
+        if (fallback) return fallback
+        return new Response('Hors ligne', { status: 503, statusText: 'Service Unavailable' })
+      })
+    )
+    return
+  }
+
+  // Assets publics statiques explicitement autorisés uniquement
+  if (!isCacheablePublicAsset(url.pathname)) {
+    return
+  }
+
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then((response) => {
-        const cacheControl = (response.headers?.get('Cache-Control') || '').toLowerCase()
-        if (
-          response &&
-          response.status === 200 &&
-          response.type === 'basic' &&
-          !cacheControl.includes('no-store') &&
-          !cacheControl.includes('private')
-        ) {
+        if (isResponseCacheable(response)) {
           const responseClone = response.clone()
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone)
+            cache.put(request, responseClone)
           }).catch(() => {})
         }
         return response
       })
       .catch(async () => {
-        const cachedResponse = await caches.match(event.request)
+        const cachedResponse = await caches.match(request)
         if (cachedResponse) {
           return cachedResponse
         }
-        if (event.request.headers.get('accept')?.includes('text/html')) {
-          const fallback = await caches.match('/') || await caches.match('/index.html')
-          if (fallback) return fallback
-        }
-        return new Response('Network error occurred', { status: 503, statusText: 'Service Unavailable' })
+        return new Response('Resource unavailable offline', {
+          status: 503,
+          statusText: 'Service Unavailable'
+        })
       })
   )
 })
@@ -158,24 +256,9 @@ self.addEventListener('push', (event) => {
         for (const client of windowClients) {
           client.postMessage({ type: 'GOREPARR_PUSH_RECEIVED', payload: data })
         }
-      }),
-      Promise.resolve().then(() => {
-        if (typeof BroadcastChannel !== 'undefined') {
-          const ch = new BroadcastChannel('goreparr-notifications')
-          ch.postMessage({ type: 'GOREPARR_PUSH_RECEIVED', payload: data })
-          ch.close()
-        }
-      }).catch(() => {})
+      })
     ])
   )
-})
-
-self.addEventListener('message', (event) => {
-  if (event?.data?.type === 'GOREPARR_PURGE_CACHE') {
-    event.waitUntil(
-      caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n))))
-    )
-  }
 })
 
 // Notification Click Event (Ouvrir directement l'application sur l'espace cible)

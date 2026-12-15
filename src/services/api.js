@@ -58,11 +58,23 @@ function dispatchUnauthorized(endpoint) {
 
 const DEFAULT_TIMEOUT_MS = 15000
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+export const isIdempotentMethod = (method = 'GET') =>
+  IDEMPOTENT_METHODS.has(String(method).toUpperCase())
+
+export function calculateBackoffDelay(attempt = 0, retryAfterHeader = null, baseDelayMs = 400) {
+  if (retryAfterHeader !== null && retryAfterHeader !== undefined && retryAfterHeader !== '') {
+    const seconds = Number(retryAfterHeader)
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.round(seconds * 1000)
+    }
+  }
+  const exp = Math.min(baseDelayMs * (2 ** attempt), 10000)
+  const jitter = Math.floor(Math.random() * 150)
+  return exp + jitter
+}
 
 function waitWithBackoff(attempt) {
-  const baseMs = Math.min(400 * (2 ** attempt), 4000)
-  const jitter = Math.floor(Math.random() * 150)
-  return new Promise((res) => setTimeout(res, baseMs + jitter))
+  return new Promise((res) => setTimeout(res, calculateBackoffDelay(attempt)))
 }
 
 async function fetchWithTimeout(url, config, timeoutMs = DEFAULT_TIMEOUT_MS) {
@@ -96,7 +108,7 @@ async function fetchWithTimeout(url, config, timeoutMs = DEFAULT_TIMEOUT_MS) {
 async function request(endpoint, options = {}, retries) {
   const method = String(options.method || 'GET').toUpperCase()
   const effectiveRetries = retries ?? (IDEMPOTENT_METHODS.has(method) ? 2 : 0)
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const timeoutMs = options.timeoutMs ?? options.timeout ?? DEFAULT_TIMEOUT_MS
   const headers = { ...options.headers }
 
   if (!(options.body instanceof FormData)) {
@@ -171,10 +183,14 @@ async function request(endpoint, options = {}, retries) {
       }
 
       if (!err.status) {
-        err.isNetworkError = true
-        err.message = err?.name === 'AbortError'
+        const message = err?.name === 'AbortError'
           ? 'Le serveur GoRéparr a mis trop de temps à répondre (délai dépassé).'
           : 'Impossible de contacter le serveur GoRéparr. Veuillez vérifier votre connexion internet.'
+        const wrapped = new Error(message)
+        wrapped.name = err?.name || 'NetworkError'
+        wrapped.isNetworkError = true
+        wrapped.isTimeout = err?.name === 'AbortError'
+        throw wrapped
       }
       throw err
     }

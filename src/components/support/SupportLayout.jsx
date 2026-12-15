@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
 import { api } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
@@ -22,8 +23,9 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function SupportLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { notifications: dynamicNotifications, unreadCount } = useDynamicNotifications()
+  const isAllowed = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_SUPPORT)
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -32,25 +34,40 @@ export default function SupportLayout() {
 
   useEffect(() => {
     let isMounted = true
-    const isAllowed = user?.role === 'support' || user?.role === 'admin'
+    const controller = new AbortController()
     if (isAllowed) {
-      api.get('/admin/stats')
+      api.get('/admin/stats', { signal: controller.signal })
         .then((res) => {
           if (!isMounted) return
-          setStats(res?.data || res)
+          const payload = res?.data || res
+          setStats(payload)
+          if (typeof payload?.complaints?.pending === 'number') {
+            setPendingComplaintsCount(payload.complaints.pending)
+          }
         })
         .catch(() => {})
 
-      api.get('/admin/complaints')
+      api.get('/admin/complaints?status=en_attente,ouvert&per_page=1', { signal: controller.signal })
         .then((res) => {
           if (!isMounted) return
+          if (typeof res?.meta?.total === 'number') {
+            setPendingComplaintsCount(res.meta.total)
+            return
+          }
+          if (typeof res?.total === 'number') {
+            setPendingComplaintsCount(res.total)
+            return
+          }
           const list = Array.isArray(res) ? res : (res?.data || [])
           setPendingComplaintsCount(list.filter(c => c.status === 'en_attente' || c.status === 'ouvert').length)
         })
         .catch(() => {})
     }
-    return () => { isMounted = false }
-  }, [user])
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isAllowed, user?.id])
 
   const handleLogout = async () => {
     try {
@@ -63,13 +80,10 @@ export default function SupportLayout() {
   }
 
   useEffect(() => {
-    if (!loading) {
-      const isAllowed = user?.role === 'support' || user?.role === 'admin'
-      if (!user || !isAllowed) {
-        navigate('/login', { replace: true })
-      }
+    if (!loading && !isAllowed) {
+      navigate('/login', { replace: true })
     }
-  }, [user, loading, navigate])
+  }, [isAllowed, loading, navigate])
 
   if (loading) {
     return (
@@ -77,8 +91,7 @@ export default function SupportLayout() {
     )
   }
 
-  const isAllowed = user?.role === 'support' || user?.role === 'admin'
-  if (!user || !isAllowed) {
+  if (!isAllowed) {
     return null
   }
 

@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:load": "node scripts/load-test-endpoints.mjs",
     "test:e2e": "playwright test",
     "lint": "oxlint",
     "preview": "vite preview"

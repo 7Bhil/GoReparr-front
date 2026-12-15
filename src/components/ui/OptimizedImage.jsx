@@ -84,7 +84,7 @@ export default function OptimizedImage({
           onLoad={() => setIsLoaded(true)}
           onError={() => setHasError(true)}
           className={`
-            w-full h-full object-cover transition-opacity duration-700 ease-in-out
+            w-full h-full object-cover transition-opacity ${priority ? 'duration-200' : 'duration-500'} ease-out
             ${isLoaded ? 'opacity-100' : 'opacity-0'}
           `}
           {...props}
