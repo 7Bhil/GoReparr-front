@@ -1,86 +1,102 @@
-import { createContext, useContext, useState, useEffect } from 'react'
-import { api, setToken, getToken, removeToken } from '../services/api'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
+import { api, removeToken, fetchSanctumCsrfCookie, getBackendOrigin } from '../services/api'
 import { syncPushSubscriptionIfGranted } from '../services/pushService'
 
 const AuthContext = createContext(null)
 
+const ADMIN_SESSION_TTL_MS = 4 * 60 * 60 * 1000 // 4h max
+const ADMIN_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000 // 30 min sans activité
+const PRIVILEGED_ROLES = new Set(['admin', 'moderator', 'finance', 'support', 'dev', 'developer'])
+
+function isPrivilegedRole(user) {
+  return Boolean(user && PRIVILEGED_ROLES.has(String(user.role || '').toLowerCase()))
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const cached = localStorage.getItem('goreparr_user')
-      return cached ? JSON.parse(cached) : null
-    } catch {
-      return null
-    }
-  })
+  // Jamais initialisé depuis localStorage : la session est vérifiée via /auth/me (cookie HttpOnly Sanctum)
+  const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const userRef = useRef(null)
+  const loginStartedAtRef = useRef(0)
+  const lastActivityAtRef = useRef(Date.now())
 
-  const updateUserState = (userData) => {
-    setUser(userData)
-    if (userData) {
-      try {
-        localStorage.setItem('goreparr_user', JSON.stringify(userData))
-      } catch (e) {
-        console.warn('Unable to cache user in localStorage:', e)
-      }
-    } else {
+  const updateUserState = useCallback((userData) => {
+    const validUser =
+      userData && typeof userData === 'object' && (userData.id || userData.role || userData.email)
+        ? userData
+        : null
+    userRef.current = validUser
+    setUser(validUser)
+    if (validUser && isPrivilegedRole(validUser)) {
+      if (!loginStartedAtRef.current) loginStartedAtRef.current = Date.now()
+      lastActivityAtRef.current = Date.now()
+    } else if (!validUser) {
+      loginStartedAtRef.current = 0
+    }
+    try {
       localStorage.removeItem('goreparr_user')
+      localStorage.removeItem('goreparr_token')
+      localStorage.removeItem('goreparr_admin_login_at')
+    } catch {
+      // Ignorer
     }
-  }
+  }, [])
 
-  const fetchCurrentUser = async () => {
-    const token = getToken()
-    if (!token) {
-      updateUserState(null)
-      setLoading(false)
-      return
+  const logout = useCallback(async () => {
+    removeToken()
+    updateUserState(null)
+    try {
+      await fetchSanctumCsrfCookie().catch(() => {})
+      await api.post('/auth/logout')
+    } catch {
+      // Ignorer les erreurs réseau à la déconnexion
     }
+  }, [updateUserState])
 
+  const fetchCurrentUser = useCallback(async () => {
     try {
       const data = await api.get('/auth/me')
-      const currentUser = data?.user || data
-      updateUserState(currentUser)
-      syncPushSubscriptionIfGranted()
+      const currentUser = data?.user || data?.data?.user || (data?.id || data?.role ? data : null)
+      if (currentUser) {
+        updateUserState(currentUser)
+        syncPushSubscriptionIfGranted(currentUser)
+        return currentUser
+      }
+      updateUserState(null)
+      return null
     } catch (err) {
       console.warn('Session verification notice:', err.message)
-      // Only wipe session if server explicitly returned 401 (token invalid/expired)
       if (err.status === 401) {
         removeToken()
-        updateUserState(null)
       }
-      // If network error (Render sleep), keep cached user state so page doesn't crash or force-logout prematurely
+      updateUserState(null)
+      return null
     } finally {
       setLoading(false)
     }
-  }
+  }, [updateUserState])
 
   useEffect(() => {
     fetchCurrentUser()
 
-    // Vérification de l'expiration 4h pour la session administrateur
+    const bumpActivity = () => {
+      lastActivityAtRef.current = Date.now()
+    }
+
     const checkAdminSessionExpiry = () => {
-      try {
-        const storedUser = localStorage.getItem('goreparr_user')
-        const adminLoginTime = localStorage.getItem('goreparr_admin_login_at')
-        if (storedUser && adminLoginTime) {
-          const parsed = JSON.parse(storedUser)
-          if (parsed?.role === 'admin') {
-            const elapsedMs = Date.now() - Number(adminLoginTime)
-            const fourHoursMs = 4 * 60 * 60 * 1000 // 4 heures = 14 400 000 ms
-            if (elapsedMs >= fourHoursMs) {
-              console.warn('[Security] Session administrateur expirée après 4h. Déconnexion automatique.')
-              logout()
-            }
-          }
-        }
-      } catch (err) {
-        // En cas d'erreur de parsing, ignorer
+      const current = userRef.current
+      if (!current || !isPrivilegedRole(current)) return
+      const now = Date.now()
+      const maxExpired =
+        loginStartedAtRef.current > 0 && now - loginStartedAtRef.current >= ADMIN_SESSION_TTL_MS
+      const idleExpired = now - lastActivityAtRef.current >= ADMIN_INACTIVITY_TIMEOUT_MS
+      if (maxExpired || idleExpired) {
+        console.warn('[Security] Session administrateur expirée (inactivité ou TTL). Déconnexion automatique.')
+        logout()
       }
     }
 
-    // Vérifier immédiatement puis toutes les minutes
-    checkAdminSessionExpiry()
-    const expiryInterval = setInterval(checkAdminSessionExpiry, 60000)
+    const expiryInterval = setInterval(checkAdminSessionExpiry, 30000)
 
     const handleUnauthorized = () => {
       updateUserState(null)
@@ -88,79 +104,67 @@ export function AuthProvider({ children }) {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('goreparr:unauthorized', handleUnauthorized)
+      window.addEventListener('mousemove', bumpActivity, { passive: true })
+      window.addEventListener('keydown', bumpActivity, { passive: true })
+      window.addEventListener('click', bumpActivity, { passive: true })
+      window.addEventListener('touchstart', bumpActivity, { passive: true })
     }
 
     return () => {
       clearInterval(expiryInterval)
       if (typeof window !== 'undefined') {
         window.removeEventListener('goreparr:unauthorized', handleUnauthorized)
+        window.removeEventListener('mousemove', bumpActivity)
+        window.removeEventListener('keydown', bumpActivity)
+        window.removeEventListener('click', bumpActivity)
+        window.removeEventListener('touchstart', bumpActivity)
       }
     }
-  }, [])
+  }, [fetchCurrentUser, logout, updateUserState])
 
   const login = async (loginInput, password) => {
-    try {
-      const data = await api.post('/auth/login', {
-        login: loginInput,
-        password
-      })
-      const token = data.access_token || data.token
-      const currentUser = data.user || data
-      if (token) {
-        setToken(token)
-        updateUserState(currentUser)
-        syncPushSubscriptionIfGranted()
-        if (currentUser?.role === 'admin') {
-          localStorage.setItem('goreparr_admin_login_at', String(Date.now()))
-        } else {
-          localStorage.removeItem('goreparr_admin_login_at')
-        }
-      }
-      return data
-    } catch (err) {
-      throw err
+    await fetchSanctumCsrfCookie().catch(() => {})
+    const data = await api.post('/auth/login', {
+      login: loginInput,
+      password,
+    })
+    const currentUser = data?.user || data?.data?.user || (data?.id || data?.role ? data : null)
+    if (currentUser) {
+      loginStartedAtRef.current = Date.now()
+      lastActivityAtRef.current = Date.now()
+      updateUserState(currentUser)
+      syncPushSubscriptionIfGranted(currentUser)
     }
+    return data
   }
 
   const register = async (payload) => {
-    try {
-      const data = await api.post('/auth/register', payload)
-      const token = data.access_token || data.token
-      const currentUser = data.user || data
-      if (token) {
-        setToken(token)
-        updateUserState(currentUser)
-      }
-      return data
-    } catch (err) {
-      throw err
+    await fetchSanctumCsrfCookie().catch(() => {})
+    const data = await api.post('/auth/register', payload)
+    const currentUser = data?.user || data?.data?.user || (data?.id || data?.role ? data : null)
+    if (currentUser) {
+      loginStartedAtRef.current = Date.now()
+      lastActivityAtRef.current = Date.now()
+      updateUserState(currentUser)
+    }
+    return data
+  }
+
+  const startGoogleLogin = () => {
+    if (typeof window !== 'undefined') {
+      window.location.href = `${getBackendOrigin()}/api/v1/auth/google/redirect`
     }
   }
 
   const updateBirthDate = async (birthDate) => {
-    try {
-      const data = await api.put('/auth/birth-date', { birth_date: birthDate })
-      const currentUser = data?.user || data
-      updateUserState(currentUser)
-      return data
-    } catch (err) {
-      throw err
-    }
+    await fetchSanctumCsrfCookie().catch(() => {})
+    const data = await api.put('/auth/birth-date', { birth_date: birthDate })
+    const currentUser = data?.user || data?.data?.user || data
+    updateUserState(currentUser)
+    return data
   }
 
-  const logout = async () => {
-    // 1. Purge locale immédiate : l'interface réagit à la milliseconde sans attente
-    removeToken()
-    localStorage.removeItem('goreparr_admin_login_at')
-    updateUserState(null)
-
-    // 2. Notification au serveur en arrière-plan (sans bloquer l'utilisateur)
-    try {
-      await api.post('/auth/logout')
-    } catch (err) {
-      // Ignoré si le serveur met du temps ou si la connexion est lente
-    }
-  }
+  const isAuthenticated = Boolean(user)
 
   return (
     <AuthContext.Provider
@@ -169,18 +173,23 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        startGoogleLogin,
         updateBirthDate,
         updateUserState,
         logout,
         refreshUser: fetchCurrentUser,
-        isAuthenticated: !!user,
-        isAdmin: user?.role === 'admin',
-        isModerator: user?.role === 'moderator',
-        isSupport: user?.role === 'support',
-        isFinance: user?.role === 'finance',
-        isStaff: user?.role === 'admin' || user?.role === 'moderator' || user?.role === 'support' || user?.role === 'finance',
-        isArtisan: user?.role === 'artisan',
-        isClient: user?.role === 'client'
+        isAuthenticated,
+        isAdmin: isAuthenticated && user?.role === 'admin',
+        isModerator: isAuthenticated && user?.role === 'moderator',
+        isSupport: isAuthenticated && user?.role === 'support',
+        isFinance: isAuthenticated && user?.role === 'finance',
+        isBlogEditor: isAuthenticated && user?.role === 'blog_editor',
+        isDev: isAuthenticated && (user?.role === 'dev' || user?.role === 'developer'),
+        isStaff:
+          isAuthenticated &&
+          ['admin', 'moderator', 'support', 'finance'].includes(user?.role),
+        isArtisan: isAuthenticated && user?.role === 'artisan',
+        isClient: isAuthenticated && user?.role === 'client',
       }}
     >
       {children}

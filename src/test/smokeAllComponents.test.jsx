@@ -27,9 +27,11 @@ vi.mock('@/services/api', () => ({
     patch: vi.fn(() => Promise.resolve({ data: {} })),
     delete: vi.fn(() => Promise.resolve({ data: {} })),
   },
-  getToken: () => 'fake-token-pro',
+  getToken: () => null,
   setToken: vi.fn(),
   removeToken: vi.fn(),
+  fetchSanctumCsrfCookie: vi.fn(() => Promise.resolve(true)),
+  getBackendOrigin: () => 'http://localhost:8001',
 }))
 
 // Tous les composants de pages et d'espaces

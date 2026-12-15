@@ -20,6 +20,7 @@ const BlogListPage = lazy(() => import('@/components/BlogListPage'))
 const BlogDetailPage = lazy(() => import('@/components/BlogDetailPage'))
 const BlogEditorDashboard = lazy(() => import('@/components/blog/BlogEditorDashboard'))
 const ArtisanProfilePage = lazy(() => import('@/pages/ArtisanProfilePage'))
+const PublicArtisanDirectoryPage = lazy(() => import('@/pages/PublicArtisanDirectoryPage'))
 const OrderTrackingPage = lazy(() => import('@/pages/OrderTrackingPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
@@ -132,8 +133,11 @@ function App() {
             <Route path="/blog" element={<BlogListPage />} />
             <Route path="/blog/:slug" element={<BlogDetailPage />} />
             <Route path="/redaction" element={<BlogEditorDashboard />} />
+            <Route path="/annuaire" element={<PublicArtisanDirectoryPage />} />
+            <Route path="/artisans-annuaire" element={<Navigate to="/annuaire" replace />} />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
             <Route path="/tracking" element={<OrderTrackingPage />} />
+            <Route path="/tracking/:orderId" element={<OrderTrackingPage />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -211,8 +215,8 @@ function App() {
               <Route path="profile" element={<SupportProfile />} />
             </Route>
 
-            {/* Finance & DAF Portal Space */}
-            <Route path="/finance" element={<FinanceLayout />}>
+            {/* Direction Financière & DAF Portal Space (nouvelle route canonique + redirections /finance) */}
+            <Route path="/direction-financiere" element={<FinanceLayout />}>
               <Route index element={<FinanceHome />} />
               <Route path="syscohada" element={<FinanceSyscohada />} />
               <Route path="fiscalite" element={<FinanceFiscalite />} />
@@ -221,6 +225,13 @@ function App() {
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="profile" element={<FinanceProfile />} />
             </Route>
+            <Route path="/finance" element={<Navigate to="/direction-financiere" replace />} />
+            <Route path="/finance/syscohada" element={<Navigate to="/direction-financiere/syscohada" replace />} />
+            <Route path="/finance/fiscalite" element={<Navigate to="/direction-financiere/fiscalite" replace />} />
+            <Route path="/finance/tresorerie" element={<Navigate to="/direction-financiere/tresorerie" replace />} />
+            <Route path="/finance/payouts" element={<Navigate to="/direction-financiere/payouts" replace />} />
+            <Route path="/finance/notifications" element={<Navigate to="/direction-financiere/notifications" replace />} />
+            <Route path="/finance/profile" element={<Navigate to="/direction-financiere/profile" replace />} />
 
             {/* Direct aliases for /commande and /commandes */}
             <Route path="/commande" element={<Navigate to="/dashboard/order" replace />} />

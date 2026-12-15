@@ -28,8 +28,10 @@ export default function ArtisanEarnings() {
 
   const [stats, setStats] = useState({
     available_balance: 0,
+    pending_balance: 0,
     monthly_earnings: 0,
     total_withdrawn: 0,
+    commission_rate: null,
     transactions: []
   })
 
@@ -108,19 +110,19 @@ export default function ArtisanEarnings() {
       </div>
 
       {/* Wallet Summary Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         
-        {/* Main Solde Card */}
+        {/* Solde Disponible (Retirable) */}
         <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white p-6 rounded-3xl border border-slate-800 shadow-xl space-y-4 relative overflow-hidden">
           <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl"></div>
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Solde Retirable</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Solde Disponible</span>
             <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold border border-emerald-500/30">
-              Disponible
+              Retirable
             </span>
           </div>
           <div>
-            <p className="text-3xl font-black text-white">
+            <p className="text-3xl font-black text-white tabular-nums">
               {loading ? '...' : (stats.available_balance || 0).toLocaleString('fr-FR')} FCFA
             </p>
             <p className="text-xs text-slate-300 mt-1">Directement transférable sur votre numéro MoMo</p>
@@ -135,6 +137,22 @@ export default function ArtisanEarnings() {
           </div>
         </div>
 
+        {/* Solde En Attente de Validation */}
+        <div className="bg-white p-6 rounded-3xl border border-amber-200/90 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">En attente de validation</span>
+            <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold border border-amber-200 flex items-center gap-1">
+              <Clock className="w-3 h-3" /> En cours
+            </span>
+          </div>
+          <p className="text-3xl font-black text-slate-900 tabular-nums">
+            {loading ? '...' : Number(stats.pending_balance ?? stats.pending_amount ?? 0).toLocaleString('fr-FR')} FCFA
+          </p>
+          <p className="text-xs text-slate-500 font-medium leading-relaxed">
+            Montants bloqués jusqu&apos;à confirmation finale du client / règlement.
+          </p>
+        </div>
+
         {/* Gains du Mois */}
         <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
@@ -143,11 +161,16 @@ export default function ArtisanEarnings() {
               <TrendingUp className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-3xl font-black text-slate-900">
+          <p className="text-3xl font-black text-slate-900 tabular-nums">
             {loading ? '...' : (stats.monthly_earnings || 0).toLocaleString('fr-FR')} FCFA
           </p>
           <p className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> 100% des paiements sécurisés
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>
+              {stats.commission_rate !== undefined && stats.commission_rate !== null
+                ? `Taux de commission appliqué : ${stats.commission_rate}%`
+                : 'Montant net calculé par le serveur'}
+            </span>
           </p>
         </div>
 
@@ -159,10 +182,10 @@ export default function ArtisanEarnings() {
               <ArrowUpRight className="w-5 h-5" />
             </div>
           </div>
-          <p className="text-3xl font-black text-slate-900">
+          <p className="text-3xl font-black text-slate-900 tabular-nums">
             {loading ? '...' : (stats.total_withdrawn || 0).toLocaleString('fr-FR')} FCFA
           </p>
-          <p className="text-xs text-slate-500 font-medium">MTN MoMo & Moov Money</p>
+          <p className="text-xs text-slate-500 font-medium">MTN MoMo &amp; Moov Money</p>
         </div>
 
       </div>

@@ -25,11 +25,22 @@ import {
   Info,
   ExternalLink,
   FileText,
+  Wifi,
+  RefreshCw,
+  Navigation,
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { sendSasPayUSSDPush } from '@/services/saspay'
 import { useAuth } from '@/context/AuthContext'
 import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
+import { subscribeOrderRealtime } from '@/services/realtime'
+import OrderChatPanel, { computeUnreadMessagesCount } from '@/components/shared/OrderChatPanel'
+import {
+  buildOrderTimelineSteps,
+  canClientCloseOrder,
+  getOrderStatusMeta,
+  normalizeOrderStatus,
+} from '@/utils/orderLifecycle'
 
 export default function DashboardOrders() {
   const { user } = useAuth()
@@ -40,6 +51,10 @@ export default function DashboardOrders() {
   const [downloadToast, setDownloadToast] = useState(null)
   const [apiOrders, setApiOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [realtimeMode, setRealtimeMode] = useState('polling_fallback')
+  const [chatOrder, setChatOrder] = useState(null)
+  const [unreadByOrder, setUnreadByOrder] = useState({})
+  const [closingOrderId, setClosingOrderId] = useState(null)
 
   // Review Modal state
   const [reviewOrder, setReviewOrder] = useState(null)
@@ -75,63 +90,167 @@ export default function DashboardOrders() {
     return () => clearInterval(timer)
   }, [saspayStatusStep, saspayCountdown])
 
-  const fetchOrders = async () => {
-    setLoading(true)
+  const formatOrderRecord = (o) => {
+    const rawStatus = o.status || 'en_attente'
+    const lifecycleStatus = normalizeOrderStatus(rawStatus)
+    const statusMeta = getOrderStatusMeta(rawStatus)
+    const isPaid = !!(o.paid_at || o.payment_ref)
+    const numPrice = Number(o.financials?.price || o.price || 0)
+
+    const bucketStatus =
+      lifecycleStatus === 'terminee' || lifecycleStatus === 'cloturee'
+        ? 'termine'
+        : lifecycleStatus === 'annulee'
+          ? 'annule'
+          : ['assigne', 'en_route', 'sur_place'].includes(lifecycleStatus)
+            ? 'en_cours'
+            : 'en_attente'
+
+    return {
+      rawId: o.id,
+      id: o.order_ref || `GR-${o.id}`,
+      service: o.service_name || o.domain || 'Dépannage',
+      description: o.description || 'Intervention à domicile',
+      photoUrl: o.photo_url || null,
+      category: o.domain || 'Général',
+      date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
+      timeSlot: o.time_slot || 'Immédiat',
+      rawStatus,
+      lifecycleStatus,
+      status: bucketStatus,
+      statusLabel: statusMeta.label,
+      statusBadgeClass: statusMeta.badgeClass,
+      numericPrice: numPrice,
+      price: numPrice > 0 ? `${numPrice.toLocaleString('fr-FR')} FCFA` : 'Sur devis',
+      isPaid,
+      paidAt: o.paid_at,
+      address: o.location?.full_address || `${o.location?.neighborhood || o.neighborhood || ''}, ${o.location?.city || o.city || 'Bénin'}`,
+      artisan: o.artisan ? {
+        id: o.artisan.id,
+        name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
+        specialty: o.artisan.trade || 'Spécialiste Certifié',
+        phone: o.artisan.whatsapp_number || '+229 01 46 04 64 06',
+        rating: o.artisan.rating || 5.0,
+        avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
+      } : null,
+      review: o.review || null,
+      unreadMessagesCount: Array.isArray(o.messages)
+        ? computeUnreadMessagesCount(o.id, o.messages, user?.id)
+        : Number(o.unread_messages_count || 0),
+      timeline: buildOrderTimelineSteps(rawStatus).map((step) => ({
+        title: step.label,
+        date: step.active ? 'En cours' : step.done ? 'Validé' : 'À venir',
+        done: step.done,
+      })),
+    }
+  }
+
+  const fetchOrders = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     try {
       const data = await api.get('/orders')
       const rawList = Array.isArray(data) ? data : (data?.orders || data?.data || [])
       if (rawList) {
-        const formatted = rawList.map(o => {
-          const rawStatus = o.status || 'en_attente'
-          const isPaid = !!(o.paid_at || o.payment_ref)
-          const numPrice = Number(o.financials?.price || o.price || 0)
-
-          return {
-            rawId: o.id,
-            id: o.order_ref || `GR-${o.id}`,
-            service: o.service_name || o.domain || 'Dépannage',
-            description: o.description || 'Intervention à domicile',
-            photoUrl: o.photo_url || null,
-            category: o.domain || 'Général',
-            date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
-            timeSlot: o.time_slot || 'Immédiat',
-            rawStatus: rawStatus,
-            status: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'termine' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'annule' : (rawStatus === 'en_cours') ? 'en_cours' : 'en_attente',
-            statusLabel: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : (rawStatus === 'en_route') ? 'En route' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'Annulée' : 'En attente d\'artisan',
-            numericPrice: numPrice,
-            price: numPrice > 0 ? `${numPrice.toLocaleString('fr-FR')} FCFA` : 'Sur devis',
-            isPaid: isPaid,
-            paidAt: o.paid_at,
-            address: o.location?.full_address || `${o.location?.neighborhood || o.neighborhood || ''}, ${o.location?.city || o.city || 'Bénin'}`,
-            artisan: o.artisan ? {
-              id: o.artisan.id,
-              name: o.artisan.workshop_name || o.artisan.user?.name || 'Artisan Qualifié',
-              specialty: o.artisan.trade || 'Spécialiste Certifié',
-              phone: o.artisan.whatsapp_number || '+229 01 46 04 64 06',
-              rating: o.artisan.rating || 5.0,
-              avatar: (o.artisan.workshop_name || o.artisan.user?.name || 'Artisan').substring(0, 2).toUpperCase()
-            } : null,
-            review: o.review || null,
-            timeline: [
-              { title: 'Commande enregistrée', date: o.created_at ? new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Récemment', done: true },
-              { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || o.artisan.user?.name || 'Artisan'})` : 'En attente d\'un artisan', date: o.artisan ? 'Assigné' : 'En recherche', done: !!o.artisan },
-              { title: 'Intervention', date: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : 'À venir', done: rawStatus === 'terminee' || rawStatus === 'termine' },
-              { title: 'Paiement', date: isPaid ? 'Réglé' : 'À régler', done: isPaid }
-            ]
-          }
-        })
+        const formatted = rawList.map(formatOrderRecord)
         setApiOrders(formatted)
+        setUnreadByOrder((prev) => {
+          const next = { ...prev }
+          for (const ord of formatted) {
+            if (ord.unreadMessagesCount > 0 && next[ord.rawId] === undefined) {
+              next[ord.rawId] = ord.unreadMessagesCount
+            }
+          }
+          return next
+        })
+        setSelectedOrder((prev) => {
+          if (!prev) return prev
+          const refreshed = formatted.find((item) => item.rawId === prev.rawId)
+          return refreshed || prev
+        })
       }
     } catch (err) {
-      console.warn('[DashboardOrders] Remote orders notice:', err.message)
+      if (!silent) {
+        console.warn('[DashboardOrders] Remote orders notice:', err.message)
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => {
     fetchOrders()
   }, [])
+
+  // Temps réel Echo / Reverb + fallback polling sur les commandes actives
+  const activeOrderIdsKey = apiOrders
+    .filter((o) => !['cloturee', 'annulee'].includes(o.lifecycleStatus))
+    .map((o) => o.rawId)
+    .join(',')
+
+  useEffect(() => {
+    const ids = activeOrderIdsKey ? activeOrderIdsKey.split(',').filter(Boolean) : []
+    if (ids.length === 0) return
+
+    const unsubscribers = ids.map((ordId, idx) =>
+      subscribeOrderRealtime(ordId, {
+        fallbackIntervalMs: 8000,
+        onModeChange: idx === 0 ? setRealtimeMode : undefined,
+        onPollFallback: idx === 0 ? () => fetchOrders({ silent: true }) : undefined,
+        onStatusUpdated: (payload) => {
+          const updated = payload?.order
+          const nextRawStatus = payload?.status || updated?.status
+          if (!nextRawStatus && !updated) return
+          setApiOrders((prev) =>
+            prev.map((item) => {
+              if (String(item.rawId) !== String(ordId)) return item
+              return formatOrderRecord({
+                ...(updated || {}),
+                id: item.rawId,
+                order_ref: item.id,
+                service_name: item.service,
+                description: item.description,
+                photo_url: item.photoUrl,
+                domain: item.category,
+                scheduled_date: item.date,
+                time_slot: item.timeSlot,
+                status: nextRawStatus || item.rawStatus,
+                paid_at: updated?.paid_at ?? (item.isPaid ? item.paidAt || true : null),
+                financials: { price: updated?.financials?.price ?? item.numericPrice },
+                artisan: updated?.artisan || item.artisan,
+                review: updated?.review || item.review,
+              })
+            })
+          )
+        },
+        onMessageSent: () => {
+          setUnreadByOrder((prev) => {
+            if (chatOrder && String(chatOrder.rawId) === String(ordId)) return prev
+            return { ...prev, [ordId]: (prev[ordId] || 0) + 1 }
+          })
+        },
+      })
+    )
+
+    return () => {
+      unsubscribers.forEach((unsub) => unsub())
+    }
+  }, [activeOrderIdsKey, chatOrder])
+
+  const handleCloseOrder = async (order) => {
+    if (!order?.rawId) return
+    setClosingOrderId(order.rawId)
+    try {
+      await api.patch(`/orders/${order.rawId}/status`, { status: 'cloturee' })
+      setDownloadToast(`Mission #${order.id} clôturée et validée avec succès !`)
+      await fetchOrders({ silent: true })
+      setTimeout(() => setDownloadToast(null), 4000)
+    } catch (err) {
+      setDownloadToast(err?.message || 'Impossible de clôturer cette mission pour le moment.')
+      setTimeout(() => setDownloadToast(null), 4000)
+    } finally {
+      setClosingOrderId(null)
+    }
+  }
 
   const handleOpenPayment = (order) => {
     setPaymentOrder(order)
@@ -301,10 +420,18 @@ export default function DashboardOrders() {
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
             <h1 className="text-2xl font-extrabold text-slate-900">Mes Interventions</h1>
             <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 font-bold text-xs">
               {apiOrders.length} au total
+            </span>
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
+              realtimeMode === 'reverb'
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'bg-slate-100 text-slate-600 border border-slate-200'
+            }`}>
+              {realtimeMode === 'reverb' ? <Wifi className="w-3 h-3" /> : <RefreshCw className="w-3 h-3" />}
+              {realtimeMode === 'reverb' ? 'Temps réel' : 'Sync auto'}
             </span>
           </div>
           <p className="text-xs text-slate-500">
@@ -453,6 +580,47 @@ export default function DashboardOrders() {
                     <span>Devis & Photos</span>
                   </button>
 
+                  {/* Suivi live si artisan assigné / en route / sur place */}
+                  {['assigne', 'en_route', 'sur_place'].includes(order.lifecycleStatus) && (
+                    <Link
+                      to={`/tracking/${order.rawId}`}
+                      className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-xs transition-colors flex items-center gap-1.5"
+                    >
+                      <Navigation className="w-3.5 h-3.5" />
+                      <span>Suivi live</span>
+                    </Link>
+                  )}
+
+                  {/* Chat temps réel avec badge non lus */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUnreadByOrder((prev) => ({ ...prev, [order.rawId]: 0 }))
+                      setChatOrder(order)
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center gap-1.5 relative"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-orange-500" />
+                    <span>Chat</span>
+                    {(unreadByOrder[order.rawId] || 0) > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px] font-extrabold">
+                        {unreadByOrder[order.rawId]}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Clôture & validation client quand l'intervention est terminée */}
+                  {canClientCloseOrder(order.rawStatus) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCloseOrder(order)}
+                      disabled={closingOrderId === order.rawId}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{closingOrderId === order.rawId ? 'Validation...' : 'Valider & Clôturer'}</span>
+                    </button>
+                  )}
                   {/* Bouton de règlement si non payé */}
                   {!order.isPaid && order.status !== 'annule' && (
                     <button
@@ -734,12 +902,29 @@ export default function DashboardOrders() {
                 )}
               </div>
 
-              <button 
-                onClick={() => setSelectedOrder(null)}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
-              >
-                Fermer
-              </button>
+              <div className="flex items-center gap-2">
+                {canClientCloseOrder(selectedOrder.rawStatus) && (
+                  <button
+                    type="button"
+                    disabled={closingOrderId === selectedOrder.rawId}
+                    onClick={async () => {
+                      const ord = selectedOrder
+                      await handleCloseOrder(ord)
+                      setSelectedOrder(null)
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Valider & Clôturer</span>
+                  </button>
+                )}
+                <button 
+                  onClick={() => setSelectedOrder(null)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
+                >
+                  Fermer
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -966,6 +1151,27 @@ export default function DashboardOrders() {
               user={user}
               onOrderUpdated={() => fetchOrders()}
               onClose={() => setQuoteOrder(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Modal Chat Temps Réel Intervention */}
+      {chatOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setChatOrder(null)}
+        >
+          <div className="max-w-xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderChatPanel
+              orderId={chatOrder.rawId}
+              orderRef={chatOrder.id}
+              currentUser={user}
+              title={`Chat Intervention — ${chatOrder.service}`}
+              onUnreadCountChange={(ordId, count) =>
+                setUnreadByOrder((prev) => ({ ...prev, [ordId]: count }))
+              }
+              onClose={() => setChatOrder(null)}
             />
           </div>
         </div>

@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
+import { startNotificationWorker } from '@/services/notificationWorker'
 
 const READ_NOTIFS_PREFIX = 'goreparr_read_notifs'
 const CLEARED_NOTIFS_PREFIX = 'goreparr_cleared_notifs'
 const CACHE_TTL_MS = 15000
-const VISIBILITY_REFRESH_MS = 5 * 60 * 1000 // 5 minutes d'inactivité avant rafraîchissement au retour sur l'onglet
+const VISIBILITY_REFRESH_MS = 30 * 1000
+const WORKER_POLL_INTERVAL_MS = 30 * 1000
 
 let inflightFetch = null
 let lastFetchAt = 0
@@ -17,17 +19,17 @@ function invalidateNotificationsCache() {
   cachedNotifs = null
 }
 
+export function resetNotificationsCacheForTests() {
+  inflightFetch = null
+  invalidateNotificationsCache()
+  cachedUserId = null
+}
+
 function resolveUserSuffix(explicitUserId) {
   if (explicitUserId !== undefined && explicitUserId !== null) {
     return String(explicitUserId)
   }
-  try {
-    const cached = localStorage.getItem('goreparr_user')
-    const parsed = cached ? JSON.parse(cached) : null
-    return parsed?.id ? String(parsed.id) : 'guest'
-  } catch {
-    return 'guest'
-  }
+  return 'guest'
 }
 
 function getReadKey(userId) {
@@ -96,8 +98,7 @@ export function useDynamicNotifications() {
   const [loadingNotifs, setLoadingNotifs] = useState(true)
 
   const fetchNotifications = useCallback(async (force = false) => {
-    const token = getToken()
-    if (!token || !user) {
+    if (!user) {
       invalidateNotificationsCache()
       setNotifications([])
       setUnreadCount(0)
@@ -132,6 +133,32 @@ export function useDynamicNotifications() {
             if (role === 'artisan') return '/artisans/support'
             return '/dashboard/support'
           }
+
+          // 0. Fetch dedicated backend notifications endpoint if exposed
+          const serverNotifRes = await api.get('/notifications').catch(() => null)
+          const serverNotifList = Array.isArray(serverNotifRes)
+            ? serverNotifRes
+            : serverNotifRes?.notifications || serverNotifRes?.data || []
+
+          serverNotifList.forEach((item) => {
+            if (!item || !item.id) return
+            const id = `srv-${item.id}`
+            const stateSignature = `srv-${item.id}-${item.read_at ? 'read' : 'unread'}`
+            const isRead = Boolean(item.read_at) || readIds.includes(id) || readIds.includes(stateSignature)
+            const rawDate = item.created_at || item.updated_at || new Date().toISOString()
+            newNotifs.push({
+              id,
+              stateSignature,
+              category: item.category || 'orders',
+              title: item.title || item.data?.title || 'Notification GoRéparr',
+              description: item.message || item.body || item.data?.body || '',
+              date: rawDate,
+              time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+              unread: !isRead,
+              type: item.type || 'info',
+              link: item.url || item.data?.url || getOrderLink(activeUser.role),
+            })
+          })
 
           // 1. Fetch User / Artisan / Admin Orders
           const orderRes = await api.get('/orders').catch(() => null)
@@ -343,6 +370,31 @@ export function useDynamicNotifications() {
       }
     }
 
+    let broadcastChannel = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        broadcastChannel = new BroadcastChannel('goreparr-notifications')
+        broadcastChannel.onmessage = (event) => {
+          if (event?.data?.type === 'GOREPARR_PUSH_RECEIVED') {
+            invalidateNotificationsCache()
+            fetchNotifications(true)
+          }
+        }
+      } catch {
+        broadcastChannel = null
+      }
+    }
+
+    const stopWorker = user
+      ? startNotificationWorker({
+          intervalMs: WORKER_POLL_INTERVAL_MS,
+          onTick: () => {
+            invalidateNotificationsCache()
+            fetchNotifications(true)
+          },
+        })
+      : () => {}
+
     window.addEventListener('goreparr:notifs-updated', handleUpdateEvent)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -352,6 +404,14 @@ export function useDynamicNotifications() {
     }
 
     return () => {
+      stopWorker()
+      if (broadcastChannel) {
+        try {
+          broadcastChannel.close()
+        } catch {
+          // Ignore
+        }
+      }
       window.removeEventListener('goreparr:notifs-updated', handleUpdateEvent)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange)
@@ -360,7 +420,7 @@ export function useDynamicNotifications() {
         navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage)
       }
     }
-  }, [fetchNotifications])
+  }, [fetchNotifications, user])
 
   return { 
     notifications, 

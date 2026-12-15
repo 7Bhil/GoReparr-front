@@ -1,78 +1,58 @@
 export const beninData = {
   departments: [
     {
-      name: "Alibori",
-      communes: [
-        "Banikoara", "Gogounou", "Kandi", "Karimama", "Malanville", "Ségbana"
-      ]
+      name: 'Alibori',
+      communes: ['Banikoara', 'Gogounou', 'Kandi', 'Karimama', 'Malanville', 'Ségbana'],
     },
     {
-      name: "Atakora",
-      communes: [
-        "Boukoumbé", "Cobly", "Kérou", "Kouandé", "Matéri", "Natitingou", "Pehunco", "Tanguiéta", "Toucountouna"
-      ]
+      name: 'Atakora',
+      communes: ['Boukoumbé', 'Cobly', 'Kérou', 'Kouandé', 'Matéri', 'Natitingou', 'Péhunco', 'Tanguiéta', 'Toucountouna'],
     },
     {
-      name: "Atlantique",
-      communes: [
-        "Allada", "Abomey-Calavi", "Cotonou", "Ouidah", "Sô-Ava", "Tori-Bossito", "Zè"
-      ]
+      name: 'Atlantique',
+      communes: ['Abomey-Calavi', 'Allada', 'Kpomassè', 'Ouidah', 'Sô-Ava', 'Toffo', 'Tori-Bossito', 'Zè'],
     },
     {
-      name: "Borgou",
-      communes: [
-        "Bembéréké", "Kalilé", "N'dali", "Nikki", "Parakou", "Pérèrè", "Tchaourou", "Sinendé"
-      ]
+      name: 'Borgou',
+      communes: ['Bembèrèkè', 'Kalalé', "N'Dali", 'Nikki', 'Parakou', 'Pèrèrè', 'Sinendé', 'Tchaourou'],
     },
     {
-      name: "Collines",
-      communes: [
-        "Bantè", "Dassa-Zoumè", "Glazoué", "Ouessè", "Savalou", "Savè"
-      ]
+      name: 'Collines',
+      communes: ['Bantè', 'Dassa-Zoumè', 'Glazoué', 'Ouèssè', 'Savalou', 'Savè'],
     },
     {
-      name: "Couffo",
-      communes: [
-        "Aplahoué", "Djakotomey", "Dogbo", "Klouékanmè", "Lalo", "Toviklin"
-      ]
+      name: 'Couffo',
+      communes: ['Aplahoué', 'Djakotomey', 'Dogbo', 'Klouékanmè', 'Lalo', 'Toviklin'],
     },
     {
-      name: "Donga",
-      communes: [
-        "Bassila", "Copargo", "Djougou", "Ouaké", "Pehunco"
-      ]
+      name: 'Donga',
+      communes: ['Bassila', 'Copargo', 'Djougou', 'Ouaké'],
     },
     {
-      name: "Littoral",
-      communes: [
-        "Cotonou"
-      ]
+      name: 'Littoral',
+      communes: ['Cotonou'],
     },
     {
-      name: "Mono",
-      communes: [
-        "Athiémè", "Bopa", "Comè", "Grand-Popo", "Houéogbé", "Lokossa", "Sémè-Podji"
-      ]
+      name: 'Mono',
+      communes: ['Athiémé', 'Bopa', 'Comè', 'Grand-Popo', 'Houéyogbé', 'Lokossa'],
     },
     {
-      name: "Ouémé",
-      communes: [
-        "Adjarra", "Adjohoun", "Aguegues", "Akpro-Missérété", "Avrankou", "Bonou", "Dangbo", "Porto-Novo", "Sèmè-Kpodji"
-      ]
+      name: 'Ouémé',
+      communes: ['Adjarra', 'Adjohoun', 'Aguégués', 'Akpro-Missérété', 'Avrankou', 'Bonou', 'Dangbo', 'Porto-Novo', 'Sèmè-Podji'],
     },
     {
-      name: "Plateau",
-      communes: [
-        "Adja-Ouèrè", "Ifangni", "Kétou", "Pobè", "Sakété"
-      ]
+      name: 'Plateau',
+      communes: ['Adja-Ouèrè', 'Ifangni', 'Kétou', 'Pobè', 'Sakété'],
     },
     {
-      name: "Zou",
-      communes: [
-        "Abomey", "Agbangnizoun", "Bohicon", "Covè", "Djidja", "Ouinhi", "Za-Kpota", "Zangnanado", "Zogbodomey"
-      ]
-    }
-  ]
+      name: 'Zou',
+      communes: ['Abomey', 'Agbangnizoun', 'Bohicon', 'Covè', 'Djidja', 'Ouinhi', 'Za-Kpota', 'Zagnanado', 'Zogbodomey'],
+    },
+  ],
 }
+
+export const ALL_BENIN_COMMUNES = Array.from(
+  new Set(beninData.departments.flatMap((dept) => dept.communes))
+).sort((a, b) => a.localeCompare(b, 'fr'))
 
 export default beninData
