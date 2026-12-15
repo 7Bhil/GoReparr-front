@@ -24,7 +24,7 @@ import {
   ArrowLeft,
   Loader2
 } from 'lucide-react'
-import { beninData } from '@/data/benin'
+import { beninData, ALL_BENIN_COMMUNES } from '@/data/benin'
 import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 import { DOMAINS_CONFIG, getCategoriesByDomain } from '@/data/servicesCatalog'
@@ -37,15 +37,18 @@ export default function DashboardBecomeArtisan() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [cniFile, setCniFile] = useState(null)
+  const [diplomaFile, setDiplomaFile] = useState(null)
 
-  // 11 Form Fields State
+  // Form Fields State
   const [formData, setFormData] = useState({
     workshopName: '',         // 1. Nom de l'atelier
     domain: 'batiment',       // 2. Métier / Domaine
     trade: 'Électricité',     // 2b. Spécialité
     whatsapp: '',             // 3. Num whatsapp
-    city: 'Porto-Novo',       // 4. Ville
+    city: 'Porto-Novo',       // 4. Ville / Commune
     neighborhood: '',         // 5. Quartier
+    npiNumber: '',            // NPI officiel Bénin (10 chiffres)
+    ifuNumber: '',            // IFU DGI Bénin (optionnel)
     workingHours: '08:00 - 19:00', // 6. Horaire de travail
     yearsExperience: '3-5 ans',    // 7. Année d'expérience
     hasTransport: true,       // 8. Moyen de déplacement (booléen)
@@ -138,8 +141,7 @@ export default function DashboardBecomeArtisan() {
     '24h/24 & 7j/7 (Urgences)'
   ]
 
-  // Flatten all communes for the city dropdown (Deduplicated)
-  const allBeninCities = Array.from(new Set(beninData.departments.flatMap(d => d.communes))).sort()
+  const allBeninCities = ALL_BENIN_COMMUNES
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -170,6 +172,14 @@ export default function DashboardBecomeArtisan() {
       if (!formData.momoNumber.trim()) {
         newErrors.momoNumber = 'Numéro Mobile Money obligatoire pour recevoir vos paiements'
       }
+      if (!formData.npiNumber.trim()) {
+        newErrors.npiNumber = 'Le Numéro Personnel d’Identification (NPI) est obligatoire'
+      } else if (!/^\d{10}$/.test(formData.npiNumber.replace(/\s+/g, ''))) {
+        newErrors.npiNumber = 'Le NPI doit comporter 10 chiffres'
+      }
+      if (formData.ifuNumber.trim() && !/^\d{13}$/.test(formData.ifuNumber.replace(/\s+/g, ''))) {
+        newErrors.ifuNumber = 'L’IFU doit comporter 13 chiffres s’il est renseigné'
+      }
     }
 
     if (currentStep === 3) {
@@ -197,6 +207,10 @@ export default function DashboardBecomeArtisan() {
           payload.append('whatsapp_number', formData.whatsapp)
           payload.append('city', formData.city)
           payload.append('neighborhood', formData.neighborhood)
+          payload.append('npi_number', formData.npiNumber.replace(/\s+/g, ''))
+          if (formData.ifuNumber.trim()) {
+            payload.append('ifu_number', formData.ifuNumber.replace(/\s+/g, ''))
+          }
           payload.append('working_hours', formData.workingHours)
           payload.append('years_experience', formData.yearsExperience)
           payload.append('has_transport', formData.hasTransport ? 1 : 0)
@@ -206,6 +220,9 @@ export default function DashboardBecomeArtisan() {
 
           if (cniFile) {
             payload.append('cni_file', cniFile)
+          }
+          if (diplomaFile) {
+            payload.append('diploma_file', diplomaFile)
           }
 
           await api.post('/artisan/onboard', payload)
@@ -476,6 +493,42 @@ export default function DashboardBecomeArtisan() {
                     />
                     {errors.neighborhood && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.neighborhood}</p>}
                   </div>
+
+                  {/* Champ NPI officiel Bénin */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Numéro NPI (10 chiffres) <span className="text-orange-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={formData.npiNumber}
+                      onChange={(e) => handleInputChange('npiNumber', e.target.value)}
+                      placeholder="Ex: 1234567890"
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-2xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all ${
+                        errors.npiNumber ? 'border-red-500 bg-red-50/50' : 'border-slate-200 focus:border-orange-500'
+                      }`}
+                    />
+                    {errors.npiNumber && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.npiNumber}</p>}
+                  </div>
+
+                  {/* Champ IFU DGI Bénin */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Numéro IFU (Optionnel, 13 chiffres)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={13}
+                      value={formData.ifuNumber}
+                      onChange={(e) => handleInputChange('ifuNumber', e.target.value)}
+                      placeholder="13 chiffres IFU DGI Bénin"
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-2xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none transition-all ${
+                        errors.ifuNumber ? 'border-red-500 bg-red-50/50' : 'border-slate-200 focus:border-orange-500'
+                      }`}
+                    />
+                    {errors.ifuNumber && <p className="text-red-500 text-[11px] mt-1 font-semibold">{errors.ifuNumber}</p>}
+                  </div>
                 </div>
               </div>
             )}
@@ -643,6 +696,49 @@ export default function DashboardBecomeArtisan() {
                     <p className="text-red-500 text-[11px] mt-2 font-extrabold flex items-center gap-1">
                       <AlertTriangle className="w-3.5 h-3.5 text-red-500" /> {errors.cniFile}
                     </p>
+                  )}
+                </div>
+
+                {/* Upload Diplôme / Certificat / Attestation professionnelle */}
+                <div className="pt-2">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Diplôme, Certificat ou Attestation Professionnelle (Optionnel)
+                  </label>
+                  {!diplomaFile ? (
+                    <label className="border-2 border-dashed border-slate-200 hover:border-orange-300 bg-slate-50/70 hover:bg-orange-50/30 rounded-2xl p-5 text-center transition-colors cursor-pointer block group">
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            setDiplomaFile(e.target.files[0])
+                          }
+                        }}
+                        className="hidden"
+                      />
+                      <Upload className="w-7 h-7 text-slate-400 group-hover:text-orange-500 mx-auto mb-1.5 transition-colors" />
+                      <p className="text-xs font-extrabold text-slate-800">Téléverser un diplôme, CAP, CQM ou attestation</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Formats acceptés : JPG, PNG, WEBP, PDF</p>
+                    </label>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-slate-800 text-white flex items-center justify-between gap-4 shadow-sm">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
+                          {diplomaFile.type.includes('pdf') ? 'PDF' : 'DOC'}
+                        </div>
+                        <div className="truncate">
+                          <p className="text-xs font-extrabold text-white truncate">{diplomaFile.name}</p>
+                          <p className="text-[11px] text-emerald-300">Diplôme prêt à être transmis</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDiplomaFile(null)}
+                        className="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-200 font-bold text-xs shrink-0"
+                      >
+                        Retirer
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

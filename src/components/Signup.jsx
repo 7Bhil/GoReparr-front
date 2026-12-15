@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ArrowRight, ArrowLeft, User, Phone, MapPin, CheckCircle, Mail, Lock, Check, Eye, EyeOff } from 'lucide-react'
 import { beninData } from '@/data/benin'
+import { isAdultBirthDate, getMaxAdultBirthDate } from '@/utils/age'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/logo sans bg.png'
@@ -63,8 +64,8 @@ export default function Signup() {
       }
       if (!formData.birthDate) {
         newErrors.birthDate = 'Veuillez renseigner votre date de naissance'
-      } else if (new Date(formData.birthDate) >= new Date()) {
-        newErrors.birthDate = 'La date de naissance doit être antérieure à aujourd\'hui'
+      } else if (!isAdultBirthDate(formData.birthDate)) {
+        newErrors.birthDate = 'Vous devez avoir au moins 18 ans pour vous inscrire sur GoRéparr (APDP).'
       }
     }
     
@@ -365,14 +366,14 @@ export default function Signup() {
                     </label>
                     <input
                       type="date"
-                      max={new Date().toISOString().split('T')[0]}
+                      max={getMaxAdultBirthDate()}
                       value={formData.birthDate}
                       onChange={(e) => {
                         setFormData(prev => ({ ...prev, birthDate: e.target.value }))
                         setErrors(prev => ({ ...prev, birthDate: '' }))
                       }}
                       className={`
-                        w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
+                        w-full min-w-0 max-w-full px-4 py-3 rounded-xl border-2 transition-all duration-300
                         ${errors.birthDate 
                           ? 'border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500' 
                           : 'border-gray-200 focus:border-[#F97316] focus:ring-[#F97316]/20'

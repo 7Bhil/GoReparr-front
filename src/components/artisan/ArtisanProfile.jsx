@@ -34,6 +34,7 @@ export default function ArtisanProfile() {
     whatsapp_number: '',
     city: '',
     neighborhood: '',
+    npi_number: '',
     ifu_number: '',
     rating: 5.0,
     completed_jobs_count: 0
@@ -61,9 +62,10 @@ export default function ArtisanProfile() {
             workshop_name: a.workshop_name || 'Atelier Artisan',
             trade: a.trade || a.domain || 'Dépannage & Maintenance',
             whatsapp_number: a.whatsapp_number || a.user?.phone || '',
-            city: a.city || 'Cotonou',
-            neighborhood: a.neighborhood || 'Haie Vive',
-            ifu_number: a.ifu_number || '3202114589201',
+            city: a.city || 'Porto-Novo',
+            neighborhood: a.neighborhood || '',
+            npi_number: a.npi_number || '',
+            ifu_number: a.ifu_number || '',
             rating: a.rating || 5.0,
             completed_jobs_count: a.completed_jobs_count || 0
           })
@@ -89,6 +91,7 @@ export default function ArtisanProfile() {
         whatsapp_number: formData.whatsapp_number,
         city: formData.city,
         neighborhood: formData.neighborhood,
+        npi_number: formData.npi_number,
         ifu_number: formData.ifu_number
       })
       setSavedSuccess(true)
@@ -284,9 +287,21 @@ export default function ArtisanProfile() {
             </div>
 
             <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Numéro NPI (Bénin)</label>
+              <input
+                type="text"
+                placeholder="Ex: 10 chiffres NPI"
+                value={formData.npi_number}
+                onChange={(e) => setFormData({...formData, npi_number: e.target.value})}
+                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            </div>
+
+            <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">Numéro IFU (Optionnel)</label>
               <input
                 type="text"
+                placeholder="13 chiffres IFU DGI"
                 value={formData.ifu_number}
                 onChange={(e) => setFormData({...formData, ifu_number: e.target.value})}
                 placeholder="Ex: 3202114589201"

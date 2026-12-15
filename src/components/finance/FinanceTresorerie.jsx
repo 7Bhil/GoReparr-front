@@ -1,49 +1,106 @@
-import { useState } from 'react'
-import { Landmark, ArrowUpRight, ArrowDownRight, RefreshCw, CheckCircle2, DollarSign } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { Landmark, CheckCircle2, Download, FileText, Loader2, AlertCircle } from 'lucide-react'
+import { api } from '@/services/api'
+import { downloadFinanceReport } from '@/utils/financeExport'
+
+function normalizeAccount(raw, idx) {
+  return {
+    id: raw.id ?? idx + 1,
+    institution: raw.institution || raw.provider || raw.name || 'Compte Trésorerie',
+    type: raw.type || raw.account_type || 'Compte Marchand',
+    rib: raw.rib || raw.account_number || raw.reference || '-',
+    solde: Number(raw.solde ?? raw.balance ?? 0),
+    statut: raw.statut || raw.status || 'Actif',
+  }
+}
 
 export default function FinanceTresorerie() {
-  const [bankAccounts] = useState([
-    {
-      id: 1,
-      institution: 'Bank of Africa (BOA Bénin)',
-      type: 'Compte Courant Entreprise (XOF)',
-      rib: 'BJ061 01001 002345678901 24',
-      solde: 3450000,
-      statut: 'Rapproché'
-    },
-    {
-      id: 2,
-      institution: 'MTN Mobile Money Bénin (Marchand)',
-      type: 'Portefeuille Électronique Marchand (Collecte & Payouts)',
-      rib: '+22997001122 (Merchant ID #9042)',
-      solde: 890500,
-      statut: 'Actif'
-    },
-    {
-      id: 3,
-      institution: 'Moov Money Bénin (Marchand)',
-      type: 'Portefeuille Marchand USSD Push',
-      rib: '+22995003344 (Merchant ID #7712)',
-      solde: 412000,
-      statut: 'Actif'
-    }
-  ])
+  const [bankAccounts, setBankAccounts] = useState([])
+  const [totalTresorerie, setTotalTresorerie] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [errorMsg, setErrorMsg] = useState('')
+  const [exporting, setExporting] = useState('')
 
-  const totalTresorerie = bankAccounts.reduce((sum, b) => sum + b.solde, 0)
+  const fetchTresorerie = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await api.get('/finance/tresorerie')
+      const rawList = Array.isArray(res) ? res : (res?.accounts || res?.wallets || res?.data || [])
+      const normalized = rawList.map(normalizeAccount)
+      setBankAccounts(normalized)
+      setTotalTresorerie(
+        Number(res?.total_balance ?? res?.total_tresorerie ?? normalized.reduce((sum, b) => sum + b.solde, 0))
+      )
+      setErrorMsg('')
+    } catch (err) {
+      setErrorMsg(err?.message || 'Impossible de charger les soldes de trésorerie depuis le serveur.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchTresorerie()
+  }, [fetchTresorerie])
+
+  const handleExport = async (format) => {
+    setExporting(format)
+    try {
+      await downloadFinanceReport({
+        endpoint: '/finance/tresorerie/export',
+        format,
+        filename: `tresorerie-goreparr.${format}`,
+        fallbackHeaders: ['Institution', 'Type', 'Référence / RIB', 'Statut', 'Solde (FCFA)'],
+        fallbackRows: bankAccounts.map((acc) => [acc.institution, acc.type, acc.rib, acc.statut, acc.solde]),
+      })
+    } finally {
+      setExporting('')
+    }
+  }
 
   return (
     <div className="space-y-6 text-left font-sans">
-      
       {/* Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold font-heading text-slate-900 flex items-center gap-2">
-          <Landmark className="w-6 h-6 text-emerald-600" />
-          Gestion de Trésorerie & Comptes Bancaires
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Suivi de la liquidité globale, conciliation bancaire et soldes marchands Mobile Money.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold font-heading text-slate-900 flex items-center gap-2">
+            <Landmark className="w-6 h-6 text-emerald-600" />
+            Gestion de Trésorerie & Comptes Bancaires
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Suivi de la liquidité globale, conciliation bancaire et soldes marchands Mobile Money.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleExport('csv')}
+            disabled={!!exporting}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 text-emerald-600" />
+            <span>{exporting === 'csv' ? 'Export...' : 'Export CSV'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleExport('pdf')}
+            disabled={!!exporting}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+          >
+            <FileText className="w-4 h-4" />
+            <span>{exporting === 'pdf' ? 'Export...' : 'Relevé PDF'}</span>
+          </button>
+        </div>
       </div>
+
+      {errorMsg && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {/* Global Liquidity Card */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-emerald-700 to-teal-800 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -55,41 +112,52 @@ export default function FinanceTresorerie() {
             {Number(totalTresorerie).toLocaleString('fr-FR')} FCFA
           </h2>
           <p className="text-xs text-emerald-100 mt-1">
-            Comptes banques locales + Comptes marchands MoMo
+            Comptes banques locales + Comptes marchands Mobile Money
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-3 py-1.5 rounded-xl bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 border border-white/20">
-            <CheckCircle2 className="w-4 h-4 text-emerald-300" /> Rapprochement Quotidien OK
+            <CheckCircle2 className="w-4 h-4 text-emerald-300" /> Rapprochement Temps Réel
           </span>
         </div>
       </div>
 
       {/* Accounts List */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {bankAccounts.map((acc) => (
-          <div key={acc.id} className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-900">{acc.institution}</span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200">
-                  {acc.statut}
+      {loading ? (
+        <div className="bg-white rounded-3xl border border-slate-200 py-14 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+          Chargement des comptes de trésorerie...
+        </div>
+      ) : bankAccounts.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-slate-200 py-14 text-center text-xs text-slate-500 space-y-2">
+          <Landmark className="w-8 h-8 text-slate-300 mx-auto" />
+          <p className="font-bold text-slate-700">Aucun compte bancaire ou marchand remonté</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {bankAccounts.map((acc) => (
+            <div key={acc.id} className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-900">{acc.institution}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200">
+                    {acc.statut}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">{acc.type}</p>
+                <p className="text-[10px] font-mono text-slate-400 mt-1">{acc.rib}</p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500">Solde disponible</span>
+                <span className="text-base font-extrabold text-slate-900">
+                  {Number(acc.solde).toLocaleString('fr-FR')} F
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">{acc.type}</p>
-              <p className="text-[10px] font-mono text-slate-400 mt-1">{acc.rib}</p>
             </div>
-
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Solde disponible</span>
-              <span className="text-base font-extrabold text-slate-900">
-                {Number(acc.solde).toLocaleString('fr-FR')} F
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
+          ))}
+        </div>
+      )}
     </div>
   )
 }

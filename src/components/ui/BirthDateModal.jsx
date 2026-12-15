@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Calendar, AlertCircle, Loader2, Check } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { getMaxAdultBirthDate, isAdultBirthDate } from '@/utils/age'
 
 export default function BirthDateModal() {
   const { user, updateBirthDate } = useAuth()
@@ -14,7 +15,7 @@ export default function BirthDateModal() {
     return null
   }
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const maxAdultDate = getMaxAdultBirthDate()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -25,8 +26,8 @@ export default function BirthDateModal() {
       return
     }
 
-    if (new Date(birthDate) >= new Date()) {
-      setError('La date de naissance doit être antérieure à aujourd\'hui.')
+    if (!isAdultBirthDate(birthDate)) {
+      setError('Accès réservé aux personnes majeures (18 ans révolus - conformité APDP Bénin).')
       return
     }
 
@@ -79,14 +80,14 @@ export default function BirthDateModal() {
                 </label>
                 <input
                   type="date"
-                  max={todayStr}
+                  max={maxAdultDate}
                   value={birthDate}
                   onChange={(e) => {
                     setBirthDate(e.target.value)
                     setError('')
                   }}
                   required
-                  className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#FD6D00] focus:ring-[#FD6D00]/20 focus:outline-none transition-all text-gray-800"
+                  className="w-full min-w-0 max-w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#FD6D00] focus:ring-[#FD6D00]/20 focus:outline-none transition-all text-gray-800"
                 />
               </div>
 
