@@ -17,7 +17,7 @@ import {
   User,
   HelpCircle
 } from 'lucide-react'
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
@@ -28,7 +28,6 @@ export default function ArtisanLayout() {
   const navigate = useNavigate()
   const { user, loading, logout } = useAuth()
   const { notifications, unreadCount } = useDynamicNotifications()
-  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [isOnline, setIsOnline] = useState(true)
@@ -63,8 +62,8 @@ export default function ArtisanLayout() {
 
   useEffect(() => {
     if (!loading) {
-      if (!token || !user) {
-        navigate('/', { replace: true })
+      if (!user) {
+        navigate('/login', { replace: true })
       } else {
         api.get('/artisan/status')
           .then((res) => {
@@ -84,7 +83,7 @@ export default function ArtisanLayout() {
           })
       }
     }
-  }, [token, user, loading, navigate])
+  }, [user, loading, navigate])
 
   const isArtisanAuthorized = user?.role === 'artisan' || user?.role === 'admin'
 
@@ -94,7 +93,7 @@ export default function ArtisanLayout() {
     )
   }
 
-  if (!token || !user || !isArtisanAuthorized) {
+  if (!user || !isArtisanAuthorized) {
     return null
   }
 

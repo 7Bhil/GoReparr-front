@@ -24,6 +24,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { resolveOrderCommission, formatCommissionRateLabel, formatNetRateLabel } from '@/utils/commission'
 
 export default function AdminOrders() {
   const [selectedTab, setSelectedTab] = useState('all')
@@ -509,39 +510,52 @@ export default function AdminOrders() {
               </div>
             </div>
 
-            {/* Financial Breakdown (15% platform / 85% artisan) */}
-            <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 text-xs">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-400 block">
-                Ventilation Financière Officielle
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-                  <span className="text-[10px] text-slate-400 block">Prix Client Total</span>
-                  <span className="font-extrabold text-white text-sm">
-                    {Number(selectedOrder.financials?.price ?? selectedOrder.price ?? 0).toLocaleString('fr-FR')} FCFA
+            {/* Financial Breakdown (Server-calculated rate) */}
+            {(() => {
+              const breakdown = resolveOrderCommission(selectedOrder)
+              return (
+                <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 text-xs">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-400 block">
+                    Ventilation Financière Officielle
                   </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-                  <span className="text-[10px] text-orange-400 block">GoRéparr (15%)</span>
-                  <span className="font-extrabold text-orange-400 text-sm">
-                    {Number(selectedOrder.financials?.commission_amount ?? ((selectedOrder.price || 0) - Math.ceil((selectedOrder.price || 0) * 0.85))).toLocaleString('fr-FR')} FCFA
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-                  <span className="text-[10px] text-emerald-400 block">Net Artisan (85%)</span>
-                  <span className="font-extrabold text-emerald-400 text-sm">
-                    {Number(selectedOrder.financials?.artisan_payout_amount ?? Math.ceil((selectedOrder.price || 0) * 0.85)).toLocaleString('fr-FR')} FCFA
-                  </span>
-                </div>
-              </div>
+                  <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                    <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                      <span className="text-[10px] text-slate-400 block">Prix Client Total</span>
+                      <span className="font-extrabold text-white text-sm">
+                        {breakdown.price.toLocaleString('fr-FR')} FCFA
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                      <span className="text-[10px] text-orange-400 block">
+                        {formatCommissionRateLabel(breakdown.commissionRatePercent, 'GoRéparr')}
+                      </span>
+                      <span className="font-extrabold text-orange-400 text-sm">
+                        {breakdown.commissionAmount !== null
+                          ? `${breakdown.commissionAmount.toLocaleString('fr-FR')} FCFA`
+                          : 'Calcul serveur'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                      <span className="text-[10px] text-emerald-400 block">
+                        {formatNetRateLabel(breakdown.netPercent)}
+                      </span>
+                      <span className="font-extrabold text-emerald-400 text-sm">
+                        {breakdown.netAmount !== null
+                          ? `${breakdown.netAmount.toLocaleString('fr-FR')} FCFA`
+                          : 'Calcul serveur'}
+                      </span>
+                    </div>
+                  </div>
 
-              {selectedOrder.payment_ref && (
-                <div className="text-[11px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800">
-                  <span>Réf. Transaction : <span className="font-mono text-white">{selectedOrder.payment_ref}</span></span>
-                  <span className="text-emerald-400 font-bold">{selectedOrder.paid_at ? 'Payé' : 'En attente'}</span>
+                  {selectedOrder.payment_ref && (
+                    <div className="text-[11px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800">
+                      <span>Réf. Transaction : <span className="font-mono text-white">{selectedOrder.payment_ref}</span></span>
+                      <span className="text-emerald-400 font-bold">{selectedOrder.paid_at ? 'Payé' : 'En attente'}</span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              )
+            })()}
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <button 

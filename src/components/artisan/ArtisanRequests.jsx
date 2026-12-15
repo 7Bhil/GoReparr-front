@@ -24,6 +24,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { resolveOrderCommission, formatNetRateLabel } from '@/utils/commission'
 import { useAuth } from '@/context/AuthContext'
 import { subscribeArtisanRealtime } from '@/services/realtime'
 import OrderChatPanel from '@/components/shared/OrderChatPanel'
@@ -304,8 +305,7 @@ export default function ArtisanRequests() {
             const timeSlot = req.schedule?.time_slot || req.time_slot || 'Dès que possible'
             const clientName = req.client?.name || 'Client GoRéparr'
             const clientPhone = req.client?.phone || req.phone || null
-            const price = req.financials?.price ?? req.price
-            const netArtisan = req.financials?.artisan_payout_amount ?? (price ? Math.ceil(Number(price) * 0.85) : null)
+            const { price, netAmount: netArtisan, netPercent } = resolveOrderCommission(req)
             const photoUrl = req.photo_url || null
             const mapsUrl = buildGoogleMapsUrl(req)
             const whatsappUrl = buildWhatsAppUrl(clientPhone, req.order_ref || req.id, req.service_name || req.domain)
@@ -351,9 +351,9 @@ export default function ArtisanRequests() {
                     <span className="text-base font-black text-slate-900 block">
                       {price ? `${Number(price).toLocaleString('fr-FR')} FCFA` : 'Sur Devis'}
                     </span>
-                    {netArtisan && (
+                    {netArtisan !== null && (
                       <span className="text-[11px] font-bold text-emerald-700 block">
-                        Net Artisan (85%) : {Number(netArtisan).toLocaleString('fr-FR')} FCFA
+                        {formatNetRateLabel(netPercent)} : {Number(netArtisan).toLocaleString('fr-FR')} FCFA
                       </span>
                     )}
                   </div>
@@ -481,8 +481,7 @@ export default function ArtisanRequests() {
         const selSlot = selectedOrder.schedule?.time_slot || selectedOrder.time_slot || 'Dès que possible'
         const selClientName = selectedOrder.client?.name || 'Client GoRéparr'
         const selClientPhone = selectedOrder.client?.phone || selectedOrder.phone || null
-        const selPrice = selectedOrder.financials?.price ?? selectedOrder.price
-        const selNet = selectedOrder.financials?.artisan_payout_amount ?? (selPrice ? Math.ceil(Number(selPrice) * 0.85) : null)
+        const { price: selPrice, netAmount: selNet, netPercent: selNetPercent } = resolveOrderCommission(selectedOrder)
         const selPhoto = selectedOrder.photo_url || null
         const selMapsUrl = buildGoogleMapsUrl(selectedOrder)
         const selWhatsApp = buildWhatsAppUrl(selClientPhone, selectedOrder.order_ref || selectedOrder.id, selectedOrder.service_name || selectedOrder.domain)
@@ -514,9 +513,11 @@ export default function ArtisanRequests() {
               {/* Rémunération nette */}
               <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Votre Gain Net (85%)</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {formatNetRateLabel(selNetPercent, 'Votre Gain Net')}
+                  </span>
                   <span className="text-lg font-black text-emerald-400">
-                    {selNet ? `${Number(selNet).toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                    {selNet !== null ? `${Number(selNet).toLocaleString('fr-FR')} FCFA` : 'Calculé à la validation'}
                   </span>
                 </div>
                 <div className="text-right">

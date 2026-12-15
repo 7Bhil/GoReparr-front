@@ -1,20 +1,28 @@
 import { useState } from 'react'
-import { Calendar, AlertCircle, Loader2, Check } from 'lucide-react'
+import { Calendar, AlertCircle, Loader2, Check, ShieldAlert, LogOut } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { getMaxAdultBirthDate, isAtLeastAge, MIN_USER_AGE } from '@/utils/age'
 
 export default function BirthDateModal() {
-  const { user, updateBirthDate } = useAuth()
+  const { user, updateBirthDate, logout } = useAuth()
   const [birthDate, setBirthDate] = useState('')
+  const [confirmedAdult, setConfirmedAdult] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
 
-  // Ne pas afficher la modal si pas d'utilisateur connecté ou s'il a déjà une date de naissance
-  if (!user || user.birth_date) {
+  if (!user) {
     return null
   }
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const hasBirthDate = Boolean(user.birth_date)
+  const isUnderageProfile = hasBirthDate && !isAtLeastAge(user.birth_date, MIN_USER_AGE)
+
+  if (hasBirthDate && !isUnderageProfile) {
+    return null
+  }
+
+  const maxAdultDate = getMaxAdultBirthDate(MIN_USER_AGE)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -26,7 +34,17 @@ export default function BirthDateModal() {
     }
 
     if (new Date(birthDate) >= new Date()) {
-      setError('La date de naissance doit être antérieure à aujourd\'hui.')
+      setError("La date de naissance doit être antérieure à aujourd'hui.")
+      return
+    }
+
+    if (!isAtLeastAge(birthDate, MIN_USER_AGE)) {
+      setError(`Accès réservé aux personnes âgées d'au moins ${MIN_USER_AGE} ans.`)
+      return
+    }
+
+    if (!confirmedAdult) {
+      setError(`Veuillez confirmer que vous avez au moins ${MIN_USER_AGE} ans.`)
       return
     }
 
@@ -35,28 +53,67 @@ export default function BirthDateModal() {
       await updateBirthDate(birthDate)
       setSuccess(true)
     } catch (err) {
-      setError(err?.data?.message || err?.message || 'Une erreur est survenue lors de l\'enregistrement.')
+      setError(err?.data?.message || err?.message || "Une erreur est survenue lors de l'enregistrement.")
     } finally {
       setLoading(false)
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-gray-100 relative overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-[#FD6D00]/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#0E3864]/10 rounded-full blur-2xl pointer-events-none" />
+  if (isUnderageProfile) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-red-200 text-center space-y-5"
+        >
+          <div className="w-14 h-14 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-7 h-7" />
+          </div>
+          <h3 className="text-xl font-bold font-heading text-[#0E3864]">
+            Accès restreint (-{MIN_USER_AGE} ans)
+          </h3>
+          <p className="text-sm text-gray-600 font-sans leading-relaxed">
+            La plateforme GoRéparr est strictement réservée aux utilisateurs majeurs ({MIN_USER_AGE} ans et plus).
+          </p>
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Se déconnecter</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
 
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-300"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-gray-100 relative overflow-hidden animate-in zoom-in-95 duration-200"
+      >
         <div className="relative z-10">
           <div className="w-14 h-14 bg-gradient-to-br from-[#FD6D00] to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-orange-500/20 text-white">
             <Calendar className="w-7 h-7" />
           </div>
 
           <h3 className="text-xl sm:text-2xl font-bold font-heading text-center text-[#0E3864] mb-2">
-            Complétez votre profil
+            Vérification d&apos;âge obligatoire
           </h3>
           <p className="text-gray-600 text-sm text-center mb-6 font-sans">
-            Bonjour <strong>{user.name}</strong> ! Pour assurer la conformité et la sécurité de votre compte sur GoRéparr, veuillez indiquer votre date de naissance.
+            Bonjour <strong>{user.name}</strong> ! L&apos;accès à GoRéparr est réservé aux personnes d&apos;au moins {MIN_USER_AGE} ans. Veuillez renseigner et confirmer votre date de naissance.
           </p>
 
           {error && (
@@ -73,26 +130,40 @@ export default function BirthDateModal() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4 font-sans">
-              <div>
+              <div className="min-w-0 overflow-hidden">
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Date de naissance <span className="text-[#FD6D00]">*</span>
+                  Date de naissance ({MIN_USER_AGE} ans minimum) <span className="text-[#FD6D00]">*</span>
                 </label>
                 <input
                   type="date"
-                  max={todayStr}
+                  max={maxAdultDate}
                   value={birthDate}
                   onChange={(e) => {
                     setBirthDate(e.target.value)
                     setError('')
                   }}
                   required
-                  className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-[#FD6D00] focus:ring-[#FD6D00]/20 focus:outline-none transition-all text-gray-800"
+                  className="block w-full min-w-0 max-w-full box-border appearance-none px-3.5 py-3 rounded-xl border-2 border-gray-200 focus:border-[#FD6D00] focus:ring-[#FD6D00]/20 focus:outline-none transition-all text-gray-800 text-sm"
                 />
               </div>
 
+              <label className="flex items-start gap-2.5 text-xs text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmedAdult}
+                  onChange={(e) => {
+                    setConfirmedAdult(e.target.checked)
+                    setError('')
+                  }}
+                  required
+                  className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#FD6D00] focus:ring-[#FD6D00]"
+                />
+                <span>Je confirme sur l&apos;honneur avoir au moins {MIN_USER_AGE} ans.</span>
+              </label>
+
               <button
                 type="submit"
-                disabled={loading || !birthDate}
+                disabled={loading || !birthDate || !confirmedAdult}
                 className="w-full py-3.5 px-4 bg-gradient-to-r from-[#FD6D00] to-orange-600 hover:from-orange-600 hover:to-[#FD6D00] text-white font-semibold rounded-xl shadow-lg shadow-orange-500/30 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {loading ? (
