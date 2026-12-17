@@ -5,6 +5,7 @@ import { HelmetProvider } from 'react-helmet-async'
 
 import { beninData, ALL_BENIN_COMMUNES } from '@/data/benin'
 import { isAdultBirthDate, getMaxAdultBirthDate } from '@/utils/age'
+import { FEATURE_FLAGS, resetFeatureFlagsForTests } from '@/config/features'
 
 const mockApiGet = vi.fn()
 const mockApiPost = vi.fn()
@@ -88,8 +89,9 @@ describe('Lot V2.2 — Finance SYSCOHADA, Conformité Bénin & Annuaire Public (
   })
 
   it('FinanceSyscohada, FinanceFiscalite et FinanceTresorerie consomment les endpoints API et exposent exports CSV/PDF (#70)', async () => {
+    FEATURE_FLAGS.V2_FINANCE_ENDPOINTS = true
     mockApiGet.mockImplementation((url) => {
-      if (url === '/finance/syscohada') {
+      if (url === '/finance/syscohada' || String(url).startsWith('/finance/journal-entries')) {
         return Promise.resolve({
           entries: [
             { id: 'LED-101', entry_date: '2026-12-10', account_code: '7061', label: 'Commission Haversine Live', debit: 0, credit: 48000, piece_ref: 'CMD-101' },
@@ -131,6 +133,7 @@ describe('Lot V2.2 — Finance SYSCOHADA, Conformité Bénin & Annuaire Public (
     render(<FinanceTresorerie />)
     await waitFor(() => expect(screen.getByText('Trésor Public Bénin Mock API')).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /Relevé PDF/i })).toBeInTheDocument()
+    resetFeatureFlagsForTests()
   })
 
   it('ArtisanProfile ne pré-remplit aucun IFU factice (#71)', async () => {

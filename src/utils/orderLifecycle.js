@@ -1,3 +1,5 @@
+import { FEATURE_FLAGS } from '@/config/features'
+
 export const ORDER_STATUS_SEQUENCE = [
   'en_attente',
   'assigne',
@@ -9,12 +11,14 @@ export const ORDER_STATUS_SEQUENCE = [
 
 const STATUS_ALIASES = {
   termine: 'terminee',
-  en_cours: 'assigne',
   annule: 'annulee',
 }
 
 export function normalizeOrderStatus(rawStatus) {
   const value = String(rawStatus || 'en_attente').toLowerCase().trim()
+  if (value === 'en_cours') {
+    return FEATURE_FLAGS.V2_LIFECYCLE_6_STATES ? 'assigne' : 'en_cours'
+  }
   return STATUS_ALIASES[value] || value
 }
 
@@ -25,6 +29,13 @@ export const ORDER_STATUS_META = {
     shortLabel: 'En attente',
     stepIndex: 0,
     badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
+  },
+  en_cours: {
+    key: 'en_cours',
+    label: 'Intervention en cours',
+    shortLabel: 'En cours',
+    stepIndex: 2,
+    badgeClass: 'bg-orange-100 text-orange-800 border border-orange-200',
   },
   assigne: {
     key: 'assigne',
@@ -90,8 +101,21 @@ const ARTISAN_TRANSITION_MAP = {
   ],
 }
 
-export function getNextArtisanTransitions(rawStatus) {
-  const normalized = normalizeOrderStatus(rawStatus)
+const ARTISAN_LEGACY_TRANSITION_MAP = {
+  en_attente: [
+    { nextStatus: 'en_cours', label: 'Accepter / Démarrer', tone: 'orange' },
+  ],
+  en_cours: [
+    { nextStatus: 'terminee', label: 'Marquer terminée', tone: 'emerald' },
+  ],
+}
+
+export function getNextArtisanTransitions(rawStatus, useSixStates = FEATURE_FLAGS.V2_LIFECYCLE_6_STATES) {
+  const value = String(rawStatus || 'en_attente').toLowerCase().trim()
+  const normalized = STATUS_ALIASES[value] || value
+  if (!useSixStates) {
+    return ARTISAN_LEGACY_TRANSITION_MAP[normalized] || []
+  }
   return ARTISAN_TRANSITION_MAP[normalized] || []
 }
 

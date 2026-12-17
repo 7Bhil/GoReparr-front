@@ -1,8 +1,9 @@
-import { api, getToken, setToken, removeToken } from './api'
+import { api, getToken, setToken, removeToken, fetchSanctumCsrfCookie } from './api'
 import { isPrivilegedUser } from '@/auth/permissions'
 
 const AUTH_MODE = (import.meta.env.VITE_AUTH_MODE || 'token').toLowerCase()
 const SESSION_STARTED_KEY = 'goreparr_session_started_at'
+const SESSION_SERVER_EXPIRES_KEY = 'goreparr_session_expires_at'
 export const PRIVILEGED_SESSION_TTL_MS = 4 * 60 * 60 * 1000 // 4 heures
 
 function readSessionStartedAt() {
@@ -14,12 +15,30 @@ function readSessionStartedAt() {
   }
 }
 
+function readServerExpiresAt() {
+  try {
+    const value = sessionStorage.getItem(SESSION_SERVER_EXPIRES_KEY)
+    return value ? Number(value) : null
+  } catch {
+    return null
+  }
+}
+
 export function recordPrivilegedLogin(user) {
   try {
     if (isPrivilegedUser(user)) {
-      sessionStorage.setItem(SESSION_STARTED_KEY, String(Date.now()))
+      if (!readSessionStartedAt()) {
+        sessionStorage.setItem(SESSION_STARTED_KEY, String(Date.now()))
+      }
+      if (user?.session_expires_at) {
+        const expMs = new Date(user.session_expires_at).getTime()
+        if (Number.isFinite(expMs)) {
+          sessionStorage.setItem(SESSION_SERVER_EXPIRES_KEY, String(expMs))
+        }
+      }
     } else {
       sessionStorage.removeItem(SESSION_STARTED_KEY)
+      sessionStorage.removeItem(SESSION_SERVER_EXPIRES_KEY)
     }
     // Supprimer l'ancienne clé localStorage si présente
     localStorage.removeItem('goreparr_admin_login_at')
@@ -31,6 +50,7 @@ export function recordPrivilegedLogin(user) {
 export function clearPrivilegedLogin() {
   try {
     sessionStorage.removeItem(SESSION_STARTED_KEY)
+    sessionStorage.removeItem(SESSION_SERVER_EXPIRES_KEY)
     localStorage.removeItem('goreparr_admin_login_at')
   } catch {
     // Ignorer
@@ -39,6 +59,12 @@ export function clearPrivilegedLogin() {
 
 export function isPrivilegedSessionExpired(user, now = Date.now()) {
   if (!isPrivilegedUser(user)) return false
+  const serverExp = user?.session_expires_at
+    ? new Date(user.session_expires_at).getTime()
+    : readServerExpiresAt()
+  if (serverExp && Number.isFinite(serverExp) && now >= serverExp) {
+    return true
+  }
   const startedAt = readSessionStartedAt()
   if (!startedAt || !Number.isFinite(startedAt)) return false
   return now - startedAt >= PRIVILEGED_SESSION_TTL_MS
@@ -122,6 +148,11 @@ export async function verifySession({ signal } = {}) {
     return { user: null, verified: false }
   }
 
+  if (isPrivilegedSessionExpired(verifiedUser)) {
+    await logoutSession()
+    return { user: null, verified: false }
+  }
+
   if (isPrivilegedUser(verifiedUser) && !readSessionStartedAt()) {
     recordPrivilegedLogin(verifiedUser)
   }
@@ -130,6 +161,9 @@ export async function verifySession({ signal } = {}) {
 }
 
 export async function loginSession(loginInput, password) {
+  if (AUTH_MODE === 'cookie') {
+    await fetchSanctumCsrfCookie().catch(() => false)
+  }
   const data = await api.post('/auth/login', {
     login: loginInput,
     password
@@ -145,6 +179,9 @@ export async function loginSession(loginInput, password) {
 }
 
 export async function registerSession(payload) {
+  if (AUTH_MODE === 'cookie') {
+    await fetchSanctumCsrfCookie().catch(() => false)
+  }
   const data = await api.post('/auth/register', payload)
   rotateTokenIfProvided(data)
   const currentUser = extractUserFromPayload(data)

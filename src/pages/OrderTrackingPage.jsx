@@ -4,6 +4,7 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import SEOHead from '@/components/ui/SEOHead'
 import OrderChatPanel from '@/components/shared/OrderChatPanel'
+import FEATURE_FLAGS from '@/config/features'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/services/api'
 import { subscribeOrderRealtime } from '@/services/realtime'
@@ -85,7 +86,12 @@ export default function OrderTrackingPage() {
       }
     } catch (err) {
       if (!silent) {
-        setErrorMsg(err?.message || "Impossible de charger le suivi de l'intervention.")
+        if (err?.status === 401 || err?.status === 403) {
+          setOrder(null)
+          setErrorMsg("Accès refusé : connectez-vous avec le compte client ou artisan propriétaire de cette commande.")
+        } else {
+          setErrorMsg(err?.message || "Impossible de charger le suivi de l'intervention.")
+        }
       }
     } finally {
       if (!silent) setLoading(false)
@@ -304,14 +310,16 @@ export default function OrderTrackingPage() {
                       </button>
                     </a>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setChatOpen((prev) => !prev)}
-                    className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>{chatOpen ? 'Masquer le chat' : 'Chat en direct'}</span>
-                  </button>
+                  {FEATURE_FLAGS.V2_ORDER_CHAT && (
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen((prev) => !prev)}
+                      className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                      <span>{chatOpen ? 'Masquer le chat' : 'Chat en direct'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -365,7 +373,7 @@ export default function OrderTrackingPage() {
               </div>
             </div>
 
-            {chatOpen && (
+            {FEATURE_FLAGS.V2_ORDER_CHAT && chatOpen && (
               <OrderChatPanel
                 orderId={order.id}
                 orderRef={order.order_ref || `GR-${order.id}`}

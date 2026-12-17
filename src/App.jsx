@@ -11,6 +11,7 @@ import AuthPortal from '@/components/AuthPortal'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 
 import { lazy, Suspense } from 'react'
+import FEATURE_FLAGS from '@/config/features'
 
 // Public Pages
 const ServicesPage = lazy(() => import('@/pages/ServicesPage'))
@@ -146,8 +147,22 @@ function App() {
             <Route path="/annuaire" element={<PublicArtisanDirectoryPage />} />
             <Route path="/artisans-annuaire" element={<Navigate to="/annuaire" replace />} />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
-            <Route path="/tracking" element={<OrderTrackingPage />} />
-            <Route path="/tracking/:orderId" element={<OrderTrackingPage />} />
+            <Route
+              path="/tracking"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Vérification de votre session de suivi...">
+                  <OrderTrackingPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/tracking/:orderId"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Vérification de votre session de suivi...">
+                  <OrderTrackingPage />
+                </RouteGuard>
+              }
+            />
             <Route element={<AuthPortal />}>
               <Route path="/signup" element={null} />
               <Route path="/login" element={null} />
@@ -173,8 +188,8 @@ function App() {
               <Route path="become-artisan" element={<DashboardBecomeArtisan />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
-              <Route path="parrainage" element={<DashboardReferral />} />
-              <Route path="referral" element={<Navigate to="/dashboard/parrainage" replace />} />
+              <Route path="parrainage" element={FEATURE_FLAGS.V2_REFERRAL ? <DashboardReferral /> : <Navigate to="/dashboard" replace />} />
+              <Route path="referral" element={<Navigate to={FEATURE_FLAGS.V2_REFERRAL ? '/dashboard/parrainage' : '/dashboard'} replace />} />
             </Route>
 
             {/* Artisan Pro Space */}
@@ -192,8 +207,8 @@ function App() {
               <Route path="profile" element={<ArtisanProfile />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
-              <Route path="parrainage" element={<DashboardReferral />} />
-              <Route path="referral" element={<Navigate to="/dashboard/parrainage" replace />} />
+              <Route path="parrainage" element={FEATURE_FLAGS.V2_REFERRAL ? <DashboardReferral /> : <Navigate to="/dashboard" replace />} />
+              <Route path="referral" element={<Navigate to={FEATURE_FLAGS.V2_REFERRAL ? '/dashboard/parrainage' : '/dashboard'} replace />} />
             </Route>
 
             <Route
@@ -210,8 +225,8 @@ function App() {
               <Route path="profile" element={<ArtisanProfile />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
-              <Route path="parrainage" element={<DashboardReferral />} />
-              <Route path="referral" element={<Navigate to="/dashboard/parrainage" replace />} />
+              <Route path="parrainage" element={FEATURE_FLAGS.V2_REFERRAL ? <DashboardReferral /> : <Navigate to="/dashboard" replace />} />
+              <Route path="referral" element={<Navigate to={FEATURE_FLAGS.V2_REFERRAL ? '/dashboard/parrainage' : '/dashboard'} replace />} />
             </Route>
 
             {/* Admin Portal Space */}
@@ -230,7 +245,7 @@ function App() {
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
-              <Route path="b2b-contracts" element={<AdminB2BContracts />} />
+              <Route path="b2b-contracts" element={FEATURE_FLAGS.V2_B2B_CONTRACTS ? <AdminB2BContracts /> : <Navigate to="/go" replace />} />
               <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payments" element={<AdminPayments />} />
               <Route path="complaints" element={<AdminComplaints />} />
@@ -293,6 +308,7 @@ function App() {
             <Route path="/finance/syscohada" element={<Navigate to="/direction-financiere/syscohada" replace />} />
             <Route path="/finance/fiscalite" element={<Navigate to="/direction-financiere/fiscalite" replace />} />
             <Route path="/finance/tresorerie" element={<Navigate to="/direction-financiere/tresorerie" replace />} />
+            <Route path="/finance/transactions" element={<Navigate to="/direction-financiere/transactions" replace />} />
             <Route path="/finance/payouts" element={<Navigate to="/direction-financiere/payouts" replace />} />
             <Route path="/finance/notifications" element={<Navigate to="/direction-financiere/notifications" replace />} />
             <Route path="/finance/profile" element={<Navigate to="/direction-financiere/profile" replace />} />

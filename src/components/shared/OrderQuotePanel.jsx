@@ -14,7 +14,12 @@ import {
   Phone,
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush } from '@/services/saspay'
+import {
+  evaluateSasPayVerification,
+  isValidSasPayCheckoutUrl,
+  sendSasPayUSSDPush,
+  verifySasPayTransaction,
+} from '@/services/saspay'
 
 function normalizeQuote(raw, idx) {
   const items = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.lines) ? raw.lines : [])
@@ -186,7 +191,16 @@ export default function OrderQuotePanel({
         orderRef: `${orderRef || orderId}-Q${payingQuote.id}`,
       })
       if (res?.success) {
-        setSaspayTxRef(res.transactionId || res.slug || `SASPAY-Q-${payingQuote.id}`)
+        const ref = res.transactionId || res.slug || ''
+        if (!ref) {
+          setSaspayStep('input')
+          setFeedback({ type: 'error', message: 'Référence de transaction SasPay manquante.' })
+          return
+        }
+        if (res.checkoutUrl && isValidSasPayCheckoutUrl(res.checkoutUrl)) {
+          window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer')
+        }
+        setSaspayTxRef(ref)
         setSaspayStep('waiting_pin')
       } else {
         setSaspayStep('input')
@@ -200,10 +214,33 @@ export default function OrderQuotePanel({
 
   const confirmApproveQuotePayment = async () => {
     if (!payingQuote) return
+    if (!saspayTxRef) {
+      setFeedback({ type: 'error', message: 'Aucune référence de transaction SasPay à vérifier.' })
+      return
+    }
     setSaspayStep('pushing')
+    setFeedback(null)
     try {
+      // SÉCURITÉ (#85) : Vérifier obligatoirement le paiement auprès du backend avant d'approuver le devis
+      const verifyRes = await verifySasPayTransaction(saspayTxRef)
+      const verification = evaluateSasPayVerification(verifyRes, {
+        expectedAmount: payingQuote.totalAmount,
+      })
+
+      if (!verification.confirmed) {
+        setSaspayStep('waiting_pin')
+        setFeedback({
+          type: 'error',
+          message:
+            verification.reason === 'mismatch'
+              ? 'Le montant ou la référence SasPay ne correspond pas à ce devis.'
+              : 'Paiement SasPay non encore confirmé par le serveur. Validez le PIN USSD puis réessayez.',
+        })
+        return
+      }
+
       await api.post(`/orders/${orderId}/quotes/${payingQuote.id}/approve`, {
-        payment_ref: saspayTxRef || `SASPAY-Q-${payingQuote.id}`,
+        payment_ref: saspayTxRef,
         network: saspayNetwork,
       })
       setSaspayStep('verified')
@@ -216,7 +253,7 @@ export default function OrderQuotePanel({
       }, 900)
     } catch (err) {
       setSaspayStep('waiting_pin')
-      setFeedback({ type: 'error', message: err?.message || 'Impossible de valider le paiement du devis.' })
+      setFeedback({ type: 'error', message: err?.message || 'Impossible de vérifier ou valider le paiement du devis.' })
     }
   }
 

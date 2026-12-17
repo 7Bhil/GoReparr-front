@@ -32,32 +32,35 @@ export async function downloadFinanceReport({
   filename,
   fallbackHeaders = [],
   fallbackRows = [],
+  skipRemote = false,
 }) {
-  try {
-    let blob = null
-    if (typeof api.getBlob === 'function') {
-      blob = await api.getBlob(`${endpoint}?format=${format}`)
-    } else if (typeof fetch === 'function') {
-      const token = typeof getToken === 'function' ? getToken() : null
-      const res = await fetch(`${DEFAULT_API_BASE}${endpoint}?format=${format}`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          Accept: format === 'pdf' ? 'application/pdf' : 'text/csv',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      })
-      if (res.ok) {
-        blob = await res.blob()
+  if (!skipRemote) {
+    try {
+      let blob = null
+      if (typeof api.getBlob === 'function') {
+        blob = await api.getBlob(`${endpoint}?format=${format}`)
+      } else if (typeof fetch === 'function') {
+        const token = typeof getToken === 'function' ? getToken() : null
+        const res = await fetch(`${DEFAULT_API_BASE}${endpoint}?format=${format}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            Accept: format === 'pdf' ? 'application/pdf' : 'text/csv',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        })
+        if (res.ok) {
+          blob = await res.blob()
+        }
       }
-    }
 
-    if (blob && blob.size > 0) {
-      triggerBlobDownload(blob, filename)
-      return { source: 'server' }
+      if (blob && blob.size > 0) {
+        triggerBlobDownload(blob, filename)
+        return { source: 'server' }
+      }
+    } catch {
+      // Fallback cleanly to client export when backend export endpoint returns non-blob or unavailable
     }
-  } catch {
-    // Fallback cleanly to client export when backend export endpoint returns non-blob or unavailable
   }
 
   if (format === 'csv') {

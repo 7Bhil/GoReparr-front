@@ -1,11 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { FEATURE_FLAGS, resetFeatureFlagsForTests } from '@/config/features'
 
 const mockApiGet = vi.fn()
 const mockApiPost = vi.fn()
 const mockApiPatch = vi.fn()
 const mockSendSasPay = vi.fn()
+const mockVerifySasPay = vi.fn()
 
 vi.mock('@/services/api', () => ({
   getToken: vi.fn(() => 'test-token'),
@@ -18,9 +20,14 @@ vi.mock('@/services/api', () => ({
   },
 }))
 
-vi.mock('@/services/saspay', () => ({
-  sendSasPayUSSDPush: (...args) => mockSendSasPay(...args),
-}))
+vi.mock('@/services/saspay', async () => {
+  const actual = await vi.importActual('@/services/saspay')
+  return {
+    ...actual,
+    sendSasPayUSSDPush: (...args) => mockSendSasPay(...args),
+    verifySasPayTransaction: (...args) => mockVerifySasPay(...args),
+  }
+})
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
@@ -39,6 +46,11 @@ import DashboardOrder from '@/components/dashboard/DashboardOrder'
 describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parrainage & B2B (#73, #74)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetFeatureFlagsForTests()
+  })
+
+  afterEach(() => {
+    resetFeatureFlagsForTests()
   })
 
   it('OrderQuotePanel permet à l artisan de soumettre un devis complémentaire (#73)', async () => {
@@ -82,6 +94,11 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
       ],
     })
     mockSendSasPay.mockResolvedValueOnce({ success: true, transactionId: 'TX-QUOTE-88' })
+    mockVerifySasPay.mockResolvedValueOnce({
+      success: true,
+      status: 'paid',
+      data: { amount: 12000, status: 'paid' },
+    })
     mockApiPost.mockResolvedValueOnce({ status: 'approved' })
 
     render(
@@ -105,6 +122,7 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
     fireEvent.click(screen.getByRole('button', { name: /Confirmer l'approbation & le paiement/i }))
 
     await waitFor(() => {
+      expect(mockVerifySasPay).toHaveBeenCalledWith('TX-QUOTE-88')
       expect(mockApiPost).toHaveBeenCalledWith('/orders/51/quotes/88/approve', {
         payment_ref: 'TX-QUOTE-88',
         network: 'MTN',
@@ -113,6 +131,7 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
   })
 
   it('DashboardOrder applique un code promo avec calcul serveur dans le récapitulatif (#74)', async () => {
+    FEATURE_FLAGS.V2_PROMO_CODES = true
     mockApiGet.mockResolvedValueOnce({ data: [] })
     mockApiPost.mockResolvedValueOnce({
       code: 'BENIN20',

@@ -13,6 +13,7 @@ import {
   normalizeOrderStatus,
 } from '@/utils/orderLifecycle'
 import { subscribeOrderRealtime, resetEchoForTests } from '@/services/realtime'
+import { FEATURE_FLAGS, resetFeatureFlagsForTests } from '@/config/features'
 
 const mockApiGet = vi.fn()
 const mockApiPost = vi.fn()
@@ -65,10 +66,12 @@ describe('Lot V2.1 — Lifecycle, Realtime, Dispatch & Chat (#67, #68, #69)', ()
   })
 
   afterEach(() => {
+    resetFeatureFlagsForTests()
     resetEchoForTests()
   })
 
   it('couvre les 6 statuts stricts et les transitions artisan/client (#68)', () => {
+    FEATURE_FLAGS.V2_LIFECYCLE_6_STATES = true
     expect(normalizeOrderStatus('termine')).toBe('terminee')
     expect(normalizeOrderStatus('en_cours')).toBe('assigne')
     expect(getNextArtisanTransitions('en_attente')[0].nextStatus).toBe('assigne')
@@ -161,6 +164,7 @@ describe('Lot V2.1 — Lifecycle, Realtime, Dispatch & Chat (#67, #68, #69)', ()
   })
 
   it('ArtisanRequests affiche le timer expires_at et les boutons de transition (#68)', async () => {
+    FEATURE_FLAGS.V2_LIFECYCLE_6_STATES = true
     const expiresAt = new Date(Date.now() + 45000).toISOString()
     mockApiGet.mockResolvedValueOnce([
       {
@@ -195,6 +199,7 @@ describe('Lot V2.1 — Lifecycle, Realtime, Dispatch & Chat (#67, #68, #69)', ()
   })
 
   it('DashboardOrders permet au client de valider et clôturer une mission terminée (#68)', async () => {
+    FEATURE_FLAGS.V2_LIFECYCLE_6_STATES = true
     mockApiGet.mockResolvedValueOnce([
       {
         id: 77,
@@ -265,6 +270,7 @@ describe('Lot V2.1 — Lifecycle, Realtime, Dispatch & Chat (#67, #68, #69)', ()
   })
 
   it('AdminComplaints expose le Chat Litige pour les réclamations liées à une commande (#69)', async () => {
+    FEATURE_FLAGS.V2_ORDER_CHAT = true
     mockApiGet.mockResolvedValueOnce([
       {
         id: 12,

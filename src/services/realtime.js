@@ -1,26 +1,10 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
-import { getToken } from '@/services/api'
+import { getToken, getCsrfTokenFromCookie, getBackendOrigin } from '@/services/api'
+import FEATURE_FLAGS from '@/config/features'
 
 let echoInstance = null
 let activeConnectionMode = 'polling_fallback'
-
-const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001/api/v1'
-
-function resolveBackendOrigin() {
-  return DEFAULT_API_BASE.replace(/\/api(\/v\d+)?\/?$/i, '')
-}
-
-function readXsrfCookie() {
-  if (typeof document === 'undefined' || !document.cookie) return null
-  const match = document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='))
-  if (!match) return null
-  try {
-    return decodeURIComponent(match.split('=').slice(1).join('='))
-  } catch {
-    return null
-  }
-}
 
 const STATUS_EVENT_NAMES = [
   '.OrderStatusUpdated',
@@ -45,7 +29,7 @@ export function getRealtimeConfig() {
   const host = import.meta.env.VITE_REVERB_HOST || (typeof window !== 'undefined' ? window.location.hostname : 'localhost')
   const scheme = import.meta.env.VITE_REVERB_SCHEME || (typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'https' : 'http')
   const port = Number(import.meta.env.VITE_REVERB_PORT || (scheme === 'https' ? 443 : 8080))
-  const backendOrigin = resolveBackendOrigin()
+  const backendOrigin = getBackendOrigin()
 
   return {
     key,
@@ -58,6 +42,10 @@ export function getRealtimeConfig() {
 }
 
 export function getEchoInstance() {
+  if (!FEATURE_FLAGS.V2_REALTIME_ECHO) {
+    activeConnectionMode = 'polling_fallback'
+    return null
+  }
   if (echoInstance) return echoInstance
   if (typeof window === 'undefined') return null
 
@@ -80,8 +68,8 @@ export function getEchoInstance() {
       authEndpoint: cfg.authEndpoint,
       authorizer: (channel) => ({
         authorize: (socketId, callback) => {
-          const xsrfToken = readXsrfCookie()
-          const bearerToken = typeof getToken === 'function' ? getToken() : null
+          const xsrfToken = getCsrfTokenFromCookie()
+          const bearerToken = getToken()
           fetch(cfg.authEndpoint, {
             method: 'POST',
             credentials: 'include',
@@ -154,6 +142,33 @@ function bindEvents(channel, eventNames, handler) {
   }
 }
 
+function attachChannelSubscriptionFallback(channel, onSubscriptionSucceeded, onSubscriptionError) {
+  if (!channel) return () => {}
+  const cleanups = []
+
+  if (typeof channel.subscribed === 'function') {
+    channel.subscribed(onSubscriptionSucceeded)
+  }
+  if (typeof channel.error === 'function') {
+    channel.error(onSubscriptionError)
+  }
+  const sub = channel.subscription
+  if (sub && typeof sub.bind === 'function') {
+    sub.bind('pusher:subscription_succeeded', onSubscriptionSucceeded)
+    sub.bind('pusher:subscription_error', onSubscriptionError)
+    cleanups.push(() => {
+      if (typeof sub.unbind === 'function') {
+        sub.unbind('pusher:subscription_succeeded', onSubscriptionSucceeded)
+        sub.unbind('pusher:subscription_error', onSubscriptionError)
+      }
+    })
+  }
+
+  return () => {
+    cleanups.forEach((fn) => fn())
+  }
+}
+
 export function subscribeOrderRealtime(
   orderId,
   {
@@ -171,11 +186,12 @@ export function subscribeOrderRealtime(
   const echo = getEchoInstance()
   let channel = null
   let fallbackTimer = null
-  let mode = 'polling_fallback'
+  let subscriptionConfirmed = false
+  let cleanupSubEvents = () => {}
 
   const startPollingFallback = () => {
-    mode = 'polling_fallback'
-    if (typeof onModeChange === 'function') onModeChange(mode)
+    activeConnectionMode = 'polling_fallback'
+    if (typeof onModeChange === 'function') onModeChange('polling_fallback')
     if (!fallbackTimer && typeof onPollFallback === 'function') {
       fallbackTimer = setInterval(() => {
         onPollFallback()
@@ -197,21 +213,33 @@ export function subscribeOrderRealtime(
       bindEvents(channel, LOCATION_EVENT_NAMES, (payload) => onLocationUpdated?.(payload))
       bindEvents(channel, MESSAGE_EVENT_NAMES, (payload) => onMessageSent?.(payload))
 
-      const pusherConn = echo?.connector?.pusher?.connection
-      if (pusherConn?.state === 'connected') {
-        mode = 'reverb'
-        onModeChange?.('reverb')
-      } else {
-        startPollingFallback()
-      }
+      // Toujours rester en fallback polling tant que l'abonnement au canal privé n'est pas confirmé
+      startPollingFallback()
 
-      if (pusherConn && typeof pusherConn.bind === 'function') {
-        const handleConnected = () => {
-          mode = 'reverb'
+      cleanupSubEvents = attachChannelSubscriptionFallback(
+        channel,
+        () => {
+          subscriptionConfirmed = true
+          activeConnectionMode = 'reverb'
           stopPollingFallback()
           onModeChange?.('reverb')
+        },
+        () => {
+          subscriptionConfirmed = false
+          startPollingFallback()
+        }
+      )
+
+      const pusherConn = echo?.connector?.pusher?.connection
+      if (pusherConn && typeof pusherConn.bind === 'function') {
+        const handleConnected = () => {
+          if (subscriptionConfirmed) {
+            stopPollingFallback()
+            onModeChange?.('reverb')
+          }
         }
         const handleDisconnected = () => {
+          subscriptionConfirmed = false
           startPollingFallback()
         }
         pusherConn.bind('connected', handleConnected)
@@ -219,6 +247,7 @@ export function subscribeOrderRealtime(
         pusherConn.bind('error', handleDisconnected)
 
         return () => {
+          cleanupSubEvents()
           stopPollingFallback()
           if (typeof pusherConn.unbind === 'function') {
             pusherConn.unbind('connected', handleConnected)
@@ -241,6 +270,7 @@ export function subscribeOrderRealtime(
   }
 
   return () => {
+    cleanupSubEvents()
     stopPollingFallback()
     if (echo && channel) {
       try {
@@ -276,11 +306,19 @@ export function subscribeArtisanRealtime(
   const channelName = `artisan.${artisanId}`
   const echo = getEchoInstance()
   let fallbackTimer = null
+  let cleanupSubEvents = () => {}
 
   const startPolling = () => {
     onModeChange?.('polling_fallback')
     if (!fallbackTimer && typeof onPollFallback === 'function') {
       fallbackTimer = setInterval(onPollFallback, fallbackIntervalMs)
+    }
+  }
+
+  const stopPolling = () => {
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer)
+      fallbackTimer = null
     }
   }
 
@@ -294,8 +332,19 @@ export function subscribeArtisanRealtime(
         onStatusUpdated?.(payload)
       })
       startPolling()
+      cleanupSubEvents = attachChannelSubscriptionFallback(
+        channel,
+        () => {
+          stopPolling()
+          onModeChange?.('reverb')
+        },
+        () => {
+          startPolling()
+        }
+      )
       return () => {
-        if (fallbackTimer) clearInterval(fallbackTimer)
+        cleanupSubEvents()
+        stopPolling()
         try {
           echo.leave(channelName)
         } catch {
@@ -310,6 +359,7 @@ export function subscribeArtisanRealtime(
   }
 
   return () => {
-    if (fallbackTimer) clearInterval(fallbackTimer)
+    cleanupSubEvents()
+    stopPolling()
   }
 }

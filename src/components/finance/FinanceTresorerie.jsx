@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Landmark, CheckCircle2, Download, FileText, Loader2, AlertCircle } from 'lucide-react'
 import { api } from '@/services/api'
+import { FEATURE_FLAGS } from '@/config/features'
+import { fetchAllTransactions, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '@/services/billing'
 import { downloadFinanceReport } from '@/utils/financeExport'
 
 function normalizeAccount(raw, idx) {
@@ -24,6 +26,35 @@ export default function FinanceTresorerie() {
   const fetchTresorerie = useCallback(async () => {
     setLoading(true)
     try {
+      if (!FEATURE_FLAGS.V2_FINANCE_ENDPOINTS) {
+        const [{ transactions = [] }, statsRes] = await Promise.all([
+          fetchAllTransactions(),
+          api.get('/admin/stats').catch(() => null),
+        ])
+        const gatewayTotals = new Map()
+        for (const tx of transactions) {
+          if (tx.status !== TRANSACTION_STATUSES.PAID) continue
+          const gw = String(tx.gateway || 'saspay').toUpperCase()
+          const sign = tx.type === TRANSACTION_TYPES.ARTISAN_PAYOUT || tx.type === TRANSACTION_TYPES.REFUND ? -1 : 1
+          gatewayTotals.set(gw, (gatewayTotals.get(gw) || 0) + sign * Number(tx.amount || 0))
+        }
+        const accounts = Array.from(gatewayTotals.entries()).map(([gw, solde], idx) => ({
+          id: `gw-${idx + 1}`,
+          institution: `Passerelle ${gw}`,
+          type: 'Solde flux confirmés',
+          rib: gw,
+          solde: Math.max(0, Math.round(solde)),
+          statut: 'Actif',
+        }))
+        const computedTotal =
+          Number(statsRes?.total_revenue ?? statsRes?.treasury_balance ?? 0) ||
+          accounts.reduce((sum, b) => sum + b.solde, 0)
+        setBankAccounts(accounts)
+        setTotalTresorerie(computedTotal)
+        setErrorMsg('')
+        return
+      }
+
       const res = await api.get('/finance/tresorerie')
       const rawList = Array.isArray(res) ? res : (res?.accounts || res?.wallets || res?.data || [])
       const normalized = rawList.map(normalizeAccount)
@@ -52,6 +83,7 @@ export default function FinanceTresorerie() {
         filename: `tresorerie-goreparr.${format}`,
         fallbackHeaders: ['Institution', 'Type', 'Référence / RIB', 'Statut', 'Solde (FCFA)'],
         fallbackRows: bankAccounts.map((acc) => [acc.institution, acc.type, acc.rib, acc.statut, acc.solde]),
+        skipRemote: !FEATURE_FLAGS.V2_FINANCE_ENDPOINTS,
       })
     } finally {
       setExporting('')

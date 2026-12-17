@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { FileText, Download, Loader2, AlertCircle } from 'lucide-react'
 import { api } from '@/services/api'
+import { FEATURE_FLAGS } from '@/config/features'
+import { fetchAllTransactions, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '@/services/billing'
 import { downloadFinanceReport } from '@/utils/financeExport'
 
 function normalizeTaxRow(raw, idx) {
@@ -29,6 +31,41 @@ export default function FinanceFiscalite() {
   const fetchFiscalite = useCallback(async () => {
     setLoading(true)
     try {
+      if (!FEATURE_FLAGS.V2_FINANCE_ENDPOINTS) {
+        const { transactions = [] } = await fetchAllTransactions()
+        const paidClientPayments = transactions.filter(
+          (tx) => tx.type === TRANSACTION_TYPES.CLIENT_PAYMENT && tx.status === TRANSACTION_STATUSES.PAID
+        )
+        const rows = paidClientPayments.map((tx, idx) => {
+          const commissionTtc = Number(tx.commissionAmount || 0)
+          const ht = Math.round(commissionTtc / 1.18)
+          const tva = Math.max(0, commissionTtc - ht)
+          return {
+            id: tx.reference || tx.orderRef || `TX-${idx + 1}`,
+            date: tx.dateIso || '-',
+            client: tx.clientName || 'Client',
+            service: tx.serviceName || 'Commission prestation',
+            ht,
+            tva,
+            ttc: commissionTtc,
+            status: 'Calculé flux réels',
+          }
+        })
+        const tvaTotal = rows.reduce((s, r) => s + r.tva, 0)
+        const aibTotal = paidClientPayments.reduce(
+          (s, tx) => s + Math.round(Number(tx.commissionAmount || 0) * 0.01),
+          0
+        )
+        setInvoices(rows)
+        setSummary({
+          tvaTotal,
+          aibTotal,
+          taxStatus: rows.length > 0 ? 'Calculé sur flux confirmés' : 'En attente de flux',
+        })
+        setErrorMsg('')
+        return
+      }
+
       const res = await api.get('/finance/fiscalite')
       const rawList = Array.isArray(res) ? res : (res?.invoices || res?.declarations || res?.data || [])
       const normalized = rawList.map(normalizeTaxRow)
@@ -59,6 +96,7 @@ export default function FinanceFiscalite() {
         filename: `declaration-fiscale-benin.${format}`,
         fallbackHeaders: ['Facture', 'Date', 'Bénéficiaire', 'Objet', 'HT (FCFA)', 'TVA 18% (FCFA)', 'TTC (FCFA)'],
         fallbackRows: invoices.map((inv) => [inv.id, inv.date, inv.client, inv.service, inv.ht, inv.tva, inv.ttc]),
+        skipRemote: !FEATURE_FLAGS.V2_FINANCE_ENDPOINTS,
       })
     } finally {
       setExporting('')

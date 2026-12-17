@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
+import { FEATURE_FLAGS } from '@/config/features'
 import OrderChatPanel from '@/components/shared/OrderChatPanel'
 
 export default function AdminComplaints() {
@@ -245,7 +246,7 @@ export default function AdminComplaints() {
 
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          {(ticket.order?.id || ticket.order_id) && (
+                          {FEATURE_FLAGS.V2_ORDER_CHAT && (ticket.order?.id || ticket.order_id) && (
                             <button
                               type="button"
                               onClick={() => {

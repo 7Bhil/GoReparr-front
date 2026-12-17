@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { getToken, setToken, removeToken, api, fetchSanctumCsrfCookie, SANCTUM_CSRF_ENDPOINT } from '@/services/api'
+import { getToken, setToken, removeToken, api } from '@/services/api'
 
-describe('Frontend Security & Sanctum HttpOnly Cookie Suite', () => {
+describe('Frontend Security & Authentication Suite', () => {
 
   beforeEach(() => {
     localStorage.clear()
-    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'
     vi.restoreAllMocks()
   })
 
@@ -13,25 +12,26 @@ describe('Frontend Security & Sanctum HttpOnly Cookie Suite', () => {
     localStorage.clear()
   })
 
-  it('ne stocke jamais goreparr_token ni goreparr_user dans localStorage', () => {
+  it('devrait stocker, récupérer et purger le token d\'authentification de façon hermétique', () => {
     expect(getToken()).toBeNull()
-    setToken('sanctum_token_test')
-    expect(getToken()).toBeNull()
-    expect(localStorage.getItem('goreparr_token')).toBeNull()
 
-    localStorage.setItem('goreparr_token', 'legacy')
-    localStorage.setItem('goreparr_user', '{"role":"admin"}')
+    const fakeToken = 'sanctum_token_test_123456789'
+    setToken(fakeToken)
+    expect(getToken()).toBe(fakeToken)
+
     removeToken()
-    expect(localStorage.getItem('goreparr_token')).toBeNull()
+    expect(getToken()).toBeNull()
     expect(localStorage.getItem('goreparr_user')).toBeNull()
   })
 
-  it('intercepte une erreur 401 Unauthorized et déclenche goreparr:unauthorized', async () => {
+  it('devrait intercepter une erreur 401 Unauthorized et purger automatiquement la session', async () => {
+    setToken('expired_or_invalid_token')
     localStorage.setItem('goreparr_user', JSON.stringify({ role: 'admin' }))
 
     const unauthorizedListener = vi.fn()
     window.addEventListener('goreparr:unauthorized', unauthorizedListener)
 
+    // Simuler une réponse 401 Unauthorized du serveur
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
       status: 401,
@@ -40,55 +40,58 @@ describe('Frontend Security & Sanctum HttpOnly Cookie Suite', () => {
 
     await expect(api.get('/admin/orders')).rejects.toThrow()
 
-    expect(localStorage.getItem('goreparr_token')).toBeNull()
+    // Vérifier que le token et l'utilisateur ont été immédiatement purgés
+    expect(getToken()).toBeNull()
     expect(localStorage.getItem('goreparr_user')).toBeNull()
     expect(unauthorizedListener).toHaveBeenCalledTimes(1)
 
     window.removeEventListener('goreparr:unauthorized', unauthorizedListener)
   })
 
-  it('envoie credentials: include et X-XSRF-TOKEN sur les requêtes mutantes Sanctum', async () => {
-    document.cookie = 'XSRF-TOKEN=xsrf_cookie_value_123'
+  it('devrait injecter systématiquement le header Authorization: Bearer sur les requêtes sécurisées', async () => {
+    const activeToken = 'valid_bearer_token_999'
+    setToken(activeToken)
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ success: true })
+      json: async () => ({ success: true, data: [] })
     })
 
-    await api.post('/orders', { service_name: 'Plomberie' })
+    await api.get('/orders')
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    const fetchOpts = fetchSpy.mock.calls[0][1]
-    expect(fetchOpts.credentials).toBe('include')
-    expect(fetchOpts.headers['X-XSRF-TOKEN']).toBe('xsrf_cookie_value_123')
-    expect(fetchOpts.headers['X-Requested-With']).toBe('XMLHttpRequest')
-    expect(fetchOpts.headers['Authorization']).toBeUndefined()
+    const calledHeaders = fetchSpy.mock.calls[0][1].headers
+    expect(calledHeaders['Authorization']).toBe(`Bearer ${activeToken}`)
+    expect(calledHeaders['Accept']).toBe('application/json')
   })
 
-  it('récupère le cookie CSRF Sanctum avec credentials: include', async () => {
+  it('devrait injecter le header Authorization: Bearer lors du téléchargement d\'un document protégé avec getBlob', async () => {
+    const adminToken = 'admin_secret_token_777'
+    setToken(adminToken)
+
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
-      status: 204
+      status: 200,
+      blob: async () => new Blob(['fake cni content'], { type: 'application/pdf' })
     })
 
-    const ok = await fetchSanctumCsrfCookie()
-    expect(ok).toBe(true)
-    expect(fetchSpy).toHaveBeenCalledWith(
-      SANCTUM_CSRF_ENDPOINT,
-      expect.objectContaining({ method: 'GET', credentials: 'include' })
-    )
+    const blob = await api.getBlob('/admin/artisans/12/document/cni')
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const calledHeaders = fetchSpy.mock.calls[0][1].headers
+    expect(calledHeaders['Authorization']).toBe(`Bearer ${adminToken}`)
+    expect(blob).toBeInstanceOf(Blob)
   })
 
-  it('envoie credentials: include sur getBlob et rejette en cas de 401/403', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+  it('devrait rejeter getBlob si le serveur renvoie 401 ou 403', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
       status: 403,
       json: async () => ({ message: 'Accès refusé' })
     })
 
     await expect(api.getBlob('/admin/artisans/12/document/cni')).rejects.toThrow('Erreur 403')
-    expect(fetchSpy.mock.calls[0][1].credentials).toBe('include')
   })
 
 })

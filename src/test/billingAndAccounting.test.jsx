@@ -382,7 +382,8 @@ describe('Module Facturation PDF, Suivi Transactions Admin & Comptabilité Autom
     )
 
     await waitFor(() => {
-      expect(screen.getAllByText(/SYSCOHADA/i).length).toBeGreaterThan(0)
+      expect(screen.getByText(/Partie double équilibrée/i)).toBeInTheDocument()
+      expect(screen.getByText(/Encaissement client Amina Client/i)).toBeInTheDocument()
     })
   })
 })

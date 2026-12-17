@@ -27,7 +27,9 @@ import {
 import { api } from '@/services/api'
 import { resolveOrderCommission, formatNetRateLabel } from '@/utils/commission'
 import { useAuth } from '@/context/AuthContext'
+import { FEATURE_FLAGS } from '@/config/features'
 import { subscribeArtisanRealtime } from '@/services/realtime'
+import OrderQrPass from '@/components/ui/OrderQrPass'
 import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
 import OrderChatPanel from '@/components/shared/OrderChatPanel'
 import {
@@ -151,13 +153,20 @@ export default function ArtisanRequests() {
         type: 'success',
         message: STATUS_SUCCESS_MESSAGES[newStatus] || 'Statut de la mission mis à jour.',
       })
-      if (newStatus === 'en_route' && typeof navigator !== 'undefined' && navigator.geolocation) {
+      if ((newStatus === 'en_route' || newStatus === 'en_cours') && typeof navigator !== 'undefined' && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            api.post(`/orders/${orderId}/location`, {
-              latitude: pos.coords.latitude,
-              longitude: pos.coords.longitude,
-            }).catch(() => {})
+            if (FEATURE_FLAGS.V2_ORDER_LOCATION_PUSH) {
+              api.post(`/orders/${orderId}/location`, {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+              }).catch(() => {})
+            } else {
+              api.patch('/artisan/update-location', {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+              }).catch(() => {})
+            }
           },
           () => {}
         )
@@ -424,31 +433,35 @@ export default function ArtisanRequests() {
                       <span>Voir tous les détails</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setQuoteOrder(req)}
-                      className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors flex items-center gap-1.5"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Devis & Photos</span>
-                    </button>
+                    {FEATURE_FLAGS.V2_ORDER_QUOTES && (
+                      <button
+                        type="button"
+                        onClick={() => setQuoteOrder(req)}
+                        className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors flex items-center gap-1.5"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Devis & Photos</span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUnreadByOrder((prev) => ({ ...prev, [req.id]: 0 }))
-                        setChatOrder(req)
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center gap-1.5"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-orange-400" />
-                      <span>Chat</span>
-                      {(unreadByOrder[req.id] || req.unread_messages_count || 0) > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px]">
-                          {unreadByOrder[req.id] || req.unread_messages_count}
-                        </span>
-                      )}
-                    </button>
+                    {FEATURE_FLAGS.V2_ORDER_CHAT && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUnreadByOrder((prev) => ({ ...prev, [req.id]: 0 }))
+                          setChatOrder(req)
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center gap-1.5"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-orange-400" />
+                        <span>Chat</span>
+                        {(unreadByOrder[req.id] || req.unread_messages_count || 0) > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px]">
+                            {unreadByOrder[req.id] || req.unread_messages_count}
+                          </span>
+                        )}
+                      </button>
+                    )}
 
                     {transitions.map((t) => {
                       const toneClasses =
@@ -659,6 +672,15 @@ export default function ArtisanRequests() {
                 </div>
               )}
 
+              {/* Pass QR / Validation terrain client <-> artisan (PR #61 restored) */}
+              {normalizeOrderStatus(selectedOrder.status) !== 'annulee' && (
+                <OrderQrPass
+                  orderRef={selectedOrder.order_ref || `GR-${selectedOrder.id}`}
+                  clientName={selClientName}
+                  mode="artisan"
+                />
+              )}
+
               {/* Actions Footer Modal */}
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
                 <button
@@ -669,19 +691,21 @@ export default function ArtisanRequests() {
                   Fermer
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ord = selectedOrder
-                    setSelectedOrder(null)
-                    setUnreadByOrder((prev) => ({ ...prev, [ord.id]: 0 }))
-                    setChatOrder(ord)
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5"
-                >
-                  <MessageSquare className="w-4 h-4 text-orange-400" />
-                  <span>Ouvrir le chat</span>
-                </button>
+                {FEATURE_FLAGS.V2_ORDER_CHAT && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ord = selectedOrder
+                      setSelectedOrder(null)
+                      setUnreadByOrder((prev) => ({ ...prev, [ord.id]: 0 }))
+                      setChatOrder(ord)
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5"
+                  >
+                    <MessageSquare className="w-4 h-4 text-orange-400" />
+                    <span>Ouvrir le chat</span>
+                  </button>
+                )}
 
                 {getNextArtisanTransitions(selectedOrder.status).map((t) => (
                   <button
@@ -745,7 +769,7 @@ export default function ArtisanRequests() {
       )}
 
       {/* Modal Devis complémentaire & Photos Avant/Après (#73) */}
-      {quoteOrder && (
+      {FEATURE_FLAGS.V2_ORDER_QUOTES && quoteOrder && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setQuoteOrder(null)}
@@ -764,7 +788,7 @@ export default function ArtisanRequests() {
       )}
 
       {/* Modal Chat Intervention Artisan <-> Client / Support */}
-      {chatOrder && (
+      {FEATURE_FLAGS.V2_ORDER_CHAT && chatOrder && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setChatOrder(null)}

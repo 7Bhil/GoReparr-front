@@ -50,7 +50,6 @@ export const ROLE_CAPABILITIES = Object.freeze({
   ],
   [ROLES.MODERATOR]: [
     CAPABILITIES.PORTAL_CLIENT,
-    CAPABILITIES.PORTAL_ADMIN,
     CAPABILITIES.PORTAL_MODERATION,
     CAPABILITIES.BILLING_INVOICES_VIEW
   ],
@@ -215,7 +214,7 @@ export function getDefaultRouteForUser(user) {
     case ROLES.SUPPORT:
       return '/service-client'
     case ROLES.FINANCE:
-      return '/finance'
+      return '/direction-financiere'
     case ROLES.BLOG_EDITOR:
       return '/redaction'
     case ROLES.ARTISAN:
