@@ -22,6 +22,9 @@ const BlogEditorDashboard = lazy(() => import('@/components/blog/BlogEditorDashb
 const ArtisanProfilePage = lazy(() => import('@/pages/ArtisanProfilePage'))
 const PublicArtisanDirectoryPage = lazy(() => import('@/pages/PublicArtisanDirectoryPage'))
 const OrderTrackingPage = lazy(() => import('@/pages/OrderTrackingPage'))
+const WhatsAppOrderContinuePage = lazy(() => import('@/pages/WhatsAppOrderContinuePage'))
+const WholesalerPortalPage = lazy(() => import('@/pages/WholesalerPortalPage'))
+const DiasporaPortalPage = lazy(() => import('@/pages/DiasporaPortalPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
@@ -147,6 +150,17 @@ function App() {
             <Route path="/annuaire" element={<PublicArtisanDirectoryPage />} />
             <Route path="/artisans-annuaire" element={<Navigate to="/annuaire" replace />} />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
+            <Route path="/diaspora" element={<DiasporaPortalPage />} />
+            <Route path="/order/continue" element={<WhatsAppOrderContinuePage />} />
+            <Route path="/order/continue/:token" element={<WhatsAppOrderContinuePage />} />
+            <Route
+              path="/grossiste"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_WHOLESALER} loadingMessage="Vérification de l'espace grossiste...">
+                  <WholesalerPortalPage />
+                </RouteGuard>
+              }
+            />
             <Route
               path="/tracking"
               element={
