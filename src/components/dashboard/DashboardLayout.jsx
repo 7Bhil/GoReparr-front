@@ -21,7 +21,8 @@ import {
   ChevronDown,
   AlertTriangle,
   Gift,
-  Receipt
+  Receipt,
+  Award
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -97,6 +98,7 @@ export default function DashboardLayout() {
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount}` : null },
     { path: '/dashboard/invoices', icon: Receipt, label: 'Mes factures PDF', badge: 'PDF' },
+    { path: '/dashboard/bnpl', icon: Award, label: 'Score & BNPL', badge: '2x/3x' },
     { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },

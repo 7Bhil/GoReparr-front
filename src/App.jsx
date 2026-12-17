@@ -42,8 +42,10 @@ const ArtisanDirectory = lazy(() => import('@/components/dashboard/ArtisanDirect
 const DashboardNotifications = lazy(() => import('@/components/dashboard/DashboardNotifications'))
 const DashboardSupport = lazy(() => import('@/components/dashboard/DashboardSupport'))
 const DashboardReferral = lazy(() => import('@/components/dashboard/DashboardReferral'))
+const ClientBnplPanel = lazy(() => import('@/components/dashboard/ClientBnplPanel'))
 const AdminComplaints = lazy(() => import('@/components/admin/AdminComplaints'))
 const AdminB2BContracts = lazy(() => import('@/components/admin/AdminB2BContracts'))
+const AdminBnplMonitor = lazy(() => import('@/components/admin/AdminBnplMonitor'))
 
 // Artisan Pro Space
 const ArtisanLayout = lazy(() => import('@/components/artisan/ArtisanLayout'))
@@ -196,6 +198,7 @@ function App() {
               <Route index element={<DashboardHome />} />
               <Route path="orders" element={<DashboardOrders />} />
               <Route path="invoices" element={<DashboardInvoices />} />
+              <Route path="bnpl" element={<ClientBnplPanel />} />
               <Route path="directory" element={<ArtisanDirectory />} />
               <Route path="order" element={<DashboardOrder />} />
               <Route path="profile" element={<DashboardProfile />} />
@@ -262,6 +265,7 @@ function App() {
               <Route path="b2b-contracts" element={FEATURE_FLAGS.V2_B2B_CONTRACTS ? <AdminB2BContracts /> : <Navigate to="/go" replace />} />
               <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payments" element={<AdminPayments />} />
+              <Route path="bnpl" element={<AdminBnplMonitor />} />
               <Route path="complaints" element={<AdminComplaints />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="settings" element={<AdminSettings />} />

@@ -23,7 +23,8 @@ import {
   User,
   KeyRound,
   Receipt,
-  Building2
+  Building2,
+  Award
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -121,6 +122,13 @@ export default function AdminLayout() {
       label: 'Finances & Payouts', 
       icon: CreditCard, 
       badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : '15%',
+      allowedRoles: [ROLES.ADMIN, ROLES.FINANCE]
+    },
+    {
+      path: '/go/bnpl',
+      label: 'Scoring BNPL',
+      icon: Award,
+      badge: 'BNPL',
       allowedRoles: [ROLES.ADMIN, ROLES.FINANCE]
     },
     { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets', allowedRoles: [ROLES.ADMIN, ROLES.SUPPORT] },

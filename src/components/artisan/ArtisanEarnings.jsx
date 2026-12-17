@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
+import ArtisanBankabilityCard from './ArtisanBankabilityCard'
 
 export default function ArtisanEarnings() {
   const { user } = useAuth()
@@ -108,6 +109,11 @@ export default function ArtisanEarnings() {
           <span>Retrait Mobile Money</span>
         </button>
       </div>
+
+      {/* Passeport de Bancabilité Artisan : IFA, Micro-épargne 5% & Certificat SFD (#94) */}
+      {!loading && (
+        <ArtisanBankabilityCard bankabilityOverride={stats.bankability || null} />
+      )}
 
       {/* Wallet Summary Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
