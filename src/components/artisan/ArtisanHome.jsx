@@ -11,21 +11,28 @@ import {
   ShieldCheck
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
-import { api } from '@/services/api'
+import { api, getCachedResponse } from '@/services/api'
 import PushNotificationCard from '@/components/artisan/PushNotificationCard'
 import { resolveOrderCommission } from '@/utils/commission'
 
 export default function ArtisanHome() {
   const { user } = useAuth()
-  const [artisan, setArtisan] = useState(null)
-  const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(true)
+  const cachedProfile = getCachedResponse('/artisan/profile')
+  const cachedOrders = getCachedResponse('/orders')
+
+  const [artisan, setArtisan] = useState(() =>
+    cachedProfile ? (cachedProfile.artisan || cachedProfile.data || cachedProfile) : null
+  )
+  const [orders, setOrders] = useState(() =>
+    cachedOrders ? (Array.isArray(cachedOrders) ? cachedOrders : (cachedOrders.orders || cachedOrders.data || [])) : []
+  )
+  const [loading, setLoading] = useState(() => !cachedProfile && !cachedOrders)
 
   useEffect(() => {
     let isMounted = true
     Promise.all([
-      api.get('/artisan/profile').catch(() => null),
-      api.get('/orders').catch(() => [])
+      api.get('/artisan/profile', { staleTimeMs: 15000 }).catch(() => null),
+      api.get('/orders', { staleTimeMs: 15000 }).catch(() => [])
     ]).then(([profileRes, ordersRes]) => {
       if (!isMounted) return
       if (profileRes) {

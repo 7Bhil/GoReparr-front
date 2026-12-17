@@ -1,4 +1,4 @@
-import { api, getToken, setToken, removeToken, fetchSanctumCsrfCookie } from './api'
+import { api, getToken, setToken, removeToken, fetchSanctumCsrfCookie, clearApiCache } from './api'
 import { isPrivilegedUser } from '@/auth/permissions'
 
 const AUTH_MODE = (import.meta.env.VITE_AUTH_MODE || 'token').toLowerCase()
@@ -227,6 +227,7 @@ export async function logoutSession() {
 
   removeToken()
   clearPrivilegedLogin()
+  clearApiCache()
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('goreparr:session-cleared'))

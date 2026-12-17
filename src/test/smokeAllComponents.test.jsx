@@ -30,6 +30,12 @@ vi.mock('@/services/api', () => ({
   getToken: () => 'fake-token-pro',
   setToken: vi.fn(),
   removeToken: vi.fn(),
+  getCachedResponse: vi.fn(() => undefined),
+  setCachedResponse: vi.fn(),
+  subscribeApiCache: vi.fn(() => () => {}),
+  clearApiCache: vi.fn(),
+  invalidateApiCache: vi.fn(),
+  DEFAULT_STALE_TIME_MS: 15000,
 }))
 
 // Tous les composants de pages et d'espaces

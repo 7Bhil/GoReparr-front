@@ -22,13 +22,14 @@ import {
   HelpCircle,
   User,
   KeyRound,
-  Receipt
+  Receipt,
+  Building2
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
 import { CAPABILITIES, hasCapability, hasAnyRole, ROLES } from '@/auth/permissions'
 import FEATURE_FLAGS from '@/config/features'
-import { api } from '@/services/api'
+import { useSwrQuery } from '@/hooks/useSwrQuery'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -43,30 +44,11 @@ export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const [stats, setStats] = useState(null)
-
-  useEffect(() => {
-    let isMounted = true
-    const controller = new AbortController()
-    if (isStaff) {
-      api.get('/admin/stats', { signal: controller.signal })
-        .then((res) => {
-          if (!isMounted) return
-          setStats(res?.data || res)
-        })
-        .catch((err) => {
-          if (err?.isAborted) return
-          console.warn('[AdminLayout] Failed to load admin stats for badges:', err.message)
-          if (isMounted) {
-            setStats(null)
-          }
-        })
-    }
-    return () => {
-      isMounted = false
-      controller.abort()
-    }
-  }, [isStaff, user?.id])
+  const { data: stats, refresh: refreshAdminStats } = useSwrQuery('/admin/stats', {
+    enabled: isStaff,
+    staleTimeMs: 15000,
+    select: (res) => res?.data || res,
+  })
 
   const handleLogout = async () => {
     try {
@@ -431,7 +413,7 @@ export default function AdminLayout() {
 
         {/* Dynamic Admin Sub-Page */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <Outlet context={{ adminStats: stats, refreshAdminStats }} />
         </main>
       </div>
 
