@@ -221,10 +221,12 @@ export default function OrderQuotePanel({
     setSaspayStep('pushing')
     setFeedback(null)
     try {
-      // SÉCURITÉ (#85) : Vérifier obligatoirement le paiement auprès du backend avant d'approuver le devis
+      // SÉCURITÉ (#85, #100) : Vérifier obligatoirement le paiement et la concordance stricte côté backend
       const verifyRes = await verifySasPayTransaction(saspayTxRef)
       const verification = evaluateSasPayVerification(verifyRes, {
+        expectedOrderRef: `${orderRef || orderId}-Q${payingQuote.id}`,
         expectedAmount: payingQuote.totalAmount,
+        expectedTransactionRef: saspayTxRef,
       })
 
       if (!verification.confirmed) {

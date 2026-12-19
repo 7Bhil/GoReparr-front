@@ -59,10 +59,8 @@ export default function ArtisanBankabilityCard({ bankabilityOverride = null }) {
   const savingsTarget = Math.max(1, Number(data?.tool_savings?.target_amount ?? 150000))
   const savingsPercent = Math.min(100, Math.round((savingsAccumulated / savingsTarget) * 100))
 
-  // Débloqué uniquement lorsque le serveur confirme l'éligibilité (IFA >= 80 sur 3 mois consécutifs)
-  const isCertificateUnlocked =
-    data?.certificate?.eligible === true ||
-    (data?.certificate?.eligible !== false && ifaScore >= 80 && consecutiveMonths >= 3)
+  // Débloqué UNIQUEMENT lorsque le serveur renvoie explicitement certificate.eligible === true
+  const isCertificateUnlocked = data?.certificate?.eligible === true
 
   const sfdPartners =
     Array.isArray(data?.certificate?.sfd_partners) && data.certificate.sfd_partners.length > 0

@@ -268,6 +268,7 @@ export default function DashboardOrders() {
       const verification = evaluateSasPayVerification(verifyRes, {
         expectedOrderRef: paymentOrder?.id,
         expectedAmount: paymentOrder?.numericPrice,
+        expectedTransactionRef: saspayTxRef,
       })
 
       if (!verification.confirmed) {

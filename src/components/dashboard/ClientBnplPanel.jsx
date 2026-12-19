@@ -65,6 +65,10 @@ export function BnplQuotePaymentSelector({
   quoteOffer = null,
   selectedPlan = 'cash',
   onSelectPlan,
+  onConfirmPlan,
+  confirming = false,
+  confirmedMessage = '',
+  confirmError = '',
 }) {
   const serverEligible = quoteOffer?.bnpl_eligible === true
   const schedules = Array.isArray(quoteOffer?.schedules) ? quoteOffer.schedules : []
@@ -73,6 +77,8 @@ export function BnplQuotePaymentSelector({
   const totalCashAmount = Number(quoteOffer?.total_amount ?? laborCashAmount + partsAmount)
 
   const activeSchedule = schedules.find((s) => s.plan === selectedPlan) || schedules[0] || null
+  const canConfirmSelected =
+    selectedPlan === 'cash' || (serverEligible && schedules.some((s) => s.plan === selectedPlan))
 
   return (
     <div data-testid="bnpl-quote-selector" className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -161,6 +167,38 @@ export function BnplQuotePaymentSelector({
           )}
         </div>
       )}
+
+      {confirmError && (
+        <p role="alert" className="text-xs font-bold text-red-600">
+          {confirmError}
+        </p>
+      )}
+
+      {confirmedMessage ? (
+        <div
+          data-testid="bnpl-plan-confirmed"
+          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{confirmedMessage}</span>
+        </div>
+      ) : (
+        typeof onConfirmPlan === 'function' && (
+          <button
+            type="button"
+            disabled={confirming || !canConfirmSelected}
+            onClick={() => onConfirmPlan(selectedPlan)}
+            className="w-full py-3 px-4 rounded-2xl bg-[#FD6D00] hover:bg-[#DF5E00] disabled:opacity-50 text-white font-black text-xs flex items-center justify-center gap-2 transition-colors"
+          >
+            {confirming ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            <span>
+              {selectedPlan === 'cash'
+                ? 'Confirmer le paiement 100% comptant'
+                : 'Confirmer ce plan BNPL (pièces)'}
+            </span>
+          </button>
+        )
+      )}
     </div>
   )
 }
@@ -168,17 +206,31 @@ export function BnplQuotePaymentSelector({
 export default function ClientBnplPanel({ quoteOfferOverride = null }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [selectedPlan, setSelectedPlan] = useState('cash')
+  const [confirmingPlan, setConfirmingPlan] = useState(false)
+  const [confirmedPlanMessage, setConfirmedPlanMessage] = useState('')
+  const [confirmPlanError, setConfirmPlanError] = useState('')
   const [payingInstallmentId, setPayingInstallmentId] = useState(null)
   const [feedback, setFeedback] = useState('')
 
   const loadScore = async () => {
     setLoading(true)
+    setLoadError('')
     try {
       const res = await api.get('/client/bnpl/score', { staleTimeMs: 15000 })
-      setProfile(res?.data || res)
-    } catch {
+      const payload = res?.data || res
+      if (!payload || typeof payload !== 'object' || payload.score === undefined) {
+        setProfile(null)
+        setLoadError('Réponse de scoring BNPL invalide reçue du serveur.')
+      } else {
+        setProfile(payload)
+      }
+    } catch (err) {
       setProfile(null)
+      setLoadError(
+        err?.message || 'Impossible de charger votre Score GoRéparr depuis le serveur. Veuillez réessayer.'
+      )
     } finally {
       setLoading(false)
     }
@@ -187,6 +239,37 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
   useEffect(() => {
     loadScore()
   }, [])
+
+  const handleConfirmQuotePlan = async (plan) => {
+    const activeOffer = quoteOfferOverride || profile?.active_quote_offer || null
+    const quoteId = activeOffer?.quote_id || activeOffer?.id
+    if (!quoteId || confirmingPlan) {
+      setConfirmPlanError('Identifiant du devis manquant pour soumettre ce mode de règlement.')
+      return
+    }
+    setConfirmingPlan(true)
+    setConfirmPlanError('')
+    setConfirmedPlanMessage('')
+    try {
+      const res = await api.post(`/client/bnpl/quotes/${encodeURIComponent(quoteId)}/confirm`, {
+        plan,
+        ...(activeOffer?.order_id ? { order_id: activeOffer.order_id } : {}),
+      })
+      setConfirmedPlanMessage(
+        res?.message ||
+          (plan === 'cash'
+            ? 'Règlement comptant confirmé côté serveur.'
+            : 'Plan de paiement BNPL pièces confirmé par le serveur.')
+      )
+      await loadScore()
+    } catch (err) {
+      setConfirmPlanError(
+        err?.message || 'Le serveur n’a pas pu valider ce mode de règlement. Veuillez réessayer.'
+      )
+    } finally {
+      setConfirmingPlan(false)
+    }
+  }
 
   const handleEarlyPay = async (installmentId) => {
     if (!installmentId || payingInstallmentId) return
@@ -208,6 +291,33 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
       <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center">
         <Loader2 className="w-6 h-6 animate-spin text-[#FD6D00] mx-auto" />
         <p className="text-xs font-bold text-slate-500 mt-2">Chargement de votre Score GoRéparr...</p>
+      </div>
+    )
+  }
+
+  if (loadError || !profile) {
+    return (
+      <div
+        data-testid="bnpl-error-state"
+        role="alert"
+        className="bg-white rounded-3xl border border-red-200 p-8 text-center space-y-4"
+      >
+        <AlertTriangle className="w-9 h-9 text-red-500 mx-auto" />
+        <div className="space-y-1">
+          <h2 className="text-base font-black text-slate-900">
+            Score GoRéparr temporairement indisponible
+          </h2>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
+            {loadError || 'Impossible de récupérer votre scoring BNPL depuis le serveur.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadScore}
+          className="px-5 py-2.5 rounded-2xl bg-[#0E3864] hover:bg-slate-800 text-white font-extrabold text-xs"
+        >
+          Réessayer
+        </button>
       </div>
     )
   }
@@ -300,7 +410,14 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
         <BnplQuotePaymentSelector
           quoteOffer={quoteOffer}
           selectedPlan={selectedPlan}
-          onSelectPlan={setSelectedPlan}
+          onSelectPlan={(nextPlan) => {
+            setSelectedPlan(nextPlan)
+            setConfirmPlanError('')
+          }}
+          onConfirmPlan={handleConfirmQuotePlan}
+          confirming={confirmingPlan}
+          confirmedMessage={confirmedPlanMessage}
+          confirmError={confirmPlanError}
         />
       )}
 

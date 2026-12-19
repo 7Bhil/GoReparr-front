@@ -638,7 +638,8 @@ export default function DashboardOrder() {
       const verifyRes = await verifySasPayTransaction(saspayTxRef)
       const evaluation = evaluateSasPayVerification(verifyRes, {
         expectedOrderRef: createdOrderRef.current,
-        expectedAmount: serverOrderPrice
+        expectedAmount: serverOrderPrice,
+        expectedTransactionRef: saspayTxRef
       })
 
       if (!evaluation.confirmed) {

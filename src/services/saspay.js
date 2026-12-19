@@ -39,9 +39,14 @@ export function isValidSasPayCheckoutUrl(rawUrl) {
 }
 
 /**
- * Vérifie si la réponse serveur de vérification SasPay confirme explicitement le paiement.
+ * Vérifie strictement si la réponse serveur SasPay confirme explicitement le paiement
+ * ET concorde sans ambiguïté avec la commande, le montant exact et la référence de transaction (#85, #100).
+ * Une réponse incomplète ou incohérente ne produit JAMAIS `confirmed: true`.
  */
-export function evaluateSasPayVerification(verifyRes, { expectedOrderRef = '', expectedAmount = null } = {}) {
+export function evaluateSasPayVerification(
+  verifyRes,
+  { expectedOrderRef = '', expectedAmount = null, expectedTransactionRef = '' } = {}
+) {
   if (!verifyRes || verifyRes.success !== true) {
     const rawStatus = String(verifyRes?.status || verifyRes?.payment_status || verifyRes?.data?.status || '').toLowerCase().trim()
     return {
@@ -58,8 +63,35 @@ export function evaluateSasPayVerification(verifyRes, { expectedOrderRef = '', e
     verifyRes.status || verifyRes.payment_status || verifyRes.data?.status || ''
   ).toLowerCase().trim()
 
-  const returnedOrderRef = verifyRes.order_ref || verifyRes.orderRef || verifyRes.data?.order_ref
-  if (expectedOrderRef && returnedOrderRef && String(returnedOrderRef) !== String(expectedOrderRef)) {
+  if (!SASPAY_PAID_STATUSES.has(normalizedStatus)) {
+    const isPending = SASPAY_PENDING_STATUSES.has(normalizedStatus)
+    return {
+      confirmed: false,
+      verified: false,
+      isPending,
+      reason: isPending ? 'pending' : 'unverified',
+      status: normalizedStatus || 'pending',
+      message: verifyRes.message || ''
+    }
+  }
+
+  // 1. Concordance stricte de la référence de commande (présente et strictement identique)
+  const returnedOrderRef = String(
+    verifyRes.order_ref || verifyRes.orderRef || verifyRes.data?.order_ref || verifyRes.data?.orderRef || ''
+  ).trim()
+  const cleanExpectedOrderRef = String(expectedOrderRef || '').trim()
+
+  if (!returnedOrderRef) {
+    return {
+      confirmed: false,
+      verified: false,
+      isPending: false,
+      reason: 'incomplete',
+      status: 'missing_order_ref',
+      message: 'Référence de commande absente de la réponse de vérification SasPay.'
+    }
+  }
+  if (cleanExpectedOrderRef && returnedOrderRef !== cleanExpectedOrderRef) {
     return {
       confirmed: false,
       verified: false,
@@ -70,35 +102,87 @@ export function evaluateSasPayVerification(verifyRes, { expectedOrderRef = '', e
     }
   }
 
-  const returnedAmount = verifyRes.amount ?? verifyRes.data?.amount
-  if (
-    expectedAmount !== null &&
-    expectedAmount !== undefined &&
-    Number.isFinite(Number(expectedAmount)) &&
-    Number(expectedAmount) > 0 &&
-    returnedAmount !== null &&
-    returnedAmount !== undefined &&
-    Number.isFinite(Number(returnedAmount)) &&
-    Number(returnedAmount) < Number(expectedAmount)
-  ) {
+  // 2. Concordance stricte du montant numérique (présent, positif et strictement égal au montant attendu)
+  const rawReturnedAmount = verifyRes.amount ?? verifyRes.data?.amount
+  const returnedAmount =
+    rawReturnedAmount === null || rawReturnedAmount === undefined || rawReturnedAmount === ''
+      ? Number.NaN
+      : Number(rawReturnedAmount)
+
+  if (!Number.isFinite(returnedAmount) || returnedAmount <= 0) {
     return {
       confirmed: false,
       verified: false,
       isPending: false,
-      reason: 'mismatch',
-      status: 'insufficient_amount',
-      message: 'Le montant payé est inférieur au montant attendu.'
+      reason: 'incomplete',
+      status: 'missing_amount',
+      message: 'Montant payé absent ou invalide dans la réponse SasPay.'
     }
   }
 
-  const confirmed = SASPAY_PAID_STATUSES.has(normalizedStatus)
-  const isPending = !confirmed && SASPAY_PENDING_STATUSES.has(normalizedStatus)
+  if (expectedAmount !== null && expectedAmount !== undefined) {
+    const expectedNum = Number(expectedAmount)
+    if (!Number.isFinite(expectedNum) || expectedNum <= 0 || Math.round(returnedAmount) !== Math.round(expectedNum)) {
+      return {
+        confirmed: false,
+        verified: false,
+        isPending: false,
+        reason: 'mismatch',
+        status: returnedAmount < expectedNum ? 'insufficient_amount' : 'amount_mismatch',
+        message:
+          returnedAmount < expectedNum
+            ? 'Le montant payé est inférieur au montant attendu.'
+            : 'Le montant payé ne correspond pas exactement au montant attendu.'
+      }
+    }
+  }
+
+  // 3. Concordance de la référence de transaction (obligatoire quand attendue ou fournie par le contrat)
+  const returnedTxRef = String(
+    verifyRes.transaction_id ||
+      verifyRes.transactionId ||
+      verifyRes.slug ||
+      verifyRes.reference ||
+      verifyRes.data?.transaction_id ||
+      verifyRes.data?.transactionId ||
+      verifyRes.data?.slug ||
+      verifyRes.data?.reference ||
+      ''
+  ).trim()
+  const cleanExpectedTxRef = String(expectedTransactionRef || '').trim()
+
+  if (cleanExpectedTxRef) {
+    if (!returnedTxRef) {
+      return {
+        confirmed: false,
+        verified: false,
+        isPending: false,
+        reason: 'incomplete',
+        status: 'missing_transaction_ref',
+        message: 'Référence de transaction absente de la réponse SasPay.'
+      }
+    }
+    if (returnedTxRef !== cleanExpectedTxRef) {
+      return {
+        confirmed: false,
+        verified: false,
+        isPending: false,
+        reason: 'mismatch',
+        status: 'mismatched_transaction',
+        message: 'Référence de transaction retournée incohérente avec la transaction initiée.'
+      }
+    }
+  }
+
   return {
-    confirmed,
-    verified: confirmed,
-    isPending,
-    reason: confirmed ? 'confirmed' : isPending ? 'pending' : 'unverified',
-    status: normalizedStatus || 'pending',
+    confirmed: true,
+    verified: true,
+    isPending: false,
+    reason: 'confirmed',
+    status: normalizedStatus,
+    orderRef: returnedOrderRef,
+    amount: returnedAmount,
+    transactionRef: returnedTxRef || cleanExpectedTxRef,
     message: verifyRes.message || ''
   }
 }

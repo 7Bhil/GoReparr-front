@@ -47,26 +47,71 @@ describe('PR #79 Review & Issues #81-#89 Security & Contract Fixes', () => {
     vi.useRealTimers()
   })
 
-  it('#85: SasPay rejette failed, pending, success!=true, incohérences et URL checkout non autorisées', async () => {
+  it('#85 & #100: SasPay exige concordance stricte (order_ref, montant exact, transaction_id) et rejette toute réponse incomplète/incohérente', async () => {
     expect(evaluateSasPayVerification({ success: false, status: 'paid' }).confirmed).toBe(false)
     expect(evaluateSasPayVerification({ success: true, status: 'failed' }).confirmed).toBe(false)
     expect(evaluateSasPayVerification({ success: true, status: 'pending' }).isPending).toBe(true)
+
+    // #100: Référence de commande absente -> refusée (jamais confirmed: true)
+    const missingOrder = evaluateSasPayVerification(
+      { success: true, status: 'paid', amount: 5000, transaction_id: 'TX-1' },
+      { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
+    )
+    expect(missingOrder.confirmed).toBe(false)
+    expect(missingOrder.status).toBe('missing_order_ref')
+
+    // #100: Montant absent -> refusé
+    const missingAmount = evaluateSasPayVerification(
+      { success: true, status: 'paid', order_ref: 'GR-100', transaction_id: 'TX-1' },
+      { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
+    )
+    expect(missingAmount.confirmed).toBe(false)
+    expect(missingAmount.status).toBe('missing_amount')
+
+    // #100: Référence de commande incohérente -> refusée
     expect(
       evaluateSasPayVerification(
-        { success: true, status: 'paid', order_ref: 'GR-999', amount: 5000 },
-        { expectedOrderRef: 'GR-100', expectedAmount: 5000 }
+        { success: true, status: 'paid', order_ref: 'GR-999', amount: 5000, transaction_id: 'TX-1' },
+        { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
       ).reason
     ).toBe('mismatch')
+
+    // #100: Montant inférieur -> refusé
+    const lowerAmount = evaluateSasPayVerification(
+      { success: true, status: 'paid', order_ref: 'GR-100', amount: 2000, transaction_id: 'TX-1' },
+      { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
+    )
+    expect(lowerAmount.confirmed).toBe(false)
+    expect(lowerAmount.status).toBe('insufficient_amount')
+
+    // #100: Montant supérieur -> refusé (concordance exacte exigée)
+    const higherAmount = evaluateSasPayVerification(
+      { success: true, status: 'paid', order_ref: 'GR-100', amount: 7500, transaction_id: 'TX-1' },
+      { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
+    )
+    expect(higherAmount.confirmed).toBe(false)
+    expect(higherAmount.status).toBe('amount_mismatch')
+
+    // #100: Référence de transaction absente ou incohérente -> refusée
+    const missingTx = evaluateSasPayVerification(
+      { success: true, status: 'paid', order_ref: 'GR-100', amount: 5000 },
+      { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
+    )
+    expect(missingTx.confirmed).toBe(false)
+    expect(missingTx.status).toBe('missing_transaction_ref')
+
+    const mismatchedTx = evaluateSasPayVerification(
+      { success: true, status: 'paid', order_ref: 'GR-100', amount: 5000, transaction_id: 'TX-OTHER' },
+      { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
+    )
+    expect(mismatchedTx.confirmed).toBe(false)
+    expect(mismatchedTx.status).toBe('mismatched_transaction')
+
+    // Concordance complète -> confirmé
     expect(
       evaluateSasPayVerification(
-        { success: true, status: 'paid', order_ref: 'GR-100', amount: 2000 },
-        { expectedOrderRef: 'GR-100', expectedAmount: 5000 }
-      ).reason
-    ).toBe('mismatch')
-    expect(
-      evaluateSasPayVerification(
-        { success: true, status: 'paid', order_ref: 'GR-100', amount: 5000 },
-        { expectedOrderRef: 'GR-100', expectedAmount: 5000 }
+        { success: true, status: 'paid', order_ref: 'GR-100', amount: 5000, transaction_id: 'TX-1' },
+        { expectedOrderRef: 'GR-100', expectedAmount: 5000, expectedTransactionRef: 'TX-1' }
       ).confirmed
     ).toBe(true)
 

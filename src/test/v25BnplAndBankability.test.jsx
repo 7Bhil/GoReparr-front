@@ -27,6 +27,8 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
       eligible: true,
       frozen: false,
       active_quote_offer: {
+        quote_id: 'Q-901',
+        order_id: 901,
         bnpl_eligible: true,
         labor_amount: 15000,
         parts_amount: 60000,
@@ -47,7 +49,10 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
         { id: 'inst-1', order_ref: 'GR-901', due_label: 'J+30 (15/01)', amount: 20000, status: 'upcoming' },
       ],
     })
-    const postSpy = vi.spyOn(api, 'post').mockResolvedValueOnce({ success: true, message: 'Échéance réglée par anticipation.' })
+    const postSpy = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({ success: true, message: 'Plan BNPL 3x confirmé côté serveur.' })
+      .mockResolvedValueOnce({ success: true, message: 'Échéance réglée par anticipation.' })
 
     render(
       <MemoryRouter>
@@ -64,7 +69,7 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
     expect(screen.getByTestId('bnpl-tier-card-vert')).toBeInTheDocument()
     expect(screen.getByTestId('bnpl-tier-card-platine')).toBeInTheDocument()
 
-    // Sélectionner le mode 2x/3x BNPL pièces et vérifier l'échéancier serveur J0 / J+30 / J+60
+    // Sélectionner le mode 2x/3x BNPL pièces, vérifier l'échéancier serveur J0 / J+30 / J+60 et confirmer côté API
     fireEvent.click(screen.getByRole('button', { name: /Payer en 2x\/3x \(BNPL pièces\)/i }))
     const scheduleBox = screen.getByTestId('bnpl-schedule-box')
     expect(scheduleBox).toHaveTextContent('J0')
@@ -72,10 +77,42 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
     expect(scheduleBox).toHaveTextContent('J+60')
     expect(scheduleBox).toHaveTextContent('35 000 FCFA')
 
+    fireEvent.click(screen.getByRole('button', { name: /Confirmer ce plan BNPL/i }))
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/client/bnpl/quotes/Q-901/confirm', {
+        plan: 'bnpl_3x',
+        order_id: 901,
+      })
+    })
+    expect(screen.getByTestId('bnpl-plan-confirmed')).toHaveTextContent(/Plan BNPL 3x confirmé/i)
+
     // Règlement anticipé d'une échéance
     fireEvent.click(screen.getByRole('button', { name: /Régler par anticipation/i }))
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith('/client/bnpl/installments/inst-1/pay-early', {})
+    })
+  })
+
+  it('#93 (PR #99 review): affiche un état d erreur sans faux score 0/100 Rouge si /client/bnpl/score échoue', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockRejectedValueOnce(new Error('Service BNPL indisponible'))
+
+    render(
+      <MemoryRouter>
+        <ClientBnplPanel />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('bnpl-error-state')).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('bnpl-score-card')).not.toBeInTheDocument()
+    expect(screen.queryByText(/0 \/ 100 pts/)).not.toBeInTheDocument()
+
+    // Bouton Réessayer relance l'appel serveur
+    getSpy.mockResolvedValueOnce({ score: 72, tier: 'Vert', max_limit: 100000, available_limit: 100000, installments: [] })
+    fireEvent.click(screen.getByRole('button', { name: /Réessayer/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('bnpl-tier-badge')).toHaveTextContent(/Statut Vert/i)
     })
   })
 
@@ -132,7 +169,22 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
     expect(screen.getByTestId('sfd-certificate-status')).toHaveTextContent(/Verrouillé/i)
     expect(screen.getByRole('button', { name: /Télécharger le Certificat SFD/i })).toBeDisabled()
 
-    // 2. État débloqué (IFA >= 80 sur 3 mois consécutifs) + téléchargement PDF signé
+    // 1b. PR #99 review: même avec IFA >= 80 sur 3+ mois, si certificate.eligible est absent -> reste verrouillé (jamais débloqué côté client)
+    rerender(
+      <ArtisanBankabilityCard
+        bankabilityOverride={{
+          ifa_score: 95,
+          consecutive_qualified_months: 6,
+          components: { quality: 96, financial_discipline: 94, reactivity: 95 },
+          tool_savings: { rate_percent: 5, accumulated_amount: 120000, target_amount: 150000 },
+          certificate: { sfd_partners: ['ALIDé', 'PEBCo-Bethesda', 'Renaca'] },
+        }}
+      />
+    )
+    expect(screen.getByTestId('sfd-certificate-status')).toHaveTextContent(/Verrouillé/i)
+    expect(screen.getByRole('button', { name: /Télécharger le Certificat SFD/i })).toBeDisabled()
+
+    // 2. État débloqué (uniquement lorsque certificate.eligible === true renvoyé par le serveur) + téléchargement PDF signé
     const blobSpy = vi
       .spyOn(api, 'getBlob')
       .mockResolvedValueOnce(new Blob(['%PDF-1.4 SFD CERT'], { type: 'application/pdf' }))

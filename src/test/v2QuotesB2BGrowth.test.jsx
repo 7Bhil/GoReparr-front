@@ -97,7 +97,9 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
     mockVerifySasPay.mockResolvedValueOnce({
       success: true,
       status: 'paid',
-      data: { amount: 12000, status: 'paid' },
+      order_ref: 'GR-51-Q88',
+      transaction_id: 'TX-QUOTE-88',
+      data: { amount: 12000, status: 'paid', order_ref: 'GR-51-Q88', transaction_id: 'TX-QUOTE-88' },
     })
     mockApiPost.mockResolvedValueOnce({ status: 'approved' })
 
