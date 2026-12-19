@@ -74,6 +74,9 @@ export default function AdminServices() {
   const [editTradeName, setEditTradeName] = useState('')
   const [editTradeDescription, setEditTradeDescription] = useState('')
   const [savingEditTrade, setSavingEditTrade] = useState(false)
+  const [tradeToDelete, setTradeToDelete] = useState(null)
+  const [deletingTrade, setDeletingTrade] = useState(false)
+  const [deleteTradeError, setDeleteTradeError] = useState('')
 
   const domainIconMap = {
     batiment: Wrench,
@@ -362,15 +365,67 @@ export default function AdminServices() {
     }
   }
 
-  const handleDeleteTrade = async (trade) => {
-    if (!window.confirm(`Confirmez-vous la suppression du corps de métier "${trade.name}" ?`)) return
+  const getLinkedServicesForTrade = (trade) => {
+    if (!trade) return []
+    const targetName = String(trade.name || '').toLowerCase().trim()
+    return services.filter(
+      (s) =>
+        (s.trade_id && trade.id && String(s.trade_id) === String(trade.id)) ||
+        (s.domain === trade.domain && String(s.category || '').toLowerCase().trim() === targetName)
+    )
+  }
+
+  const handleDeleteTrade = (trade) => {
+    setDeleteTradeError('')
+    setTradeToDelete(trade)
+  }
+
+  const confirmDeleteTradeCascade = async () => {
+    if (!tradeToDelete || deletingTrade) return
+    setDeletingTrade(true)
+    setDeleteTradeError('')
+    const linked = getLinkedServicesForTrade(tradeToDelete)
 
     try {
-      const res = await api.delete(`/admin/trades/${trade.id}`)
-      setTrades(trades.filter(t => t.id !== trade.id))
-      showToast(res?.message || "Corps de métier supprimé.")
+      let res
+      try {
+        res = await api.delete(`/admin/trades/${tradeToDelete.id}?cascade=1`)
+      } catch (err) {
+        if (linked.length > 0 && [400, 409, 422].includes(err?.status)) {
+          await Promise.all(
+            linked.filter((s) => s.id).map((s) => api.delete(`/admin/services/${s.id}`))
+          )
+          res = await api.delete(`/admin/trades/${tradeToDelete.id}`)
+        } else {
+          throw err
+        }
+      }
+
+      const linkedIds = new Set(linked.map((s) => String(s.id)))
+      const tradeNameLower = String(tradeToDelete.name || '').toLowerCase().trim()
+      setTrades((prev) => prev.filter((t) => t.id !== tradeToDelete.id))
+      setServices((prev) =>
+        prev.filter(
+          (s) =>
+            !linkedIds.has(String(s.id)) &&
+            !(
+              s.domain === tradeToDelete.domain &&
+              String(s.category || '').toLowerCase().trim() === tradeNameLower
+            )
+        )
+      )
+      setTradeToDelete(null)
+      showToast(
+        res?.message ||
+          `Corps de métier supprimé avec ${linked.length} prestation(s) associée(s).`
+      )
     } catch (err) {
-      alert(err.message || "Impossible de supprimer ce métier (peut-être rattaché à des prestations ou artisans).")
+      setDeleteTradeError(
+        err.message ||
+          'Impossible de supprimer ce métier et ses prestations associées.'
+      )
+    } finally {
+      setDeletingTrade(false)
     }
   }
 
@@ -751,10 +806,11 @@ export default function AdminServices() {
                             </button>
                             <button
                               onClick={() => handleDeleteTrade(tr)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                              title="Supprimer le métier"
+                              className="px-2.5 py-1.5 rounded-lg text-red-600 bg-red-50/70 hover:bg-red-100 transition-colors inline-flex items-center gap-1 text-[11px] font-bold"
+                              title="Supprimer le métier et toutes ses prestations liées"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Supprimer</span>
                             </button>
                           </div>
                         </td>
@@ -1261,6 +1317,77 @@ export default function AdminServices() {
           </div>
         </div>
       )}
+
+      {/* ===================== MODAL: CASCADE DELETE TRADE ===================== */}
+      {tradeToDelete && (() => {
+        const linked = getLinkedServicesForTrade(tradeToDelete)
+        return (
+          <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-slate-900 text-base">
+                      Supprimer le métier &amp; prestations
+                    </h3>
+                    <p className="text-xs text-slate-500">{tradeToDelete.name}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTradeToDelete(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-900 space-y-1.5">
+                <p className="font-bold">Action irréversible en cascade :</p>
+                <p>
+                  Cette suppression effacera le métier <strong>{tradeToDelete.name}</strong> ainsi que{' '}
+                  <strong>{linked.length} prestation(s)</strong> rattachée(s).
+                  {(tradeToDelete.artisans_count ?? 0) > 0 && (
+                    <span> ({tradeToDelete.artisans_count} artisan(s) concerné(s))</span>
+                  )}
+                </p>
+              </div>
+
+              {deleteTradeError && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                  {deleteTradeError}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTradeToDelete(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingTrade}
+                  onClick={confirmDeleteTradeCascade}
+                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>
+                    {deletingTrade
+                      ? 'Suppression...'
+                      : `Supprimer métier + ${linked.length} prestation(s)`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
     </div>
   )

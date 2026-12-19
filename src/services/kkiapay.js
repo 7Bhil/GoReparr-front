@@ -2,11 +2,14 @@ import { api } from './api'
 
 export const KKIAPAY_SCRIPT_URL = 'https://cdn.kkiapay.me/k.js'
 
-const KKIAPAY_PUBLIC_KEY = import.meta.env.VITE_KKIAPAY_PUBLIC_KEY || '12c5bb606dfc11f0916e2d1fe2e8c9c6'
-const KKIAPAY_SANDBOX = import.meta.env.VITE_KKIAPAY_SANDBOX !== 'false'
+export function getKkiapayPublicKey() {
+  return import.meta.env.VITE_KKIAPAY_PUBLIC_KEY || ''
+}
+export const KKIAPAY_SANDBOX = import.meta.env.VITE_KKIAPAY_SANDBOX === 'true'
 // SRI ne doit être renseigné que si Kkiapay fournit une URL versionnée immuable
 const KKIAPAY_SRI_INTEGRITY = import.meta.env.VITE_KKIAPAY_SRI_INTEGRITY || ''
 
+const PAID_SERVER_STATUSES = new Set(['paid', 'success', 'succeeded', 'completed', 'verified'])
 const FAILED_SERVER_STATUSES = new Set(['failed', 'cancelled', 'canceled', 'rejected', 'error', 'expired', 'invalid'])
 const PENDING_SERVER_STATUSES = new Set(['pending', 'processing', 'verification_required', 'initiated'])
 
@@ -71,12 +74,16 @@ export function loadKkiapayScript({ timeoutMs = 15000 } = {}) {
     }
 
     const script = document.createElement('script')
+    if (!KKIAPAY_SCRIPT_URL.startsWith('https://cdn.kkiapay.me/')) {
+      finalize(reject, new Error('Origine du script Kkiapay non autorisée.'))
+      return
+    }
     script.src = KKIAPAY_SCRIPT_URL
     script.async = true
+    script.crossOrigin = 'anonymous'
     script.referrerPolicy = 'strict-origin-when-cross-origin'
     if (KKIAPAY_SRI_INTEGRITY) {
       script.integrity = KKIAPAY_SRI_INTEGRITY
-      script.crossOrigin = 'anonymous'
     }
     script.addEventListener('load', onLoad, { once: true })
     script.addEventListener('error', onError, { once: true })
@@ -172,11 +179,11 @@ export async function verifyKkiapayTransaction({ transactionId, orderRef = '', e
       }
     }
 
-    if (PENDING_SERVER_STATUSES.has(serverStatus)) {
+    if (PENDING_SERVER_STATUSES.has(serverStatus) || !serverStatus) {
       return {
         success: false,
         verified: false,
-        status: 'pending',
+        status: serverStatus ? 'pending' : 'verification_required',
         transactionId: String(transactionId),
         orderRef,
         verification: verifyResult,
@@ -187,6 +194,7 @@ export async function verifyKkiapayTransaction({ transactionId, orderRef = '', e
     const isExplicitlyVerified =
       verifyResult?.success === true &&
       verifyResult?.verified !== false &&
+      PAID_SERVER_STATUSES.has(serverStatus) &&
       !FAILED_SERVER_STATUSES.has(serverStatus)
 
     if (!isExplicitlyVerified) {
@@ -246,6 +254,10 @@ export async function openKkiapayPayment({
   const numericAmount = Number(amount)
   if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
     throw new Error('Montant de paiement invalide.')
+  }
+  const publicKey = getKkiapayPublicKey()
+  if (!publicKey) {
+    throw new Error('Intégration Kkiapay désactivée : clé publique VITE_KKIAPAY_PUBLIC_KEY manquante.')
   }
 
   await loadKkiapayScript()
@@ -307,7 +319,7 @@ export async function openKkiapayPayment({
       position: 'center',
       data: orderRef ? `${reason} (${orderRef})` : reason,
       theme: '#059669',
-      key: KKIAPAY_PUBLIC_KEY,
+      key: publicKey,
       sandbox: KKIAPAY_SANDBOX
     }
 

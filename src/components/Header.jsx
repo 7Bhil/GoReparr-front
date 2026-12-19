@@ -8,6 +8,7 @@ import {
   Smartphone,
   ArrowRight,
   Phone,
+  MessageCircle,
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -19,6 +20,8 @@ import logoWhite from '@/assets/logo9.png'
 const NAV_LINKS = [
   { to: '/', label: 'Accueil', match: (p) => p === '/' },
   { to: '/services', label: 'Prestations & Tarifs', match: (p) => p.startsWith('/services') },
+  { to: '/annuaire', label: 'Annuaire', match: (p) => p.startsWith('/annuaire') || p.startsWith('/artisan/') },
+  { to: '/diaspora', label: 'Diaspora', match: (p) => p.startsWith('/diaspora') },
   { to: '/entreprises', label: 'Entreprises', match: (p) => p.startsWith('/entreprises') || p.startsWith('/b2b') },
   { to: '/blog', label: 'Blog', match: (p) => p.startsWith('/blog') },
   { to: '/dashboard/become-artisan', label: 'Devenir artisan', match: (p) => p.startsWith('/dashboard/become-artisan') },
@@ -56,7 +59,8 @@ export default function Header() {
   }, [mobileMenuOpen, searchOpen])
 
   useEffect(() => {
-    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    const isStandalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches
+    if (isStandalone || window.navigator.standalone === true) {
       setCanInstall(false)
       return
     }
@@ -189,6 +193,17 @@ export default function Header() {
               >
                 {isAuthenticated ? 'Mon espace' : 'Connexion'}
               </Link>
+
+              <a
+                href={siteConfig.contact.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition-colors font-heading"
+                aria-label="Commander via WhatsApp"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
 
               <Link
                 to="/services"

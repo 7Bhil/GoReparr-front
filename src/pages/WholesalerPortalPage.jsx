@@ -1,0 +1,498 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  QrCode,
+  Camera,
+  CameraOff,
+  ShieldCheck,
+  PackageCheck,
+  AlertTriangle,
+  CheckCircle2,
+  History,
+  Loader2,
+  Search,
+  LogOut,
+  XCircle,
+} from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
+import { api } from '@/services/api'
+
+const STATUS_META = {
+  valid: {
+    label: 'Bon valide — Prêt à remettre',
+    className: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+  },
+  already_used: {
+    label: 'Bon déjà utilisé (Anti-rejeu)',
+    className: 'bg-red-50 border-red-200 text-red-800',
+  },
+  expired: {
+    label: 'Bon expiré — Remise refusée',
+    className: 'bg-amber-50 border-amber-200 text-amber-900',
+  },
+  invalid: {
+    label: 'Code invalide ou introuvable',
+    className: 'bg-red-50 border-red-200 text-red-800',
+  },
+}
+
+export default function WholesalerPortalPage() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const [codeInput, setCodeInput] = useState('')
+  const [verifying, setVerifying] = useState(false)
+  const [redeeming, setRedeeming] = useState(false)
+  const [voucherResult, setVoucherResult] = useState(null)
+  const [feedback, setFeedback] = useState(null) // { type: 'success' | 'error' | 'warning', text: string }
+  const [history, setHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(true)
+
+  // Scanner caméra mobile (BarcodeDetector natif si disponible)
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [cameraError, setCameraError] = useState('')
+  const videoRef = useRef(null)
+  const streamRef = useRef(null)
+  const scanRafRef = useRef(null)
+
+  const stopCamera = () => {
+    if (scanRafRef.current) {
+      cancelAnimationFrame(scanRafRef.current)
+      scanRafRef.current = null
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+    setScannerOpen(false)
+  }
+
+  useEffect(() => {
+    let active = true
+    api
+      .get('/wholesaler/vouchers/history', { staleTimeMs: 15000 })
+      .then((res) => {
+        if (!active) return
+        const list = Array.isArray(res) ? res : res?.data || res?.vouchers || []
+        setHistory(list)
+      })
+      .catch(() => {
+        if (active) setHistory([])
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false)
+      })
+
+    return () => {
+      active = false
+      stopCamera()
+    }
+  }, [])
+
+  const verifyVoucherCode = async (rawCode) => {
+    const cleanCode = String(rawCode || '').trim().toUpperCase()
+    if (!cleanCode) {
+      setFeedback({ type: 'error', text: 'Veuillez scanner un QR Code ou saisir le code du bon.' })
+      return
+    }
+    setVerifying(true)
+    setFeedback(null)
+    setVoucherResult(null)
+    try {
+      const res = await api.post('/wholesaler/vouchers/verify', { code: cleanCode })
+      const voucher = res?.voucher || res?.data || res
+      const status = String(voucher?.status || (res?.valid ? 'valid' : 'invalid')).toLowerCase()
+      setVoucherResult({
+        ...voucher,
+        code: voucher?.code || cleanCode,
+        status,
+      })
+      if (status === 'already_used') {
+        setFeedback({
+          type: 'error',
+          text: voucher?.message || 'Ce bon a déjà été encaissé. Remise bloquée (protection anti-rejeu).',
+        })
+      } else if (status === 'expired') {
+        setFeedback({
+          type: 'warning',
+          text: voucher?.message || 'Ce bon est expiré et ne peut plus être honoré.',
+        })
+      } else if (status !== 'valid') {
+        setFeedback({
+          type: 'error',
+          text: voucher?.message || 'Bon introuvable ou non autorisé.',
+        })
+      }
+    } catch (err) {
+      const errStatus = String(err?.data?.status || '').toLowerCase()
+      const normalizedStatus = errStatus === 'already_used' || errStatus === 'expired' ? errStatus : 'invalid'
+      setVoucherResult({ code: cleanCode, status: normalizedStatus })
+      setFeedback({
+        type: normalizedStatus === 'expired' ? 'warning' : 'error',
+        text: err?.message || 'Impossible de vérifier ce bon auprès du serveur.',
+      })
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  const startCameraScan = async () => {
+    setCameraError('')
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Caméra indisponible sur cet appareil. Utilisez la saisie manuelle ci-dessous.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      })
+      streamRef.current = stream
+      setScannerOpen(true)
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        await videoRef.current.play().catch(() => {})
+      }
+
+      if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+        const tick = async () => {
+          if (!videoRef.current || !streamRef.current) return
+          try {
+            const barcodes = await detector.detect(videoRef.current)
+            if (barcodes?.length > 0 && barcodes[0].rawValue) {
+              const scanned = barcodes[0].rawValue.trim()
+              stopCamera()
+              setCodeInput(scanned)
+              verifyVoucherCode(scanned)
+              return
+            }
+          } catch {
+            // Continuer la boucle scan
+          }
+          scanRafRef.current = requestAnimationFrame(tick)
+        }
+        scanRafRef.current = requestAnimationFrame(tick)
+      } else {
+        setCameraError('Scan QR automatique non supporté par ce navigateur : utilisez la saisie manuelle du code.')
+      }
+    } catch {
+      setCameraError('Accès caméra refusé. Utilisez la saisie manuelle du code de secours.')
+    }
+  }
+
+  const handleRedeem = async () => {
+    if (!voucherResult || voucherResult.status !== 'valid' || redeeming) return
+    setRedeeming(true)
+    setFeedback(null)
+    try {
+      const res = await api.post(
+        `/wholesaler/vouchers/${encodeURIComponent(voucherResult.code)}/redeem`,
+        { code: voucherResult.code }
+      )
+      const redeemedVoucher = res?.voucher || res?.data || {
+        ...voucherResult,
+        status: 'already_used',
+        redeemed_at: new Date().toISOString(),
+      }
+      setVoucherResult({ ...voucherResult, ...redeemedVoucher, status: 'redeemed' })
+      setFeedback({
+        type: 'success',
+        text: res?.message || 'Remise des pièces validée ! Bon encaissé dans votre historique Zéro Cash.',
+      })
+      setHistory((prev) => [
+        {
+          code: voucherResult.code,
+          artisan_name: voucherResult.artisan?.name || voucherResult.artisan_name || 'Artisan vérifié',
+          covered_amount: voucherResult.covered_amount ?? voucherResult.amount ?? 0,
+          redeemed_at: redeemedVoucher.redeemed_at || new Date().toISOString(),
+          items_count: Array.isArray(voucherResult.parts) ? voucherResult.parts.length : 0,
+        },
+        ...prev.filter((item) => item.code !== voucherResult.code),
+      ])
+    } catch (err) {
+      const status = String(err?.data?.status || '').toLowerCase()
+      if (status === 'already_used' || err?.status === 409) {
+        setVoucherResult((prev) => (prev ? { ...prev, status: 'already_used' } : prev))
+        setFeedback({
+          type: 'error',
+          text: err?.message || 'Ce bon a déjà été utilisé (anti-rejeu serveur).',
+        })
+      } else if (status === 'expired' || err?.status === 410) {
+        setVoucherResult((prev) => (prev ? { ...prev, status: 'expired' } : prev))
+        setFeedback({
+          type: 'warning',
+          text: err?.message || 'Ce bon est expiré.',
+        })
+      } else {
+        setFeedback({
+          type: 'error',
+          text: err?.message || 'Échec de validation de la remise. Réessayez.',
+        })
+      }
+    } finally {
+      setRedeeming(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
+  const partsList = Array.isArray(voucherResult?.parts)
+    ? voucherResult.parts
+    : Array.isArray(voucherResult?.items)
+    ? voucherResult.items
+    : []
+
+  const coveredAmount = Number(voucherResult?.covered_amount ?? voucherResult?.amount ?? 0)
+  const statusInfo = voucherResult?.status ? STATUS_META[voucherResult.status] : null
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="bg-[#0E3864] text-white px-4 py-3.5 shadow-sm sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#FD6D00] flex items-center justify-center shrink-0">
+              <QrCode className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-sm sm:text-base font-black leading-tight">
+                Portail Grossistes GoRéparr
+              </h1>
+              <p className="text-[11px] text-slate-200">
+                Zéro Cash • {user?.name || 'Magasinier partenaire'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Quitter</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-5 space-y-5">
+        {/* Zone Scan QR & Saisie manuelle */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-black text-slate-900">Vérifier un bon pièces (3s)</h2>
+              <p className="text-xs text-slate-500">
+                Scannez le QR Code de l&apos;artisan ou saisissez le code manuellement.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={scannerOpen ? stopCamera : startCameraScan}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-colors ${
+                scannerOpen
+                  ? 'bg-red-600 text-white'
+                  : 'bg-[#0E3864] hover:bg-slate-800 text-white'
+              }`}
+            >
+              {scannerOpen ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+              <span>{scannerOpen ? 'Arrêter' : 'Scanner QR'}</span>
+            </button>
+          </div>
+
+          {scannerOpen && (
+            <div className="rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 relative">
+              <video ref={videoRef} playsInline muted className="w-full max-h-64 object-cover" />
+              <div className="absolute inset-0 border-2 border-[#FD6D00]/70 m-8 rounded-2xl pointer-events-none" />
+            </div>
+          )}
+
+          {cameraError && (
+            <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              {cameraError}
+            </p>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              verifyVoucherCode(codeInput)
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+              placeholder="Saisie manuelle (ex: GR-VCH-9482)"
+              aria-label="Code bon grossiste"
+              className="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 font-mono font-bold text-sm text-slate-900 focus:outline-none focus:border-[#FD6D00]"
+            />
+            <button
+              type="submit"
+              disabled={verifying}
+              className="px-5 py-3 rounded-2xl bg-[#FD6D00] hover:bg-[#DF5E00] text-white font-extrabold text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              <span>Vérifier</span>
+            </button>
+          </form>
+
+          {feedback && (
+            <div
+              role="alert"
+              data-testid="wholesaler-feedback"
+              className={`p-3.5 rounded-2xl border text-xs font-bold flex items-start gap-2 ${
+                feedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : feedback.type === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-red-50 border-red-200 text-red-800'
+              }`}
+            >
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+              ) : feedback.type === 'warning' ? (
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              ) : (
+                <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+        </section>
+
+        {/* Résultat vérification instantanée */}
+        {voucherResult && (
+          <section
+            data-testid="wholesaler-voucher-card"
+            className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs font-black text-slate-500">
+                BON {voucherResult.code}
+              </span>
+              {voucherResult.status === 'redeemed' ? (
+                <span className="px-3 py-1 rounded-full text-[11px] font-extrabold border bg-emerald-600 text-white border-emerald-600">
+                  Validé et encaissé
+                </span>
+              ) : statusInfo ? (
+                <span className={`px-3 py-1 rounded-full text-[11px] font-extrabold border ${statusInfo.className}`}>
+                  {statusInfo.label}
+                </span>
+              ) : null}
+            </div>
+
+            {voucherResult.artisan && (
+              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                {voucherResult.artisan.photo_url ? (
+                  <img
+                    src={voucherResult.artisan.photo_url}
+                    alt={voucherResult.artisan.name}
+                    className="w-14 h-14 rounded-2xl object-cover border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-2xl bg-[#0E3864] text-white font-black text-lg flex items-center justify-center">
+                    {String(voucherResult.artisan.name || 'A').charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-black text-slate-900 text-sm">{voucherResult.artisan.name}</h3>
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {voucherResult.artisan.trade || 'Artisan certifié GoRéparr'}
+                    {voucherResult.order_ref ? ` • Commande ${voucherResult.order_ref}` : ''}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {partsList.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Pièces autorisées ({partsList.length})
+                </h4>
+                <ul className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden">
+                  {partsList.map((part, idx) => (
+                    <li key={idx} className="px-3.5 py-2.5 flex items-center justify-between text-xs bg-white">
+                      <div>
+                        <span className="font-bold text-slate-900">{part.name || part.label}</span>
+                        <span className="text-slate-500 ml-2">× {part.quantity || 1}</span>
+                      </div>
+                      {part.unit_price !== undefined && (
+                        <span className="font-mono font-bold text-slate-700">
+                          {Number(part.unit_price * (part.quantity || 1)).toLocaleString('fr-FR')} FCFA
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {coveredAmount > 0 && (
+              <div className="p-4 rounded-2xl bg-[#0E3864] text-white flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-200">Montant couvert GoRéparr (garanti)</span>
+                <span className="text-lg font-black text-amber-300 tabular-nums">
+                  {coveredAmount.toLocaleString('fr-FR')} FCFA
+                </span>
+              </div>
+            )}
+
+            {voucherResult.status === 'valid' && (
+              <button
+                type="button"
+                onClick={handleRedeem}
+                disabled={redeeming}
+                className="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50"
+              >
+                {redeeming ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <PackageCheck className="w-5 h-5" />
+                )}
+                <span>Valider la remise des pièces</span>
+              </button>
+            )}
+          </section>
+        )}
+
+        {/* Historique des bons encaissés */}
+        <section className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <History className="w-4 h-4 text-[#0E3864]" />
+              Historique des bons encaissés
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-500">{history.length} bon(s)</span>
+          </div>
+
+          {historyLoading ? (
+            <p className="text-xs text-slate-400 py-4 text-center">Chargement de l&apos;historique...</p>
+          ) : history.length === 0 ? (
+            <p className="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-200 rounded-2xl">
+              Aucun bon encaissé pour le moment.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {history.map((item) => (
+                <div key={item.code} className="py-3 flex items-center justify-between gap-3 text-xs">
+                  <div>
+                    <span className="font-mono font-black text-[#0E3864]">{item.code}</span>
+                    <span className="text-slate-600 ml-2 font-semibold">{item.artisan_name}</span>
+                  </div>
+                  <span className="font-black text-emerald-700 tabular-nums">
+                    {Number(item.covered_amount || 0).toLocaleString('fr-FR')} FCFA
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  )
+}

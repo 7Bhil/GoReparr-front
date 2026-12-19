@@ -22,12 +22,15 @@ import {
   HelpCircle,
   User,
   KeyRound,
-  Receipt
+  Receipt,
+  Building2,
+  Award
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { CAPABILITIES, hasCapability } from '@/auth/permissions'
-import { api } from '@/services/api'
+import { CAPABILITIES, hasCapability, hasAnyRole, ROLES } from '@/auth/permissions'
+import FEATURE_FLAGS from '@/config/features'
+import { useSwrQuery } from '@/hooks/useSwrQuery'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications, markNotificationsAsRead } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -42,30 +45,11 @@ export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const [stats, setStats] = useState(null)
-
-  useEffect(() => {
-    let isMounted = true
-    const controller = new AbortController()
-    if (isStaff) {
-      api.get('/admin/stats', { signal: controller.signal })
-        .then((res) => {
-          if (!isMounted) return
-          setStats(res?.data || res)
-        })
-        .catch((err) => {
-          if (err?.isAborted) return
-          console.warn('[AdminLayout] Failed to load admin stats for badges:', err.message)
-          if (isMounted) {
-            setStats(null)
-          }
-        })
-    }
-    return () => {
-      isMounted = false
-      controller.abort()
-    }
-  }, [isStaff, user?.id])
+  const { data: stats, refresh: refreshAdminStats } = useSwrQuery('/admin/stats', {
+    enabled: isStaff,
+    staleTimeMs: 15000,
+    select: (res) => res?.data || res,
+  })
 
   const handleLogout = async () => {
     try {
@@ -98,41 +82,56 @@ export default function AdminLayout() {
   const totalClientsCount = stats?.users?.total_clients ?? 0
   const pendingPayoutsCount = stats?.payouts?.pending_count ?? 0
 
-  const navItems = [
+  const rawNavItems = [
     { path: '/go', label: 'Tableau de Bord', icon: LayoutDashboard },
     { 
       path: '/go/orders', 
       label: 'Gestion Commandes', 
       icon: ShoppingBag, 
-      badge: `${totalOrdersCount}`
+      badge: `${totalOrdersCount}`,
+      allowedRoles: [ROLES.ADMIN, ROLES.MODERATOR, ROLES.SUPPORT]
     },
     { 
       path: '/go/artisans', 
       label: 'Artisans & Validation', 
       icon: UserCheck, 
       badge: pendingArtisansCount > 0 ? `${pendingArtisansCount}` : undefined, 
-      badgeColor: pendingArtisansCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400' 
+      badgeColor: pendingArtisansCount > 0 ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400',
+      allowedRoles: [ROLES.ADMIN, ROLES.MODERATOR]
     },
     { 
       path: '/go/users', 
       label: 'Clients Inscrits', 
       icon: Users, 
-      badge: `${totalClientsCount}` 
+      badge: `${totalClientsCount}`,
+      allowedRoles: [ROLES.ADMIN]
     },
-    { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers },
+    { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers, allowedRoles: [ROLES.ADMIN] },
+    ...(FEATURE_FLAGS.V2_B2B_CONTRACTS
+      ? [{ path: '/go/b2b-contracts', label: 'Contrats B2B', icon: Building2, allowedRoles: [ROLES.ADMIN] }]
+      : []),
     {
       path: '/go/transactions',
       label: 'Suivi Transactions',
       icon: Receipt,
-      badge: 'Audit'
+      badge: 'Audit',
+      capability: CAPABILITIES.BILLING_TRANSACTIONS_VIEW
     },
     { 
       path: '/go/payments', 
       label: 'Finances & Payouts', 
       icon: CreditCard, 
-      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : '15%' 
+      badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : '15%',
+      allowedRoles: [ROLES.ADMIN, ROLES.FINANCE]
     },
-    { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets' },
+    {
+      path: '/go/bnpl',
+      label: 'Scoring BNPL',
+      icon: Award,
+      badge: 'BNPL',
+      allowedRoles: [ROLES.ADMIN, ROLES.FINANCE]
+    },
+    { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets', allowedRoles: [ROLES.ADMIN, ROLES.SUPPORT] },
     { 
       path: '/go/notifications', 
       label: 'Notifications Système', 
@@ -140,9 +139,15 @@ export default function AdminLayout() {
       badge: unreadCount > 0 ? `${unreadCount}` : undefined,
       badgeColor: 'bg-orange-500 text-white font-bold'
     },
-    { path: '/go/settings', label: 'Paramètres Système', icon: Settings },
+    { path: '/go/settings', label: 'Paramètres Système', icon: Settings, allowedRoles: [ROLES.ADMIN] },
     { path: '/go/profile', label: 'Mon Profil & Sécurité', icon: User },
   ]
+
+  const navItems = rawNavItems.filter((item) => {
+    if (item.capability && !hasCapability(user, item.capability)) return false
+    if (item.allowedRoles && !hasAnyRole(user, item.allowedRoles)) return false
+    return true
+  })
 
 
   const isActive = (path) => {
@@ -416,7 +421,7 @@ export default function AdminLayout() {
 
         {/* Dynamic Admin Sub-Page */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <Outlet context={{ adminStats: stats, refreshAdminStats }} />
         </main>
       </div>
 

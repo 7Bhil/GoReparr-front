@@ -4,6 +4,7 @@ import {
   Plus,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   Search,
   Sparkles,
   Scale,
@@ -194,7 +195,7 @@ export default function FinanceSyscohada() {
             <span>Livre Journal Général (SYSCOHADA Révisé)</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Automatisation des écritures en partie double à partir des flux financiers confirmés (encaissements, commissions 15%, TVA 18%, virements artisans).
+            Automatisation des écritures en partie double à partir des flux financiers confirmés (encaissements, commissions dynamiques, TVA 18%, virements artisans).
           </p>
         </div>
 
@@ -217,6 +218,16 @@ export default function FinanceSyscohada() {
           >
             <Download className="w-3.5 h-3.5 text-[#FD6D00]" />
             <span>Export CSV / FEC</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => typeof window !== 'undefined' && window.print?.()}
+            disabled={filteredEntries.length === 0}
+            className="px-3.5 py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Export PDF</span>
           </button>
 
           <button

@@ -14,6 +14,7 @@ export const ROLES = Object.freeze({
   MODERATOR: 'moderator',
   SUPPORT: 'support',
   FINANCE: 'finance',
+  WHOLESALER: 'wholesaler',
   BLOG_EDITOR: 'blog_editor',
   DEV: 'dev',
   DEVELOPER: 'developer'
@@ -26,6 +27,7 @@ export const CAPABILITIES = Object.freeze({
   PORTAL_MODERATION: 'portal:moderation',
   PORTAL_SUPPORT: 'portal:support',
   PORTAL_FINANCE: 'portal:finance',
+  PORTAL_WHOLESALER: 'portal:wholesaler',
   PORTAL_EDITORIAL: 'portal:editorial',
   PORTAL_DEV: 'portal:dev',
   DEV_HEALTH: 'dev:health',
@@ -50,7 +52,6 @@ export const ROLE_CAPABILITIES = Object.freeze({
   ],
   [ROLES.MODERATOR]: [
     CAPABILITIES.PORTAL_CLIENT,
-    CAPABILITIES.PORTAL_ADMIN,
     CAPABILITIES.PORTAL_MODERATION,
     CAPABILITIES.BILLING_INVOICES_VIEW
   ],
@@ -67,6 +68,9 @@ export const ROLE_CAPABILITIES = Object.freeze({
     CAPABILITIES.FINANCE_ACCOUNTING_AUTO_POST,
     CAPABILITIES.FINANCE_ACCOUNTING_EXPORT
   ],
+  [ROLES.WHOLESALER]: [
+    CAPABILITIES.PORTAL_WHOLESALER
+  ],
   [ROLES.BLOG_EDITOR]: [
     CAPABILITIES.PORTAL_CLIENT,
     CAPABILITIES.PORTAL_EDITORIAL,
@@ -79,6 +83,7 @@ export const ROLE_CAPABILITIES = Object.freeze({
     CAPABILITIES.PORTAL_MODERATION,
     CAPABILITIES.PORTAL_SUPPORT,
     CAPABILITIES.PORTAL_FINANCE,
+    CAPABILITIES.PORTAL_WHOLESALER,
     CAPABILITIES.PORTAL_EDITORIAL,
     CAPABILITIES.BILLING_INVOICES_VIEW,
     CAPABILITIES.BILLING_TRANSACTIONS_VIEW,
@@ -215,7 +220,9 @@ export function getDefaultRouteForUser(user) {
     case ROLES.SUPPORT:
       return '/service-client'
     case ROLES.FINANCE:
-      return '/finance'
+      return '/direction-financiere'
+    case ROLES.WHOLESALER:
+      return '/grossiste'
     case ROLES.BLOG_EDITOR:
       return '/redaction'
     case ROLES.ARTISAN:

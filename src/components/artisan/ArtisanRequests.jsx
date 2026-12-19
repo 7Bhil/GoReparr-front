@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { 
   Radio, 
   MapPin, 
@@ -17,12 +17,50 @@ import {
   User,
   X,
   Eye,
-  ChevronRight
+  ChevronRight,
+  FileText,
+  Timer,
+  Volume2,
+  Wifi,
+  RefreshCw,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { resolveOrderCommission, formatNetRateLabel } from '@/utils/commission'
+import { useAuth } from '@/context/AuthContext'
+import { FEATURE_FLAGS } from '@/config/features'
+import { subscribeArtisanRealtime } from '@/services/realtime'
 import OrderQrPass from '@/components/ui/OrderQrPass'
+import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
+import OrderChatPanel from '@/components/shared/OrderChatPanel'
+import {
+  getNextArtisanTransitions,
+  getOfferCountdown,
+  getOrderStatusMeta,
+  normalizeOrderStatus,
+} from '@/utils/orderLifecycle'
+
+function triggerAlertBeep() {
+  try {
+    const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(880, ctx.currentTime)
+    gain.gain.setValueAtTime(0.06, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.25)
+  } catch {
+    // Ignore audio context autoplay restrictions
+  }
+}
 
 export default function ArtisanRequests() {
+  const { user } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,23 +68,81 @@ export default function ArtisanRequests() {
   const [actionFeedback, setActionFeedback] = useState(null)
   const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState(null)
   const [selectedOrder, setSelectedOrder] = useState(null)
+  const [quoteOrder, setQuoteOrder] = useState(null)
+  const [chatOrder, setChatOrder] = useState(null)
+  const [unreadByOrder, setUnreadByOrder] = useState({})
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const [realtimeMode, setRealtimeMode] = useState('polling_fallback')
+  const alertedOfferIdsRef = useRef(new Set())
 
-  const fetchOrders = async () => {
-    setLoading(true)
+  const fetchOrders = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     try {
       const res = await api.get('/orders')
       const list = Array.isArray(res) ? res : (res.orders || res.data || [])
       setOrders(list)
     } catch (err) {
-      console.warn('[ArtisanRequests] Error loading orders:', err.message)
+      if (!silent) {
+        console.warn('[ArtisanRequests] Error loading orders:', err.message)
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => {
     fetchOrders()
   }, [])
+
+  // Horloge locale 1s pour les comptes à rebours d'offres entrantes (expires_at)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Temps réel Reverb / fallback polling sur le canal artisan
+  useEffect(() => {
+    const artisanId = user?.artisan?.id || user?.artisan_id || user?.id
+    const unsubscribe = subscribeArtisanRealtime(artisanId, {
+      fallbackIntervalMs: 6000,
+      onModeChange: (mode) => setRealtimeMode(mode),
+      onOfferReceived: () => {
+        if (soundEnabled) triggerAlertBeep()
+        fetchOrders({ silent: true })
+      },
+      onStatusUpdated: () => {
+        fetchOrders({ silent: true })
+      },
+      onPollFallback: () => fetchOrders({ silent: true }),
+    })
+    return () => unsubscribe()
+  }, [user?.id, user?.artisan_id, user?.artisan?.id, soundEnabled])
+
+  // Alerte sonore lorsque des offres urgentes avec expires_at entrent dans les dernières 20s
+  useEffect(() => {
+    if (!soundEnabled || orders.length === 0) return
+    for (const req of orders) {
+      const expiresAt = req.expires_at || req.offer_expires_at || req.active_offer?.expires_at
+      if (normalizeOrderStatus(req.status) === 'en_attente' && expiresAt) {
+        const countdown = getOfferCountdown(expiresAt, nowMs)
+        if (countdown && !countdown.isExpired && !alertedOfferIdsRef.current.has(req.id)) {
+          alertedOfferIdsRef.current.add(req.id)
+          triggerAlertBeep()
+        }
+      }
+    }
+  }, [orders, nowMs, soundEnabled])
+
+  const STATUS_SUCCESS_MESSAGES = {
+    assigne: 'Mission acceptée ! Coordonnées et itinéraire Google Maps débloqués.',
+    en_route: 'Statut mis à jour : vous êtes en route vers le client.',
+    sur_place: 'Statut mis à jour : arrivée sur place confirmée.',
+    terminee: 'Mission terminée. En attente de validation/clôture par le client.',
+    en_cours: 'Mission acceptée avec succès !',
+  }
 
   const handleUpdateStatus = async (orderId, newStatus) => {
     setUpdatingId(orderId)
@@ -55,21 +151,37 @@ export default function ArtisanRequests() {
       await api.patch(`/orders/${orderId}/status`, { status: newStatus })
       setActionFeedback({
         type: 'success',
-        message: newStatus === 'en_cours' 
-          ? 'Mission acceptée avec succès ! Toutes les coordonnées du client et son itinéraire Google Maps sont débloqués.' 
-          : 'Mission marquée comme terminée. Le client a été invité à solder le paiement.'
+        message: STATUS_SUCCESS_MESSAGES[newStatus] || 'Statut de la mission mis à jour.',
       })
-      await fetchOrders()
+      if ((newStatus === 'en_route' || newStatus === 'en_cours') && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (FEATURE_FLAGS.V2_ORDER_LOCATION_PUSH) {
+              api.post(`/orders/${orderId}/location`, {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+              }).catch(() => {})
+            } else {
+              api.patch('/artisan/update-location', {
+                latitude: pos.coords.latitude,
+                longitude: pos.coords.longitude,
+              }).catch(() => {})
+            }
+          },
+          () => {}
+        )
+      }
+      await fetchOrders({ silent: true })
     } catch (err) {
       console.error('Error updating order status:', err)
-      const errorMsg = err.response?.data?.message || err.message || 'Impossible d\'accepter cette mission.'
+      const errorMsg = err.response?.data?.message || err.message || 'Impossible de mettre à jour le statut.'
       setActionFeedback({
         type: 'error',
         message: errorMsg.includes('déjà été acceptée') 
           ? 'Cette mission vient d\'être prise en charge par un autre artisan.'
           : errorMsg
       })
-      await fetchOrders()
+      await fetchOrders({ silent: true })
     } finally {
       setUpdatingId(null)
       setTimeout(() => setActionFeedback(null), 6000)
@@ -123,8 +235,31 @@ export default function ArtisanRequests() {
             <Radio className="w-6 h-6 text-orange-500 animate-pulse" /> Missions en Direct
           </h1>
           <p className="text-sm text-slate-600 font-medium">
-            Consultez le détail complet des pannes, photos, créneaux horaires et lancez l'itinéraire Google Maps en 1 clic.
+            Suivez le compte à rebours des offres, mettez à jour votre progression et échangez en direct avec le client.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className={`px-3 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 ${
+            realtimeMode === 'reverb'
+              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              : 'bg-slate-100 text-slate-700 border border-slate-200'
+          }`}>
+            {realtimeMode === 'reverb' ? <Wifi className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            {realtimeMode === 'reverb' ? 'Reverb actif' : 'Sync auto'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSoundEnabled((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-colors ${
+              soundEnabled
+                ? 'bg-orange-50 text-orange-700 border-orange-200'
+                : 'bg-white text-slate-500 border-slate-200'
+            }`}
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+            <span>{soundEnabled ? 'Alerte son activée' : 'Son coupé'}</span>
+          </button>
         </div>
       </div>
 
@@ -182,11 +317,17 @@ export default function ArtisanRequests() {
             const timeSlot = req.schedule?.time_slot || req.time_slot || 'Dès que possible'
             const clientName = req.client?.name || 'Client GoRéparr'
             const clientPhone = req.client?.phone || req.phone || null
-            const price = req.financials?.price ?? req.price
-            const netArtisan = req.financials?.artisan_payout_amount ?? (price ? Math.ceil(Number(price) * 0.85) : null)
+            const { price, netAmount: netArtisan, netPercent } = resolveOrderCommission(req)
             const photoUrl = req.photo_url || null
             const mapsUrl = buildGoogleMapsUrl(req)
             const whatsappUrl = buildWhatsAppUrl(clientPhone, req.order_ref || req.id, req.service_name || req.domain)
+            const statusMeta = getOrderStatusMeta(req.status)
+            const transitions = getNextArtisanTransitions(req.status)
+            const offerExpiresAt = req.expires_at || req.offer_expires_at || req.active_offer?.expires_at
+            const countdown = normalizeOrderStatus(req.status) === 'en_attente' && offerExpiresAt
+              ? getOfferCountdown(offerExpiresAt, nowMs)
+              : null
+            const isOfferExpired = Boolean(countdown?.isExpired)
 
             return (
               <div key={req.id} className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs hover:shadow-md transition-all space-y-4">
@@ -222,9 +363,9 @@ export default function ArtisanRequests() {
                     <span className="text-base font-black text-slate-900 block">
                       {price ? `${Number(price).toLocaleString('fr-FR')} FCFA` : 'Sur Devis'}
                     </span>
-                    {netArtisan && (
+                    {netArtisan !== null && (
                       <span className="text-[11px] font-bold text-emerald-700 block">
-                        Net Artisan (85%) : {Number(netArtisan).toLocaleString('fr-FR')} FCFA
+                        {formatNetRateLabel(netPercent)} : {Number(netArtisan).toLocaleString('fr-FR')} FCFA
                       </span>
                     )}
                   </div>
@@ -248,21 +389,41 @@ export default function ArtisanRequests() {
                     </span>
                   </div>
 
-                  <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full ${
-                    req.status === 'terminee' || req.status === 'termine' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
-                    req.status === 'en_cours' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-blue-100 text-blue-800 border border-blue-200'
-                  }`}>
-                    {req.status === 'en_attente' ? 'En attente d\'artisan' : req.status === 'en_cours' ? 'Intervention en cours' : 'Terminée'}
+                  <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full ${statusMeta.badgeClass}`}>
+                    {statusMeta.label}
                   </span>
                 </div>
 
-                {/* Barre d'action épurée : bouton Voir détails / Inspecter + bouton Accepter/Terminer */}
+                {/* Compte à rebours d'acceptation artisan basé sur expires_at */}
+                {countdown && (
+                  <div className={`px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-xs font-bold ${
+                    countdown.isExpired
+                      ? 'bg-slate-100 text-slate-500 border-slate-200'
+                      : countdown.isUrgent
+                        ? 'bg-red-50 text-red-700 border-red-200 animate-pulse'
+                        : 'bg-orange-50 text-orange-800 border-orange-200'
+                  }`}>
+                    <span className="flex items-center gap-2">
+                      <Timer className="w-4 h-4 shrink-0" />
+                      {countdown.isExpired
+                        ? 'Délai d’acceptation expiré — ré-escalade automatique en cours'
+                        : countdown.isUrgent
+                          ? 'Réponse urgente requise avant ré-escalade'
+                          : 'Temps restant pour accepter l’offre'}
+                    </span>
+                    <span className="font-mono text-sm font-black">
+                      {countdown.isExpired ? '00:00' : countdown.formatted}
+                    </span>
+                  </div>
+                )}
+
+                {/* Barre d'action : Détails, Chat temps réel et transitions 6 statuts */}
                 <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[11px] text-slate-400 font-medium">
                     {req.timeline?.created_at || req.created_at ? new Date(req.timeline?.created_at || req.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Récent'}
                   </span>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setSelectedOrder(req)}
@@ -272,25 +433,59 @@ export default function ArtisanRequests() {
                       <span>Voir tous les détails</span>
                     </button>
 
-                    {req.status === 'en_attente' && (
+                    {FEATURE_FLAGS.V2_ORDER_QUOTES && (
                       <button
-                        onClick={() => handleUpdateStatus(req.id, 'en_cours')}
-                        disabled={updatingId === req.id}
-                        className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
+                        type="button"
+                        onClick={() => setQuoteOrder(req)}
+                        className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors flex items-center gap-1.5"
                       >
-                        <CheckCircle2 className="w-4 h-4" /> Accepter
+                        <FileText className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Devis & Photos</span>
                       </button>
                     )}
 
-                    {req.status === 'en_cours' && (
+                    {FEATURE_FLAGS.V2_ORDER_CHAT && (
                       <button
-                        onClick={() => handleUpdateStatus(req.id, 'terminee')}
-                        disabled={updatingId === req.id}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50"
+                        type="button"
+                        onClick={() => {
+                          setUnreadByOrder((prev) => ({ ...prev, [req.id]: 0 }))
+                          setChatOrder(req)
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center gap-1.5"
                       >
-                        <CheckCircle2 className="w-4 h-4" /> Terminer
+                        <MessageSquare className="w-3.5 h-3.5 text-orange-400" />
+                        <span>Chat</span>
+                        {(unreadByOrder[req.id] || req.unread_messages_count || 0) > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-orange-500 text-white text-[10px]">
+                            {unreadByOrder[req.id] || req.unread_messages_count}
+                          </span>
+                        )}
                       </button>
                     )}
+
+                    {transitions.map((t) => {
+                      const toneClasses =
+                        t.tone === 'orange'
+                          ? 'bg-orange-500 hover:bg-orange-600 text-white'
+                          : t.tone === 'blue'
+                            ? 'bg-sky-600 hover:bg-sky-700 text-white'
+                            : t.tone === 'indigo'
+                              ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+
+                      return (
+                        <button
+                          key={t.nextStatus}
+                          type="button"
+                          onClick={() => handleUpdateStatus(req.id, t.nextStatus)}
+                          disabled={updatingId === req.id || (t.nextStatus === 'assigne' && isOfferExpired)}
+                          className={`px-4 py-2 rounded-xl font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5 disabled:opacity-50 ${toneClasses}`}
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{t.label}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
               </div>
@@ -311,8 +506,7 @@ export default function ArtisanRequests() {
         const selSlot = selectedOrder.schedule?.time_slot || selectedOrder.time_slot || 'Dès que possible'
         const selClientName = selectedOrder.client?.name || 'Client GoRéparr'
         const selClientPhone = selectedOrder.client?.phone || selectedOrder.phone || null
-        const selPrice = selectedOrder.financials?.price ?? selectedOrder.price
-        const selNet = selectedOrder.financials?.artisan_payout_amount ?? (selPrice ? Math.ceil(Number(selPrice) * 0.85) : null)
+        const { price: selPrice, netAmount: selNet, netPercent: selNetPercent } = resolveOrderCommission(selectedOrder)
         const selPhoto = selectedOrder.photo_url || null
         const selMapsUrl = buildGoogleMapsUrl(selectedOrder)
         const selWhatsApp = buildWhatsAppUrl(selClientPhone, selectedOrder.order_ref || selectedOrder.id, selectedOrder.service_name || selectedOrder.domain)
@@ -325,11 +519,8 @@ export default function ArtisanRequests() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-mono font-bold text-orange-600">Intervention #{selectedOrder.order_ref || selectedOrder.id}</span>
-                    <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                      selectedOrder.status === 'terminee' || selectedOrder.status === 'termine' ? 'bg-emerald-100 text-emerald-800' :
-                      selectedOrder.status === 'en_cours' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-                    }`}>
-                      {selectedOrder.status === 'en_attente' ? 'En attente' : selectedOrder.status === 'en_cours' ? 'En cours' : 'Terminée'}
+                    <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${getOrderStatusMeta(selectedOrder.status).badgeClass}`}>
+                      {getOrderStatusMeta(selectedOrder.status).shortLabel}
                     </span>
                   </div>
                   <h3 className="text-lg sm:text-xl font-black text-slate-900 mt-1">
@@ -347,9 +538,11 @@ export default function ArtisanRequests() {
               {/* Rémunération nette */}
               <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Votre Gain Net (85%)</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">
+                    {formatNetRateLabel(selNetPercent, 'Votre Gain Net')}
+                  </span>
                   <span className="text-lg font-black text-emerald-400">
-                    {selNet ? `${Number(selNet).toLocaleString('fr-FR')} FCFA` : 'Sur devis'}
+                    {selNet !== null ? `${Number(selNet).toLocaleString('fr-FR')} FCFA` : 'Calculé à la validation'}
                   </span>
                 </div>
                 <div className="text-right">
@@ -479,16 +672,17 @@ export default function ArtisanRequests() {
                 </div>
               )}
 
-              {/* Vérification client par QR code / code court */}
-              <OrderQrPass
-                orderRef={selectedOrder.order_ref || `GR-${selectedOrder.id}`}
-                clientName={selClientName}
-                serverCode={selectedOrder.verification_code || ''}
-                mode="artisan"
-              />
+              {/* Pass QR / Validation terrain client <-> artisan (PR #61 restored) */}
+              {normalizeOrderStatus(selectedOrder.status) !== 'annulee' && (
+                <OrderQrPass
+                  orderRef={selectedOrder.order_ref || `GR-${selectedOrder.id}`}
+                  clientName={selClientName}
+                  mode="artisan"
+                />
+              )}
 
               {/* Actions Footer Modal */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
@@ -497,31 +691,44 @@ export default function ArtisanRequests() {
                   Fermer
                 </button>
 
-                {selectedOrder.status === 'en_attente' && (
+                {FEATURE_FLAGS.V2_ORDER_CHAT && (
                   <button
+                    type="button"
                     onClick={() => {
-                      const id = selectedOrder.id
+                      const ord = selectedOrder
                       setSelectedOrder(null)
-                      handleUpdateStatus(id, 'en_cours')
+                      setUnreadByOrder((prev) => ({ ...prev, [ord.id]: 0 }))
+                      setChatOrder(ord)
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5"
+                    className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5"
                   >
-                    <CheckCircle2 className="w-4 h-4" /> Accepter la Mission
+                    <MessageSquare className="w-4 h-4 text-orange-400" />
+                    <span>Ouvrir le chat</span>
                   </button>
                 )}
 
-                {selectedOrder.status === 'en_cours' && (
+                {getNextArtisanTransitions(selectedOrder.status).map((t) => (
                   <button
+                    key={t.nextStatus}
+                    type="button"
                     onClick={() => {
                       const id = selectedOrder.id
                       setSelectedOrder(null)
-                      handleUpdateStatus(id, 'terminee')
+                      handleUpdateStatus(id, t.nextStatus)
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5"
+                    className={`px-5 py-2.5 rounded-xl text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-1.5 ${
+                      t.tone === 'orange'
+                        ? 'bg-orange-500 hover:bg-orange-600'
+                        : t.tone === 'blue'
+                          ? 'bg-sky-600 hover:bg-sky-700'
+                          : t.tone === 'indigo'
+                            ? 'bg-indigo-600 hover:bg-indigo-700'
+                            : 'bg-emerald-600 hover:bg-emerald-700'
+                    }`}
                   >
-                    <CheckCircle2 className="w-4 h-4" /> Marquer comme Terminé
+                    <CheckCircle2 className="w-4 h-4" /> {t.label}
                   </button>
-                )}
+                ))}
               </div>
             </div>
           </div>
@@ -557,6 +764,46 @@ export default function ArtisanRequests() {
                 className="max-h-[72vh] w-auto rounded-xl object-contain"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Devis complémentaire & Photos Avant/Après (#73) */}
+      {FEATURE_FLAGS.V2_ORDER_QUOTES && quoteOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQuoteOrder(null)}
+        >
+          <div className="max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderQuotePanel
+              orderId={quoteOrder.id}
+              orderRef={quoteOrder.order_ref || `GR-${quoteOrder.id}`}
+              role="artisan"
+              user={user}
+              onOrderUpdated={() => fetchOrders()}
+              onClose={() => setQuoteOrder(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Modal Chat Intervention Artisan <-> Client / Support */}
+      {FEATURE_FLAGS.V2_ORDER_CHAT && chatOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setChatOrder(null)}
+        >
+          <div className="max-w-xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderChatPanel
+              orderId={chatOrder.id}
+              orderRef={chatOrder.order_ref || `GR-${chatOrder.id}`}
+              currentUser={user}
+              title={`Chat Mission — ${chatOrder.service_name || chatOrder.domain || 'Intervention'}`}
+              onUnreadCountChange={(ordId, count) =>
+                setUnreadByOrder((prev) => ({ ...prev, [ordId]: count }))
+              }
+              onClose={() => setChatOrder(null)}
+            />
           </div>
         </div>
       )}

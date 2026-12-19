@@ -1,18 +1,18 @@
 import { useState, useEffect, useCallback } from 'react'
 import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
+import { startNotificationWorker } from '@/services/notificationWorker'
 
 const READ_NOTIFS_PREFIX = 'goreparr_read_notifs'
 const CLEARED_NOTIFS_PREFIX = 'goreparr_cleared_notifs'
 const CACHE_TTL_MS = 15000
-const VISIBILITY_REFRESH_MS = 5 * 60 * 1000 // 5 minutes d'inactivité avant rafraîchissement au retour sur l'onglet
-const NOTIF_PAGE_LIMIT = 25
+const VISIBILITY_REFRESH_MS = 30 * 1000
+const WORKER_POLL_INTERVAL_MS = 30 * 1000
 
 let inflightFetch = null
 let lastFetchAt = 0
 let cachedUserId = null
 let cachedNotifs = null
-let activeSessionUserId = null
 
 function invalidateNotificationsCache() {
   lastFetchAt = 0
@@ -21,17 +21,15 @@ function invalidateNotificationsCache() {
 
 export function resetNotificationsCacheForTests() {
   inflightFetch = null
-  lastFetchAt = 0
+  invalidateNotificationsCache()
   cachedUserId = null
-  cachedNotifs = null
-  activeSessionUserId = null
 }
 
 function resolveUserSuffix(explicitUserId) {
   if (explicitUserId !== undefined && explicitUserId !== null) {
     return String(explicitUserId)
   }
-  return activeSessionUserId ? String(activeSessionUserId) : 'guest'
+  return 'guest'
 }
 
 function getReadKey(userId) {
@@ -94,26 +92,19 @@ export function clearReadNotificationsHistory(userId) {
 }
 
 export function useDynamicNotifications() {
-  const { user, isAuthenticated } = useAuth()
+  const { user } = useAuth()
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loadingNotifs, setLoadingNotifs] = useState(true)
 
-  useEffect(() => {
-    activeSessionUserId = isAuthenticated && user?.id ? user.id : null
-  }, [isAuthenticated, user?.id])
-
   const fetchNotifications = useCallback(async (force = false) => {
-    if (!isAuthenticated || !user) {
-      activeSessionUserId = null
+    if (!user) {
       invalidateNotificationsCache()
       setNotifications([])
       setUnreadCount(0)
       setLoadingNotifs(false)
       return
     }
-
-    activeSessionUserId = user.id ?? null
 
     if (!force && cachedNotifs && cachedUserId === user.id && (Date.now() - lastFetchAt < CACHE_TTL_MS)) {
       setNotifications(cachedNotifs)
@@ -127,8 +118,8 @@ export function useDynamicNotifications() {
         const activeUser = user
         cachedUserId = activeUser.id
         inflightFetch = (async () => {
-          const readIdsSet = new Set(getReadNotificationIds(activeUser.id))
-          const clearedIdsSet = new Set(getClearedNotificationIds(activeUser.id))
+          const readIds = getReadNotificationIds(activeUser.id)
+          const clearedIds = getClearedNotificationIds(activeUser.id)
           const newNotifs = []
 
           const getOrderLink = (role) => {
@@ -143,19 +134,34 @@ export function useDynamicNotifications() {
             return '/dashboard/support'
           }
 
-          const complaintsEndpoint = ['admin', 'support'].includes(activeUser.role)
-            ? `/admin/complaints?per_page=${NOTIF_PAGE_LIMIT}`
-            : `/support/complaints?per_page=${NOTIF_PAGE_LIMIT}`
+          // 0. Fetch dedicated backend notifications endpoint if exposed
+          const serverNotifRes = await api.get('/notifications').catch(() => null)
+          const serverNotifList = Array.isArray(serverNotifRes)
+            ? serverNotifRes
+            : serverNotifRes?.notifications || serverNotifRes?.data || []
 
-          // 1 & 2. Requêtes parallèles paginées (évite les chargements complets non bornés)
-          const [orderRes, complaintRes, artisanRes] = await Promise.all([
-            api.get(`/orders?per_page=${NOTIF_PAGE_LIMIT}`).catch(() => null),
-            api.get(complaintsEndpoint).catch(() => null),
-            (activeUser.role === 'client' || activeUser.role === 'artisan')
-              ? api.get('/artisan/status').catch(() => null)
-              : Promise.resolve(null)
-          ])
+          serverNotifList.forEach((item) => {
+            if (!item || !item.id) return
+            const id = `srv-${item.id}`
+            const stateSignature = `srv-${item.id}-${item.read_at ? 'read' : 'unread'}`
+            const isRead = Boolean(item.read_at) || readIds.includes(id) || readIds.includes(stateSignature)
+            const rawDate = item.created_at || item.updated_at || new Date().toISOString()
+            newNotifs.push({
+              id,
+              stateSignature,
+              category: item.category || 'orders',
+              title: item.title || item.data?.title || 'Notification GoRéparr',
+              description: item.message || item.body || item.data?.body || '',
+              date: rawDate,
+              time: new Date(rawDate).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+              unread: !isRead,
+              type: item.type || 'info',
+              link: item.url || item.data?.url || getOrderLink(activeUser.role),
+            })
+          })
 
+          // 1. Fetch User / Artisan / Admin Orders
+          const orderRes = await api.get('/orders?per_page=25').catch(() => null)
           const orderList = Array.isArray(orderRes) ? orderRes : (orderRes?.orders || orderRes?.requests || orderRes?.data || [])
           
           orderList.forEach((order) => {
@@ -169,7 +175,7 @@ export function useDynamicNotifications() {
             const timeSlot = order.schedule?.time_slot || order.time_slot || ''
 
             // A notification is read if marked by generic ID or by state-specific signature
-            const isRead = readIdsSet.has(id) || readIdsSet.has(stateSignature) || readIdsSet.has(`ord-${order.id}`)
+            const isRead = readIds.includes(id) || readIds.includes(stateSignature) || readIds.includes(`ord-${order.id}`)
 
             newNotifs.push({
               id,
@@ -190,6 +196,9 @@ export function useDynamicNotifications() {
             })
           })
 
+          // 2. Fetch Support & Complaints
+          const complaintsEndpoint = ['admin', 'support'].includes(activeUser.role) ? '/admin/complaints' : '/support/complaints'
+          const complaintRes = await api.get(complaintsEndpoint).catch(() => null)
           const complaintList = Array.isArray(complaintRes) ? complaintRes : (complaintRes?.complaints || complaintRes?.data || [])
 
           complaintList.forEach((comp) => {
@@ -197,7 +206,7 @@ export function useDynamicNotifications() {
             const stateSignature = `complaint-${comp.id}-${comp.status}-${comp.admin_response ? 'replied' : 'pending'}`
             const hasAdminReply = Boolean(comp.admin_response)
             const rawDate = comp.responded_at || comp.updated_at || comp.created_at || new Date().toISOString()
-            const isRead = readIdsSet.has(id) || readIdsSet.has(stateSignature) || readIdsSet.has(`cmp-resp-${comp.id}`)
+            const isRead = readIds.includes(id) || readIds.includes(stateSignature) || readIds.includes(`cmp-resp-${comp.id}`)
 
             if (hasAdminReply) {
               newNotifs.push({
@@ -228,13 +237,14 @@ export function useDynamicNotifications() {
             }
           })
 
-          // 3. Process Artisan Verification Status (already fetched in parallel)
-          if (artisanRes) {
+          // 3. Fetch Artisan Verification Status (if artisan or client applying)
+          if (activeUser.role === 'client' || activeUser.role === 'artisan') {
+            const artisanRes = await api.get('/artisan/status').catch(() => null)
             const statusObj = artisanRes?.status || artisanRes
             if (statusObj?.verification_status) {
               const rawDate = statusObj.updated_at || new Date().toISOString()
               const stateSignature = `artisan-${statusObj.verification_status}`
-              const isRead = readIdsSet.has(stateSignature)
+              const isRead = readIds.includes(stateSignature)
 
               if (statusObj.verification_status === 'approved') {
                 const id = 'artisan-app'
@@ -287,7 +297,7 @@ export function useDynamicNotifications() {
           const visibleNotifs = []
           
           for (const n of newNotifs) {
-            if (clearedIdsSet.has(n.id) || clearedIdsSet.has(n.stateSignature) || clearedIdsSet.has(`ord-${n.id.replace('order-', '')}`)) {
+            if (clearedIds.includes(n.id) || clearedIds.includes(n.stateSignature) || clearedIds.includes(`ord-${n.id.replace('order-', '')}`)) {
               continue
             }
             if (!seenIds.has(n.id)) {
@@ -313,7 +323,7 @@ export function useDynamicNotifications() {
     } finally {
       setLoadingNotifs(false)
     }
-  }, [isAuthenticated, user])
+  }, [user])
 
   const markAllAsRead = useCallback(() => {
     const ids = notifications.flatMap(n => [n.id, n.stateSignature].filter(Boolean))
@@ -360,16 +370,32 @@ export function useDynamicNotifications() {
       }
     }
 
-    const handleSessionCleared = () => {
-      activeSessionUserId = null
-      invalidateNotificationsCache()
-      setNotifications([])
-      setUnreadCount(0)
+    let broadcastChannel = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        broadcastChannel = new BroadcastChannel('goreparr-notifications')
+        broadcastChannel.onmessage = (event) => {
+          if (event?.data?.type === 'GOREPARR_PUSH_RECEIVED') {
+            invalidateNotificationsCache()
+            fetchNotifications(true)
+          }
+        }
+      } catch {
+        broadcastChannel = null
+      }
     }
 
+    const stopWorker = user
+      ? startNotificationWorker({
+          intervalMs: WORKER_POLL_INTERVAL_MS,
+          onTick: () => {
+            invalidateNotificationsCache()
+            fetchNotifications(true)
+          },
+        })
+      : () => {}
+
     window.addEventListener('goreparr:notifs-updated', handleUpdateEvent)
-    window.addEventListener('goreparr:session-cleared', handleSessionCleared)
-    window.addEventListener('goreparr:unauthorized', handleSessionCleared)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange)
     }
@@ -378,9 +404,15 @@ export function useDynamicNotifications() {
     }
 
     return () => {
+      stopWorker()
+      if (broadcastChannel) {
+        try {
+          broadcastChannel.close()
+        } catch {
+          // Ignore
+        }
+      }
       window.removeEventListener('goreparr:notifs-updated', handleUpdateEvent)
-      window.removeEventListener('goreparr:session-cleared', handleSessionCleared)
-      window.removeEventListener('goreparr:unauthorized', handleSessionCleared)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange)
       }
@@ -388,7 +420,7 @@ export function useDynamicNotifications() {
         navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage)
       }
     }
-  }, [fetchNotifications])
+  }, [fetchNotifications, user])
 
   return { 
     notifications, 

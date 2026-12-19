@@ -39,4 +39,28 @@ describe('TrafficLineChart (Graphe visiteurs en courbe)', () => {
     expect(tooltip).toHaveTextContent('45')
     expect(tooltip).toHaveTextContent('23')
   })
+
+  it('permet de cliquer sur un point ou une colonne pour épingler les valeurs sans décalage de mise en page (#95)', () => {
+    const sample = [
+      { date: '2026-11-24', views: 12, unique_visitors: 5 },
+      { date: '2026-11-25', views: 28, unique_visitors: 14 },
+      { date: '2026-11-26', views: 19, unique_visitors: 11 },
+    ]
+    const { container } = render(<TrafficLineChart points={sample} />)
+
+    // Le clic sur un point conserve le tooltip même après sortie de la souris du SVG
+    fireEvent.click(screen.getByTestId('traffic-point-1'))
+    fireEvent.mouseLeave(container.querySelector('svg'))
+    const pinnedTooltip = screen.getByTestId('traffic-chart-tooltip')
+    expect(pinnedTooltip).toHaveTextContent('28')
+    expect(pinnedTooltip).toHaveTextContent('14')
+
+    // Un second clic sur le même point le désélectionne proprement
+    fireEvent.click(screen.getByTestId('traffic-point-1'))
+    expect(screen.queryByTestId('traffic-chart-tooltip')).not.toBeInTheDocument()
+
+    // Clic sur la zone colonne complète
+    fireEvent.click(screen.getByTestId('traffic-column-2'))
+    expect(screen.getByTestId('traffic-chart-tooltip')).toHaveTextContent('19')
+  })
 })

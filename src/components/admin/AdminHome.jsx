@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { 
   ShoppingBag, 
   UserCheck, 
@@ -20,31 +20,49 @@ import {
   Activity,
   UserPlus
 } from 'lucide-react'
-import { api } from '@/services/api'
+import { api, getCachedResponse } from '@/services/api'
 import TrafficLineChart from './TrafficLineChart'
 
+const extractList = (res) => {
+  if (!res) return []
+  return Array.isArray(res) ? res : (res.data?.data || res.data || [])
+}
+
 export default function AdminHome() {
-  const [stats, setStats] = useState(null)
-  const [orders, setOrders] = useState([])
-  const [pendingArtisans, setPendingArtisans] = useState([])
-  const [activities, setActivities] = useState([])
-  const [loading, setLoading] = useState(true)
+  const outletContext = useOutletContext() || {}
+  const cachedStats = outletContext.adminStats || getCachedResponse('/admin/stats') || null
+  const cachedOrders = getCachedResponse('/admin/orders')
+  const cachedArtisans = getCachedResponse('/admin/artisans/pending')
+  const cachedActivities = getCachedResponse('/admin/activities')
+
+  const [stats, setStats] = useState(cachedStats)
+  const [orders, setOrders] = useState(() => extractList(cachedOrders))
+  const [pendingArtisans, setPendingArtisans] = useState(() => extractList(cachedArtisans))
+  const [activities, setActivities] = useState(() => extractList(cachedActivities))
+  const [loading, setLoading] = useState(() => !cachedStats && !cachedOrders)
   const [trafficPeriod, setTrafficPeriod] = useState(7)
   const [trafficLoading, setTrafficLoading] = useState(false)
   const [customVisits, setCustomVisits] = useState(null)
   const [isUnauthenticated, setIsUnauthenticated] = useState(false)
 
   useEffect(() => {
+    if (outletContext.adminStats) {
+      setStats(outletContext.adminStats)
+      setLoading(false)
+    }
+  }, [outletContext.adminStats])
+
+  useEffect(() => {
     let isMounted = true
 
     Promise.all([
-      api.get('/admin/stats').catch(err => {
+      api.get('/admin/stats', { staleTimeMs: 15000 }).catch(err => {
         if (err.status === 401) setIsUnauthenticated(true)
         return null
       }),
-      api.get('/admin/orders').catch(() => null),
-      api.get('/admin/artisans/pending').catch(() => null),
-      api.get('/admin/activities').catch(() => null)
+      api.get('/admin/orders', { staleTimeMs: 15000 }).catch(() => null),
+      api.get('/admin/artisans/pending', { staleTimeMs: 15000 }).catch(() => null),
+      api.get('/admin/activities', { staleTimeMs: 15000 }).catch(() => null)
     ]).then(([statsData, ordersData, artisansData, activitiesData]) => {
       if (!isMounted) return
 

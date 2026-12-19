@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { fetchInProgressOrdersCount } from '@/services/orders'
+import { FEATURE_FLAGS } from '@/config/features'
 import { 
   Wrench, 
   Home, 
@@ -19,7 +20,9 @@ import {
   HelpCircle,
   ChevronDown,
   AlertTriangle,
-  Receipt
+  Gift,
+  Receipt,
+  Award
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -95,10 +98,14 @@ export default function DashboardLayout() {
     { path: '/dashboard', icon: Home, label: 'Tableau de bord', badge: null },
     { path: '/dashboard/orders', icon: ShoppingBag, label: 'Mes interventions', badge: inProgressCount > 0 ? `${inProgressCount}` : null },
     { path: '/dashboard/invoices', icon: Receipt, label: 'Mes factures PDF', badge: 'PDF' },
+    { path: '/dashboard/bnpl', icon: Award, label: 'Score & BNPL', badge: '2x/3x' },
     { path: '/dashboard/notifications', icon: Bell, label: 'Notifications', badge: null },
     { path: '/dashboard/support', icon: HelpCircle, label: 'Support & Plaintes', badge: null },
     { path: '/dashboard/directory', icon: Search, label: 'Annuaire Artisans', badge: 'Avis' },
     { path: '/dashboard/order', icon: Wrench, label: 'Commander un artisan', badge: null },
+    ...(FEATURE_FLAGS.V2_REFERRAL
+      ? [{ path: '/dashboard/parrainage', icon: Gift, label: 'Parrainage', badge: 'Bonus' }]
+      : []),
     { path: '/dashboard/profile', icon: User, label: 'Mon profil', badge: null },
     { path: '/dashboard/become-artisan', icon: Briefcase, label: 'Devenir artisan', badge: 'Pro' }
   ]

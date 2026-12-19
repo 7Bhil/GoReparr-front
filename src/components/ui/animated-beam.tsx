@@ -1,14 +1,7 @@
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 
 export default function AnimatedBeam() {
-  const mouseX = useMotionValue(0)
-  const mouseY = useMotionValue(0)
-
-  const springConfig = { damping: 25, stiffness: 700 }
-  const rotateX = useSpring(useTransform(mouseY, [-100, 100], [10, -10]), springConfig)
-  const rotateY = useSpring(useTransform(mouseX, [-100, 100], [-10, 10]), springConfig)
-
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 })
   const ref = useRef<HTMLDivElement>(null)
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -16,13 +9,13 @@ export default function AnimatedBeam() {
     const rect = ref.current.getBoundingClientRect()
     const x = e.clientX - rect.left - rect.width / 2
     const y = e.clientY - rect.top - rect.height / 2
-    mouseX.set(x)
-    mouseY.set(y)
+    const ry = Math.max(-10, Math.min(10, x / 10))
+    const rx = Math.max(-10, Math.min(10, -y / 10))
+    setTilt({ rx, ry })
   }
 
   const handleMouseLeave = () => {
-    mouseX.set(0)
-    mouseY.set(0)
+    setTilt({ rx: 0, ry: 0 })
   }
 
   return (
@@ -32,18 +25,17 @@ export default function AnimatedBeam() {
       onMouseLeave={handleMouseLeave}
       className="relative w-full h-64 flex items-center justify-center"
     >
-      <motion.div
+      <div
         style={{
-          rotateX,
-          rotateY,
-          transformStyle: "preserve-3d",
+          transform: `perspective(600px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          transition: "transform 180ms ease-out",
         }}
         className="relative w-48 h-48 rounded-2xl bg-gradient-to-br from-primary to-secondary shadow-2xl"
       >
         <div className="absolute inset-0 flex items-center justify-center text-white font-bold text-xl">
           Hover me!
         </div>
-      </motion.div>
+      </div>
     </div>
   )
 }
