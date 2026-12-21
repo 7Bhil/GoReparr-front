@@ -23,6 +23,13 @@ import { SERVICES_CATALOG } from '@/data/servicesCatalog'
 
 const DIASPORA_CITIES = ['Cotonou', 'Abomey-Calavi', 'Porto-Novo']
 const DIASPORA_COUNTRIES = ['France', 'Canada', 'États-Unis', 'Belgique', 'Suisse', 'Royaume-Uni', 'Autre']
+const DIASPORA_CURRENCIES = [
+  { code: 'EUR', label: 'Euro (€)', approxRateToXof: 655.957 },
+  { code: 'USD', label: 'Dollar US ($)', approxRateToXof: 610 },
+  { code: 'CAD', label: 'Dollar CAD ($CA)', approxRateToXof: 445 },
+  { code: 'GBP', label: 'Livre (£)', approxRateToXof: 770 },
+  { code: 'XOF', label: 'Franc CFA (XOF)', approxRateToXof: 1 },
+]
 
 export default function DiasporaPortalPage() {
   const [services, setServices] = useState(SERVICES_CATALOG)
@@ -30,6 +37,7 @@ export default function DiasporaPortalPage() {
 
   // Informations commanditaire diaspora & bénéficiaire au Bénin
   const [senderCountry, setSenderCountry] = useState('France')
+  const [selectedCurrency, setSelectedCurrency] = useState('EUR')
   const [senderEmail, setSenderEmail] = useState('')
   const [beneficiaryName, setBeneficiaryName] = useState('')
   const [beneficiaryPhone, setBeneficiaryPhone] = useState('')
@@ -43,6 +51,7 @@ export default function DiasporaPortalPage() {
   const [paying, setPaying] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [createdOrder, setCreatedOrder] = useState(null)
+  const [diasporaReport, setDiasporaReport] = useState(null)
   const [paymentStatus, setPaymentStatus] = useState('idle') // idle | verified | pending | failed
   const [downloadingReceipt, setDownloadingReceipt] = useState(false)
 
@@ -95,10 +104,20 @@ export default function DiasporaPortalPage() {
     setSubmitting(true)
     try {
       const numericServiceId = Number(selectedService?.id)
+      const fullAddress = `${neighborhood.trim()}, ${city}, Bénin`
+      const latNum = gpsCoords.lat ? Number(gpsCoords.lat) : undefined
+      const lngNum = gpsCoords.lng ? Number(gpsCoords.lng) : undefined
       const payload = {
         mode: 'diaspora',
+        is_diaspora: true,
+        currency: selectedCurrency,
         sender_country: senderCountry,
         sender_email: senderEmail.trim() || undefined,
+        beneficiary_name: beneficiaryName.trim(),
+        beneficiary_phone: beneficiaryPhone.trim(),
+        beneficiary_address: fullAddress,
+        ...(Number.isFinite(latNum) ? { beneficiary_latitude: latNum, latitude: latNum } : {}),
+        ...(Number.isFinite(lngNum) ? { beneficiary_longitude: lngNum, longitude: lngNum } : {}),
         beneficiary: {
           name: beneficiaryName.trim(),
           phone: beneficiaryPhone.trim(),
@@ -111,21 +130,30 @@ export default function DiasporaPortalPage() {
         domain: selectedService?.domain || 'batiment',
         city,
         neighborhood: neighborhood.trim(),
-        full_address: `${neighborhood.trim()}, ${city}, Bénin`,
-        ...(gpsCoords.lat && gpsCoords.lng
-          ? { latitude: Number(gpsCoords.lat), longitude: Number(gpsCoords.lng) }
-          : {}),
+        full_address: fullAddress,
         description:
           description.trim() ||
           `Commande Diaspora (${senderCountry}) pour ${beneficiaryName.trim()} (${relationship})`,
       }
-      // Sécurité #92 : ne JAMAIS transmettre de champ price/amount depuis le client
+      // Sécurité #92 & #105 : ne JAMAIS transmettre de champ price/amount depuis le client
       const res = await api.post('/orders', payload)
       const order = res?.order || res?.data || res
       setCreatedOrder(order)
       setPaymentStatus('idle')
+      if (order?.id) {
+        api
+          .get(`/orders/${order.id}/diaspora-report`)
+          .then((repRes) => {
+            if (repRes?.report) setDiasporaReport(repRes.report)
+          })
+          .catch(() => {})
+      }
     } catch (err) {
-      setErrorMsg(err?.message || "Impossible d'enregistrer la commande Diaspora pour le moment.")
+      setErrorMsg(
+        err?.status === 422
+          ? (err?.message || 'Erreur de validation devise/montant ou bénéficiaire renvoyée par le serveur (422).')
+          : (err?.message || "Impossible d'enregistrer la commande Diaspora pour le moment.")
+      )
     } finally {
       setSubmitting(false)
     }
@@ -166,6 +194,22 @@ export default function DiasporaPortalPage() {
     if (!createdOrder) return
     setDownloadingReceipt(true)
     try {
+      if (createdOrder.id) {
+        try {
+          const blob = await api.getBlob(`/orders/${createdOrder.id}/diaspora-report?format=pdf`)
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = `rapport-diaspora-${createdOrder.order_ref || createdOrder.id}.pdf`
+          document.body.appendChild(link)
+          link.click()
+          link.remove()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+          return
+        } catch {
+          // Fallback reçu PDF facture
+        }
+      }
       await downloadInvoicePdf({
         id: createdOrder.invoice_id || createdOrder.id,
         order_ref: createdOrder.order_ref || `GR-${createdOrder.id}`,
@@ -178,19 +222,39 @@ export default function DiasporaPortalPage() {
     }
   }
 
-  const beforeMedia = Array.isArray(createdOrder?.media?.before)
+  const beforeMedia = Array.isArray(diasporaReport?.photos?.before)
+    ? diasporaReport.photos.before
+    : Array.isArray(createdOrder?.media?.before)
     ? createdOrder.media.before
     : Array.isArray(createdOrder?.before_photos)
     ? createdOrder.before_photos
     : []
-  const afterMedia = Array.isArray(createdOrder?.media?.after)
+  const afterMedia = Array.isArray(diasporaReport?.photos?.after)
+    ? diasporaReport.photos.after
+    : Array.isArray(createdOrder?.media?.after)
     ? createdOrder.media.after
     : Array.isArray(createdOrder?.after_photos)
     ? createdOrder.after_photos
     : []
 
+  const activeCurrencyMeta =
+    DIASPORA_CURRENCIES.find((c) => c.code === selectedCurrency) || DIASPORA_CURRENCIES[0]
+  const displayXofAmount =
+    serverLockedAmount !== null
+      ? serverLockedAmount
+      : selectedService?.is_quote_required
+      ? 0
+      : Number(selectedService?.numericPrice || 0)
+  const displayForeignEstimate =
+    activeCurrencyMeta.code !== 'XOF' && displayXofAmount > 0
+      ? (displayXofAmount / activeCurrencyMeta.approxRateToXof).toFixed(2)
+      : null
+
+  const getMediaUrl = (item) =>
+    typeof item === 'string' ? item : item?.signed_url || item?.temporary_url || item?.url || ''
+
   const isVideoItem = (item) => {
-    const url = typeof item === 'string' ? item : item?.url || ''
+    const url = getMediaUrl(item)
     const type = typeof item === 'object' ? item?.type || '' : ''
     return type.startsWith('video') || /\.(mp4|webm|mov)(\?|$)/i.test(url)
   }
@@ -390,12 +454,23 @@ export default function DiasporaPortalPage() {
           {/* Paiement Carte Internationale + Suivi Avant/Après */}
           <aside className="lg:col-span-2 space-y-5">
             <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="font-black text-slate-900 text-sm flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-[#0E3864]" />
                   Règlement Carte Internationale
                 </h3>
-                <span className="text-[10px] font-extrabold text-slate-500">Visa / Mastercard</span>
+                <select
+                  aria-label="Devise d'affichage"
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                  className="px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-extrabold text-slate-700"
+                >
+                  {DIASPORA_CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-1.5">
@@ -415,8 +490,13 @@ export default function DiasporaPortalPage() {
                     ? 'Sur devis'
                     : `${Number(selectedService?.numericPrice || 0).toLocaleString('fr-FR')} FCFA`}
                 </div>
+                {displayForeignEstimate && (
+                  <p data-testid="diaspora-fx-estimate" className="text-xs font-bold text-sky-300 tabular-nums">
+                    ≈ {displayForeignEstimate} {activeCurrencyMeta.code} (équivalence indicative • validation FX serveur)
+                  </p>
+                )}
                 <p className="text-[10px] text-slate-400">
-                  Aucun montant libre côté client : le serveur calcule et valide le tarif final.
+                  Aucun montant libre côté client : le serveur calcule et valide le tarif final et le taux de change.
                 </p>
               </div>
 
@@ -473,7 +553,8 @@ export default function DiasporaPortalPage() {
                         </span>
                         <div className="grid grid-cols-2 gap-2">
                           {list.map((item, idx) => {
-                            const url = typeof item === 'string' ? item : item.url
+                            const url = getMediaUrl(item)
+                            if (!url) return null
                             return isVideoItem(item) ? (
                               <video
                                 key={idx}

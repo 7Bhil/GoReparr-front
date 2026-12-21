@@ -188,6 +188,28 @@ export default function ArtisanRequests() {
     }
   }
 
+  const handleDeclineOffer = async (orderId) => {
+    setUpdatingId(orderId)
+    setActionFeedback(null)
+    try {
+      const res = await api.post(`/orders/${orderId}/offer/decline`, {})
+      setActionFeedback({
+        type: 'success',
+        message: res?.message || 'Offre refusée — la mission est proposée au prochain artisan disponible.',
+      })
+      setOrders((prev) => prev.filter((item) => item.id !== orderId))
+      await fetchOrders({ silent: true })
+    } catch (err) {
+      setActionFeedback({
+        type: 'error',
+        message: err?.message || "Impossible de refuser cette offre pour le moment.",
+      })
+    } finally {
+      setUpdatingId(null)
+      setTimeout(() => setActionFeedback(null), 6000)
+    }
+  }
+
   const filteredOrders = orders.filter(req => {
     const serviceName = req.service_name || req.domain || ''
     const city = req.location?.city || req.city || ''
@@ -460,6 +482,17 @@ export default function ArtisanRequests() {
                             {unreadByOrder[req.id] || req.unread_messages_count}
                           </span>
                         )}
+                      </button>
+                    )}
+
+                    {statusMeta.key === 'en_attente' && !(countdown && countdown.isExpired) && (
+                      <button
+                        type="button"
+                        disabled={updatingId === req.id}
+                        onClick={() => handleDeclineOffer(req.id)}
+                        className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        <span>Refuser l&apos;offre</span>
                       </button>
                     )}
 

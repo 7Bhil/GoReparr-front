@@ -70,11 +70,11 @@ function parseDraftFromQuery(searchParams) {
 }
 
 export default function WhatsAppOrderContinuePage() {
-  const { token } = useParams()
+  const { token, id: orderIdParam } = useParams()
   const [searchParams] = useSearchParams()
 
   const [sessionData, setSessionData] = useState(() => parseDraftFromQuery(searchParams))
-  const [loading, setLoading] = useState(() => Boolean(token))
+  const [loading, setLoading] = useState(() => Boolean(token || orderIdParam))
   const [loadError, setLoadError] = useState('')
 
   const [otp, setOtp] = useState('')
@@ -85,7 +85,7 @@ export default function WhatsAppOrderContinuePage() {
   const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   useEffect(() => {
-    if (!token) {
+    if (!token && !orderIdParam) {
       setLoading(false)
       return undefined
     }
@@ -93,13 +93,20 @@ export default function WhatsAppOrderContinuePage() {
     setLoading(true)
     setLoadError('')
 
+    const endpoint = token
+      ? `/whatsapp/sessions/${encodeURIComponent(token)}`
+      : `/orders/${encodeURIComponent(orderIdParam)}`
+
     api
-      .get(`/whatsapp/sessions/${encodeURIComponent(token)}`, { retries: 1 })
+      .get(endpoint, { retries: 1 })
       .then((res) => {
         if (!active) return
-        const payload = res?.data || res?.session || res
+        const payload = res?.order || res?.data || res?.session || res
         if (payload && typeof payload === 'object') {
-          setSessionData(payload)
+          setSessionData({
+            ...payload,
+            order_id: payload.order_id ?? payload.id ?? orderIdParam ?? null,
+          })
           if (payload.otp_verified || payload.status === 'cloturee' || payload.status === 'terminee') {
             setOtpConfirmed(true)
           }
@@ -113,7 +120,7 @@ export default function WhatsAppOrderContinuePage() {
         } else {
           setLoadError(
             err?.message ||
-              "Impossible de charger cette session WhatsApp. Le lien est peut-être expiré ou invalide."
+              "Commande ou lien WhatsApp introuvable / expiré. Veuillez vérifier le lien ou vous connecter."
           )
         }
       })
@@ -124,7 +131,7 @@ export default function WhatsAppOrderContinuePage() {
     return () => {
       active = false
     }
-  }, [token, searchParams])
+  }, [token, orderIdParam, searchParams])
 
   const handleOtpSubmit = async (e) => {
     e.preventDefault()

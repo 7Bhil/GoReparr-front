@@ -65,12 +65,40 @@ export function computeUnreadMessagesCount(orderId, messages = [], currentUserId
     : unread
 }
 
+const STAFF_ARBITRATION_ROLES = new Set(['admin', 'moderator', 'support', 'finance', 'dev', 'developer'])
+
+export function isStaffArbitrator(user) {
+  const role = String(user?.role || '').toLowerCase().trim()
+  return STAFF_ARBITRATION_ROLES.has(role)
+}
+
+export function isArbitrationMessage(raw) {
+  if (!raw || typeof raw !== 'object') return false
+  const msgType = String(raw.type || raw.message_type || '').toLowerCase().trim()
+  const visibility = String(raw.visibility || '').toLowerCase().trim()
+  return (
+    msgType === 'arbitration' ||
+    raw.is_arbitration === true ||
+    visibility === 'staff' ||
+    visibility === 'internal'
+  )
+}
+
 function normalizeMessage(raw) {
   if (!raw || typeof raw !== 'object') return null
   return {
     id: raw.id ?? `${raw.created_at || Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    type: String(raw.type || raw.message_type || 'message').toLowerCase(),
+    isArbitration: isArbitrationMessage(raw),
     body: raw.body ?? raw.message ?? raw.content ?? '',
-    attachmentUrl: raw.attachment_url ?? raw.photo_url ?? raw.attachment ?? null,
+    attachmentUrl:
+      raw.signed_attachment_url ??
+      raw.signed_url ??
+      raw.temporary_url ??
+      raw.attachment_url ??
+      raw.photo_url ??
+      raw.attachment ??
+      null,
     senderId: raw.sender_id ?? raw.user_id ?? raw.sender?.id ?? null,
     senderName: raw.sender_name ?? raw.sender?.name ?? raw.user?.name ?? 'Participant',
     senderRole: raw.sender_role ?? raw.sender?.role ?? raw.user?.role ?? 'user',
@@ -99,13 +127,17 @@ export default function OrderChatPanel({
   const bottomRef = useRef(null)
   const fileInputRef = useRef(null)
 
+  const canViewArbitration = isStaffArbitrator(currentUser)
+
   const fetchMessages = useCallback(async ({ silent = false } = {}) => {
     if (!orderId) return
     if (!silent) setLoading(true)
     try {
       const res = await api.get(`/orders/${orderId}/messages`)
       const rawList = Array.isArray(res) ? res : (res?.messages || res?.data || [])
-      const normalized = rawList.map(normalizeMessage).filter(Boolean)
+      const normalized = rawList
+        .map(normalizeMessage)
+        .filter((m) => Boolean(m) && (canViewArbitration || !m.isArbitration))
       setMessages(normalized)
       markOrderMessagesRead(orderId, normalized)
       setUnreadIncoming(0)
@@ -118,7 +150,7 @@ export default function OrderChatPanel({
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [orderId, onUnreadCountChange])
+  }, [orderId, onUnreadCountChange, canViewArbitration])
 
   useEffect(() => {
     if (!orderId) return
@@ -130,6 +162,8 @@ export default function OrderChatPanel({
       onMessageSent: (payload) => {
         const incoming = normalizeMessage(payload?.message || payload)
         if (!incoming) return
+        // #107 : Masquer strictement tout message d'arbitrage aux rôles client/artisan
+        if (!canViewArbitration && incoming.isArbitration) return
         setMessages((prev) => {
           if (prev.some((m) => String(m.id) === String(incoming.id))) return prev
           const updated = [...prev, incoming]
@@ -143,7 +177,7 @@ export default function OrderChatPanel({
     return () => {
       unsubscribe()
     }
-  }, [orderId, fetchMessages, onUnreadCountChange])
+  }, [orderId, fetchMessages, onUnreadCountChange, canViewArbitration])
 
   useEffect(() => {
     if (bottomRef.current && typeof bottomRef.current.scrollIntoView === 'function') {

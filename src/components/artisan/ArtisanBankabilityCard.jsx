@@ -27,14 +27,14 @@ export default function ArtisanBankabilityCard({ bankabilityOverride = null }) {
     }
     let active = true
     api
-      .get('/artisan/bankability', { staleTimeMs: 30000 })
+      .get('/artisan/ifa', { staleTimeMs: 30000 })
       .then((res) => {
         if (!active) return
         const payload = res?.data || res
         const hasBankabilityFields =
           payload &&
           typeof payload === 'object' &&
-          (payload.ifa_score !== undefined || payload.components || payload.tool_savings)
+          (payload.ifa || payload.solvency || payload.ifa_score !== undefined || payload.components || payload.tool_savings)
         setData(hasBankabilityFields ? payload : null)
       })
       .catch(() => {
@@ -48,22 +48,48 @@ export default function ArtisanBankabilityCard({ bankabilityOverride = null }) {
     }
   }, [bankabilityOverride])
 
-  const ifaScore = Math.min(100, Math.max(0, Number(data?.ifa_score ?? 0)))
-  const consecutiveMonths = Math.max(0, Number(data?.consecutive_qualified_months ?? 0))
-  const qualityScore = Math.min(100, Math.max(0, Number(data?.components?.quality ?? 0)))
-  const financialScore = Math.min(100, Math.max(0, Number(data?.components?.financial_discipline ?? 0)))
-  const reactivityScore = Math.min(100, Math.max(0, Number(data?.components?.reactivity ?? 0)))
+  const ifaBlock = data?.ifa && typeof data.ifa === 'object' ? data.ifa : null
+  const solvencyBlock = data?.solvency && typeof data.solvency === 'object' ? data.solvency : null
+
+  const ifaScore = Math.min(100, Math.max(0, Number(ifaBlock?.ifa_score ?? data?.ifa_score ?? 0)))
+  const consecutiveMonths = Math.max(
+    0,
+    Number(solvencyBlock?.consecutive_months ?? data?.consecutive_qualified_months ?? 0)
+  )
+  const qualityScore = Math.min(
+    100,
+    Math.max(0, Number(ifaBlock?.quality_score ?? data?.components?.quality ?? 0))
+  )
+  const financialScore = Math.min(
+    100,
+    Math.max(0, Number(ifaBlock?.discipline_score ?? data?.components?.financial_discipline ?? 0))
+  )
+  const reactivityScore = Math.min(
+    100,
+    Math.max(0, Number(ifaBlock?.reactivity_score ?? data?.components?.reactivity ?? 0))
+  )
 
   const savingsRate = Number(data?.tool_savings?.rate_percent ?? 5)
-  const savingsAccumulated = Math.max(0, Number(data?.tool_savings?.accumulated_amount ?? 0))
+  const savingsAccumulated = Math.max(
+    0,
+    Number(
+      ifaBlock?.total_micro_savings_xof ??
+        ifaBlock?.micro_savings_xof ??
+        data?.tool_savings?.accumulated_amount ??
+        0
+    )
+  )
   const savingsTarget = Math.max(1, Number(data?.tool_savings?.target_amount ?? 150000))
   const savingsPercent = Math.min(100, Math.round((savingsAccumulated / savingsTarget) * 100))
 
-  // Débloqué UNIQUEMENT lorsque le serveur renvoie explicitement certificate.eligible === true
-  const isCertificateUnlocked = data?.certificate?.eligible === true
+  // Débloqué UNIQUEMENT lorsque le serveur renvoie explicitement eligible === true (solvency ou certificate)
+  const isCertificateUnlocked =
+    solvencyBlock?.eligible === true || data?.certificate?.eligible === true
 
   const sfdPartners =
-    Array.isArray(data?.certificate?.sfd_partners) && data.certificate.sfd_partners.length > 0
+    Array.isArray(solvencyBlock?.sfd_partners) && solvencyBlock.sfd_partners.length > 0
+      ? solvencyBlock.sfd_partners
+      : Array.isArray(data?.certificate?.sfd_partners) && data.certificate.sfd_partners.length > 0
       ? data.certificate.sfd_partners
       : DEFAULT_SFD_PARTNERS
 
@@ -72,7 +98,7 @@ export default function ArtisanBankabilityCard({ bankabilityOverride = null }) {
     setDownloading(true)
     setDownloadError('')
     try {
-      const endpoint = data?.certificate?.download_endpoint || '/artisan/bankability/certificate'
+      const endpoint = data?.certificate?.download_endpoint || '/artisan/solvency-certificate'
       const blob = await api.getBlob(endpoint)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')

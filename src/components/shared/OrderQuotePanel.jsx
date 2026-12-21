@@ -24,9 +24,17 @@ import {
 function normalizeQuote(raw, idx) {
   const items = Array.isArray(raw.items) ? raw.items : (Array.isArray(raw.lines) ? raw.lines : [])
   const computed = items.reduce((s, item) => s + Number(item.quantity || 1) * Number(item.unit_price || item.price || 0), 0)
+  const rawStatus = String(raw.status || 'pending').toLowerCase().trim()
+  const resolvedStatus =
+    raw.paid_at || rawStatus === 'paid'
+      ? 'paid'
+      : rawStatus === 'pending_payment' || rawStatus === 'payment_pending'
+      ? 'pending_payment'
+      : rawStatus
   return {
     id: raw.id ?? `Q-${idx + 1}`,
-    status: String(raw.status || 'pending').toLowerCase(),
+    status: resolvedStatus,
+    paidAt: raw.paid_at || null,
     totalAmount: Number(raw.total_amount ?? raw.amount ?? computed),
     note: raw.note || raw.description || '',
     items,
@@ -35,13 +43,23 @@ function normalizeQuote(raw, idx) {
 }
 
 function normalizePhoto(raw, idx) {
-  const stage = String(raw.stage || raw.type || raw.phase || 'before').toLowerCase()
+  const stage = String(raw.stage || raw.phase || raw.type || 'before').toLowerCase()
+  const signedOrPublicUrl = raw.signed_url || raw.temporary_url || raw.url || raw.photo_url || ''
   return {
     id: raw.id ?? `P-${idx + 1}`,
     stage: stage.includes('after') || stage.includes('apres') ? 'after' : 'before',
-    url: raw.url || raw.photo_url || raw.path || '',
+    url: signedOrPublicUrl,
+    expiresAt: raw.expires_at || raw.url_expires_at || null,
     caption: raw.caption || '',
   }
+}
+
+const QUOTE_STATUS_BADGES = {
+  paid: { label: 'Payé & Confirmé', cls: 'bg-emerald-100 text-emerald-800' },
+  pending_payment: { label: 'Paiement en attente de confirmation', cls: 'bg-indigo-100 text-indigo-800' },
+  approved: { label: 'Approuvé (En attente de règlement)', cls: 'bg-sky-100 text-sky-800' },
+  rejected: { label: 'Refusé', cls: 'bg-red-100 text-red-700' },
+  pending: { label: 'En attente de validation', cls: 'bg-amber-100 text-amber-800' },
 }
 
 export default function OrderQuotePanel({
@@ -73,6 +91,44 @@ export default function OrderQuotePanel({
   const [saspayNetwork, setSaspayNetwork] = useState('MTN')
   const [saspayStep, setSaspayStep] = useState('input') // input | pushing | waiting_pin | verified
   const [saspayTxRef, setSaspayTxRef] = useState('')
+  const [initiatingServerPayId, setInitiatingServerPayId] = useState(null)
+
+  const handlePayApprovedQuoteViaServer = async (quote) => {
+    if (!quote?.id || initiatingServerPayId) return
+    setInitiatingServerPayId(quote.id)
+    setFeedback(null)
+    try {
+      const res = await api.post(`/orders/${orderId}/quotes/${quote.id}/pay`, {
+        phone: saspayPhone || user?.phone || user?.telephone || '',
+        network: saspayNetwork,
+      })
+      // #103 : Une réponse 200 d'initiation ne signifie JAMAIS « Payé » tant que le webhook n'a pas confirmé
+      const isWebhookConfirmed =
+        res?.paid_at ||
+        String(res?.status || res?.quote?.status || '').toLowerCase() === 'paid'
+
+      setQuotes((prev) =>
+        prev.map((q) =>
+          q.id === quote.id
+            ? { ...q, status: isWebhookConfirmed ? 'paid' : 'pending_payment' }
+            : q
+        )
+      )
+      setFeedback({
+        type: isWebhookConfirmed ? 'success' : 'pending',
+        message: isWebhookConfirmed
+          ? 'Paiement du devis confirmé par le serveur !'
+          : (res?.message || 'Paiement en attente de confirmation (webhook SasPay). Ne quittez pas ou rafraîchissez dans quelques secondes.'),
+      })
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err?.message || 'Erreur lors du lancement du paiement du devis. Veuillez réessayer.',
+      })
+    } finally {
+      setInitiatingServerPayId(null)
+    }
+  }
 
   const loadData = useCallback(async () => {
     if (!orderId) return
@@ -291,6 +347,8 @@ export default function OrderQuotePanel({
         <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center gap-2 ${
           feedback.type === 'success'
             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            : feedback.type === 'pending'
+            ? 'bg-indigo-50 text-indigo-900 border border-indigo-200'
             : 'bg-red-50 text-red-700 border border-red-200'
         }`}>
           {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
@@ -313,18 +371,14 @@ export default function OrderQuotePanel({
             Aucun devis complémentaire pour cette intervention.
           </div>
         ) : (
-          quotes.map((q) => (
-            <div key={q.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+          quotes.map((q) => {
+            const statusMeta = QUOTE_STATUS_BADGES[q.status] || QUOTE_STATUS_BADGES.pending
+            return (
+            <div key={q.id} data-testid={`quote-card-${q.id}`} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs font-bold text-slate-700">Devis #{q.id}</span>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                  q.status === 'approved'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : q.status === 'rejected'
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-amber-100 text-amber-800'
-                }`}>
-                  {q.status === 'approved' ? 'Approuvé & Réglé' : q.status === 'rejected' ? 'Refusé' : 'En attente de validation'}
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${statusMeta.cls}`}>
+                  {statusMeta.label}
                 </span>
               </div>
 
@@ -369,8 +423,38 @@ export default function OrderQuotePanel({
                   </button>
                 </div>
               )}
+
+              {role === 'client' && q.status === 'approved' && (
+                <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={initiatingServerPayId === q.id}
+                    onClick={() => handlePayApprovedQuoteViaServer(q)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                  >
+                    {initiatingServerPayId === q.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                    <span>Payer ce devis via SasPay</span>
+                  </button>
+                </div>
+              )}
+
+              {role === 'client' && q.status === 'pending_payment' && (
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-800 bg-indigo-50/80 border border-indigo-200 rounded-xl p-2.5">
+                  <span className="font-semibold">
+                    Paiement en attente de confirmation webhook SasPay...
+                  </span>
+                  <button
+                    type="button"
+                    onClick={loadData}
+                    className="px-3 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-[11px]"
+                  >
+                    Actualiser le statut
+                  </button>
+                </div>
+              )}
             </div>
-          ))
+            )
+          })
         )}
       </div>
 

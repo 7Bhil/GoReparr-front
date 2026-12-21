@@ -10,22 +10,35 @@ export default function AdminB2BContracts() {
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
+  const [invoicingId, setInvoicingId] = useState(null)
+  const [promoCodes, setPromoCodes] = useState([])
+  const [promoForm, setPromoForm] = useState({ code: '', type: 'percent', value: '10', min_order_amount: '0' })
+  const [savingPromo, setSavingPromo] = useState(false)
+
   const [formState, setFormState] = useState({
     company_name: '',
     contact_name: '',
     contact_email: '',
     contact_phone: '',
     domain: 'Maintenance Multi-techniques',
+    plan_code: 'pro',
     monthly_fee: '',
+    included_interventions: 10,
+    starts_at: new Date().toISOString().slice(0, 10),
     billing_cycle: 'monthly',
   })
 
   const fetchContracts = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await api.get('/admin/b2b-contracts')
-      const list = Array.isArray(res) ? res : (res?.contracts || res?.data || [])
+      const [contractsRes, promosRes] = await Promise.all([
+        api.get('/b2b/contracts'),
+        api.get('/admin/promo-codes').catch(() => ({ promo_codes: [] })),
+      ])
+      const list = Array.isArray(contractsRes) ? contractsRes : (contractsRes?.contracts || contractsRes?.data || [])
       setContracts(list)
+      const promoList = Array.isArray(promosRes) ? promosRes : (promosRes?.promo_codes || promosRes?.data || [])
+      setPromoCodes(promoList)
     } catch (err) {
       setFeedback({ type: 'error', message: err?.message || 'Impossible de charger les contrats B2B.' })
     } finally {
@@ -43,9 +56,12 @@ export default function AdminB2BContracts() {
     setSubmitting(true)
     setFeedback(null)
     try {
-      await api.post('/admin/b2b-contracts', {
+      const fee = Number(formState.monthly_fee)
+      await api.post('/b2b/contracts', {
         ...formState,
-        monthly_fee: Number(formState.monthly_fee),
+        monthly_fee: fee,
+        monthly_fee_xof: fee,
+        included_interventions: Number(formState.included_interventions) || 10,
       })
       setShowCreateModal(false)
       setFormState({
@@ -54,7 +70,10 @@ export default function AdminB2BContracts() {
         contact_email: '',
         contact_phone: '',
         domain: 'Maintenance Multi-techniques',
+        plan_code: 'pro',
         monthly_fee: '',
+        included_interventions: 10,
+        starts_at: new Date().toISOString().slice(0, 10),
         billing_cycle: 'monthly',
       })
       setFeedback({ type: 'success', message: 'Contrat B2B enregistré avec succès.' })
@@ -69,7 +88,7 @@ export default function AdminB2BContracts() {
   const handleToggleStatus = async (contract) => {
     const nextStatus = contract.status === 'active' ? 'paused' : 'active'
     try {
-      await api.patch(`/admin/b2b-contracts/${contract.id}`, { status: nextStatus })
+      await api.patch(`/b2b/contracts/${contract.id}`, { status: nextStatus })
       setFeedback({ type: 'success', message: `Statut du contrat "${contract.company_name}" mis à jour.` })
       await fetchContracts()
     } catch (err) {
@@ -77,13 +96,53 @@ export default function AdminB2BContracts() {
     }
   }
 
+  const isInvoicedThisMonth = (contract) => {
+    if (!contract?.last_invoiced_at) return false
+    const d = new Date(contract.last_invoiced_at)
+    if (Number.isNaN(d.getTime())) return false
+    const now = new Date()
+    return d.getUTCFullYear() === now.getUTCFullYear() && d.getUTCMonth() === now.getUTCMonth()
+  }
+
   const handleGenerateMonthlyInvoice = async (contract) => {
+    if (invoicingId === contract.id || isInvoicedThisMonth(contract)) return
+    setInvoicingId(contract.id)
+    setFeedback(null)
     try {
-      const res = await api.post(`/admin/b2b-contracts/${contract.id}/invoice`, {})
+      const res = await api.post(`/b2b/contracts/${contract.id}/invoice`, {})
       setFeedback({ type: 'success', message: res?.message || `Facture mensuelle émise pour ${contract.company_name}.` })
+      setContracts((prev) =>
+        prev.map((c) => (c.id === contract.id ? { ...c, last_invoiced_at: new Date().toISOString() } : c))
+      )
       await fetchContracts()
     } catch (err) {
-      setFeedback({ type: 'error', message: err?.message || 'Impossible de générer la facture mensuelle.' })
+      setFeedback({ type: 'error', message: err?.message || 'Impossible de générer la facture mensuelle (déjà facturé ou contrat inactif).' })
+    } finally {
+      setInvoicingId(null)
+    }
+  }
+
+  const handleCreatePromoCode = async (e) => {
+    e.preventDefault()
+    const normalizedCode = String(promoForm.code || '').trim().toUpperCase()
+    if (!normalizedCode) return
+    setSavingPromo(true)
+    setFeedback(null)
+    try {
+      await api.post('/admin/promo-codes', {
+        code: normalizedCode,
+        type: promoForm.type,
+        value: Number(promoForm.value) || 10,
+        min_order_amount: Number(promoForm.min_order_amount) || 0,
+        is_active: true,
+      })
+      setPromoForm({ code: '', type: 'percent', value: '10', min_order_amount: '0' })
+      setFeedback({ type: 'success', message: `Code promo ${normalizedCode} créé avec succès.` })
+      await fetchContracts()
+    } catch (err) {
+      setFeedback({ type: 'error', message: err?.message || 'Impossible de créer ce code promo.' })
+    } finally {
+      setSavingPromo(false)
     }
   }
 
@@ -167,6 +226,7 @@ export default function AdminB2BContracts() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((c) => {
                   const isActive = c.status === 'active'
+                  const alreadyInvoiced = isInvoicedThisMonth(c)
                   return (
                     <tr key={c.id} className="hover:bg-slate-50/70">
                       <td className="p-4 font-bold text-slate-900">{c.company_name}</td>
@@ -174,9 +234,9 @@ export default function AdminB2BContracts() {
                         <p className="font-semibold text-slate-800">{c.contact_name}</p>
                         <p className="text-[11px] text-slate-400">{c.contact_email || c.contact_phone}</p>
                       </td>
-                      <td className="p-4 text-slate-600">{c.domain}</td>
+                      <td className="p-4 text-slate-600">{c.domain || c.plan_code}</td>
                       <td className="p-4 text-right font-extrabold text-slate-900">
-                        {Number(c.monthly_fee || 0).toLocaleString('fr-FR')} FCFA
+                        {Number(c.monthly_fee_xof ?? c.monthly_fee ?? 0).toLocaleString('fr-FR')} FCFA
                       </td>
                       <td className="p-4">
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
@@ -189,10 +249,18 @@ export default function AdminB2BContracts() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
+                            disabled={!isActive || alreadyInvoiced || invoicingId === c.id}
                             onClick={() => handleGenerateMonthlyInvoice(c)}
-                            className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-white text-[11px] font-bold flex items-center gap-1"
                           >
-                            <FileText className="w-3.5 h-3.5 text-orange-400" /> Facturer mois
+                            <FileText className="w-3.5 h-3.5 text-orange-400" />
+                            <span>
+                              {alreadyInvoiced
+                                ? 'Déjà facturé ce mois'
+                                : invoicingId === c.id
+                                ? 'Facturation...'
+                                : 'Facturer mois'}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -209,6 +277,65 @@ export default function AdminB2BContracts() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* Gestion Codes Promo Admin (#106) */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div>
+          <h2 className="text-base font-black text-slate-900">Codes Promo & Campagnes (#106)</h2>
+          <p className="text-xs text-slate-500">Créez et consultez les codes promotionnels normalisés en majuscules.</p>
+        </div>
+
+        <form onSubmit={handleCreatePromoCode} className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
+          <input
+            type="text"
+            required
+            value={promoForm.code}
+            onChange={(e) => setPromoForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+            placeholder="Code (ex: BIENVENUE15)"
+            aria-label="Code promo"
+            className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold uppercase"
+          />
+          <select
+            value={promoForm.type}
+            onChange={(e) => setPromoForm((p) => ({ ...p, type: e.target.value }))}
+            aria-label="Type de réduction"
+            className="px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+          >
+            <option value="percent">Pourcentage (%)</option>
+            <option value="fixed">Montant fixe (FCFA)</option>
+          </select>
+          <input
+            type="number"
+            min="1"
+            required
+            value={promoForm.value}
+            onChange={(e) => setPromoForm((p) => ({ ...p, value: e.target.value }))}
+            placeholder="Valeur"
+            aria-label="Valeur de réduction"
+            className="px-3 py-2 rounded-xl border border-slate-200 font-bold"
+          />
+          <button
+            type="submit"
+            disabled={savingPromo}
+            className="px-4 py-2 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-extrabold disabled:opacity-50"
+          >
+            {savingPromo ? 'Création...' : 'Créer code promo'}
+          </button>
+        </form>
+
+        {promoCodes.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {promoCodes.map((pc) => (
+              <span
+                key={pc.id || pc.code}
+                className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-[#0E3864]"
+              >
+                {pc.code} ({pc.type === 'percent' ? `-${pc.value}%` : `-${Number(pc.value || 0).toLocaleString('fr-FR')} FCFA`})
+              </span>
+            ))}
           </div>
         )}
       </div>

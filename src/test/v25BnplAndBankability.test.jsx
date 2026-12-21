@@ -79,9 +79,11 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
 
     fireEvent.click(screen.getByRole('button', { name: /Confirmer ce plan BNPL/i }))
     await waitFor(() => {
-      expect(postSpy).toHaveBeenCalledWith('/client/bnpl/quotes/Q-901/confirm', {
-        plan: 'bnpl_3x',
+      expect(postSpy).toHaveBeenCalledWith('/bnpl/plans', {
         order_id: 901,
+        labor_amount_xof: 15000,
+        parts_amount_xof: 60000,
+        plan: 'bnpl_3x',
       })
     })
     expect(screen.getByTestId('bnpl-plan-confirmed')).toHaveTextContent(/Plan BNPL 3x confirmé/i)
@@ -214,7 +216,7 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
     fireEvent.click(downloadBtn)
 
     await waitFor(() => {
-      expect(blobSpy).toHaveBeenCalledWith('/artisan/bankability/certificate')
+      expect(blobSpy).toHaveBeenCalledWith('/artisan/solvency-certificate')
     })
 
     URL.createObjectURL = origCreateObjectURL

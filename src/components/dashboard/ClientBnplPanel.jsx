@@ -218,14 +218,37 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
     setLoading(true)
     setLoadError('')
     try {
-      const res = await api.get('/client/bnpl/score', { staleTimeMs: 15000 })
-      const payload = res?.data || res
-      if (!payload || typeof payload !== 'object' || payload.score === undefined) {
+      const res = await api.get('/bnpl/score', { staleTimeMs: 15000 })
+      const raw = res?.data || res
+      if (!raw || typeof raw !== 'object') {
         setProfile(null)
         setLoadError('Réponse de scoring BNPL invalide reçue du serveur.')
-      } else {
-        setProfile(payload)
+        return
       }
+      // Normaliser le contrat backend PR #73 ({ score: { score, tier, credit_limit_xof, is_frozen }, matrix })
+      const scoreObj = typeof raw.score === 'object' && raw.score !== null ? raw.score : null
+      const numericScore = scoreObj ? scoreObj.score : raw.score
+      if (numericScore === undefined || numericScore === null) {
+        setProfile(null)
+        setLoadError('Réponse de scoring BNPL invalide reçue du serveur.')
+        return
+      }
+      const maxLimit =
+        scoreObj?.credit_limit_xof ??
+        raw.matrix?.credit_limit_xof ??
+        raw.max_limit ??
+        raw.credit_limit_xof ??
+        0
+      setProfile({
+        ...raw,
+        score: Number(numericScore),
+        tier: scoreObj?.tier ?? raw.matrix?.tier ?? raw.tier ?? 'rouge',
+        max_limit: Number(maxLimit),
+        available_limit: Number(raw.available_limit ?? scoreObj?.available_limit_xof ?? maxLimit),
+        frozen: Boolean(scoreObj?.is_frozen ?? raw.is_frozen ?? raw.frozen),
+        installments: Array.isArray(raw.installments) ? raw.installments : [],
+        active_quote_offer: raw.active_quote_offer || null,
+      })
     } catch (err) {
       setProfile(null)
       setLoadError(
@@ -242,29 +265,43 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
 
   const handleConfirmQuotePlan = async (plan) => {
     const activeOffer = quoteOfferOverride || profile?.active_quote_offer || null
+    const orderId = activeOffer?.order_id
     const quoteId = activeOffer?.quote_id || activeOffer?.id
-    if (!quoteId || confirmingPlan) {
-      setConfirmPlanError('Identifiant du devis manquant pour soumettre ce mode de règlement.')
+    if ((!orderId && !quoteId) || confirmingPlan || confirmedPlanMessage) {
+      if (!orderId && !quoteId) {
+        setConfirmPlanError('Identifiant de commande ou devis manquant pour soumettre ce plan BNPL.')
+      }
       return
     }
     setConfirmingPlan(true)
     setConfirmPlanError('')
     setConfirmedPlanMessage('')
     try {
-      const res = await api.post(`/client/bnpl/quotes/${encodeURIComponent(quoteId)}/confirm`, {
-        plan,
-        ...(activeOffer?.order_id ? { order_id: activeOffer.order_id } : {}),
-      })
+      let res
+      if (plan !== 'cash' && orderId) {
+        // Contrat backend PR #73 : POST /api/v1/bnpl/plans
+        res = await api.post('/bnpl/plans', {
+          order_id: Number(orderId),
+          labor_amount_xof: Math.max(0, Math.round(Number(activeOffer?.labor_amount ?? 0))),
+          parts_amount_xof: Math.max(1, Math.round(Number(activeOffer?.parts_amount ?? 0))),
+          plan,
+        })
+      } else {
+        res = await api.post(`/client/bnpl/quotes/${encodeURIComponent(quoteId || orderId)}/confirm`, {
+          plan,
+          ...(orderId ? { order_id: orderId } : {}),
+        })
+      }
       setConfirmedPlanMessage(
         res?.message ||
           (plan === 'cash'
             ? 'Règlement comptant confirmé côté serveur.'
-            : 'Plan de paiement BNPL pièces confirmé par le serveur.')
+            : 'Plan de paiement BNPL pièces créé et confirmé par le serveur.')
       )
       await loadScore()
     } catch (err) {
       setConfirmPlanError(
-        err?.message || 'Le serveur n’a pas pu valider ce mode de règlement. Veuillez réessayer.'
+        err?.message || 'Le serveur n’a pas pu valider ce mode de règlement (vérifiez qu’un plan n’existe pas déjà pour cette commande).'
       )
     } finally {
       setConfirmingPlan(false)

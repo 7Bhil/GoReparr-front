@@ -155,6 +155,7 @@ function App() {
             <Route path="/diaspora" element={<DiasporaPortalPage />} />
             <Route path="/order/continue" element={<WhatsAppOrderContinuePage />} />
             <Route path="/order/continue/:token" element={<WhatsAppOrderContinuePage />} />
+            <Route path="/orders/:id" element={<WhatsAppOrderContinuePage />} />
             <Route
               path="/grossiste"
               element={

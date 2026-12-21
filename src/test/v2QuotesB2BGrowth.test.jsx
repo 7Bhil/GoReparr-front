@@ -216,7 +216,7 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
 
     fireEvent.click(screen.getByRole('button', { name: /Facturer mois/i }))
     await waitFor(() => {
-      expect(mockApiPost).toHaveBeenCalledWith('/admin/b2b-contracts/5/invoice', {})
+      expect(mockApiPost).toHaveBeenCalledWith('/b2b/contracts/5/invoice', {})
     })
   })
 })

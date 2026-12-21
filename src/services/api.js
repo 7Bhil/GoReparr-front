@@ -89,11 +89,17 @@ export function getCacheEntryMeta(endpoint) {
   return { updatedAt: entry.updatedAt, ageMs: Date.now() - entry.updatedAt }
 }
 
-export function setCachedResponse(endpoint, data) {
+export function setCachedResponse(endpoint, data, etag = null) {
   if (!isCacheableEndpoint(endpoint)) return
   const key = buildCacheKey(endpoint)
-  responseCache.set(key, { data, updatedAt: Date.now() })
+  const prev = responseCache.get(key)
+  responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? prev?.etag ?? null })
   notifyCacheListeners({ type: 'updated', endpoint, data })
+}
+
+export function getCachedEtag(endpoint) {
+  if (!isCacheableEndpoint(endpoint)) return null
+  return responseCache.get(buildCacheKey(endpoint))?.etag || null
 }
 
 export function subscribeApiCache(listener) {
@@ -294,14 +300,21 @@ async function request(endpoint, options = {}, explicitRetries) {
     headers['Accept'] = headers['Accept'] || 'application/json'
   }
 
-  const useCookieCredentials = AUTH_MODE === 'cookie' || fetchRest.credentials === 'include'
-  if (useCookieCredentials && MUTATING_METHODS.has(method)) {
-    const xsrfToken = getCsrfTokenFromCookie()
-    if (xsrfToken && !headers['X-XSRF-TOKEN']) {
-      headers['X-XSRF-TOKEN'] = xsrfToken
+    const useCookieCredentials = AUTH_MODE === 'cookie' || fetchRest.credentials === 'include'
+    if (useCookieCredentials && MUTATING_METHODS.has(method)) {
+      const xsrfToken = getCsrfTokenFromCookie()
+      if (xsrfToken && !headers['X-XSRF-TOKEN']) {
+        headers['X-XSRF-TOKEN'] = xsrfToken
+      }
+      headers['X-Requested-With'] = headers['X-Requested-With'] || 'XMLHttpRequest'
     }
-    headers['X-Requested-With'] = headers['X-Requested-With'] || 'XMLHttpRequest'
-  }
+
+    // #106 : Support ETag / If-None-Match sur GET cacheables (ex: /services)
+    const canConditionalGet = method === 'GET' && isCacheableEndpoint(endpoint) && options.useEtag !== false
+    const cachedEntryForEtag = canConditionalGet ? responseCache.get(buildCacheKey(endpoint)) : null
+    if (cachedEntryForEtag?.etag && cachedEntryForEtag.data !== undefined && !headers['If-None-Match']) {
+      headers['If-None-Match'] = cachedEntryForEtag.etag
+    }
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (callerSignal?.aborted) {
@@ -352,6 +365,13 @@ async function request(endpoint, options = {}, explicitRetries) {
         continue
       }
 
+      // #106 : 304 Not Modified -> réutiliser les données en cache avec ETag conservé
+      if (response.status === 304 && cachedEntryForEtag && cachedEntryForEtag.data !== undefined) {
+        const refreshedEtag = response.headers?.get ? (response.headers.get('ETag') || cachedEntryForEtag.etag) : cachedEntryForEtag.etag
+        setCachedResponse(endpoint, cachedEntryForEtag.data, refreshedEtag)
+        return cachedEntryForEtag.data
+      }
+
       const data = await response.json().catch(() => ({}))
 
       if (!response.ok) {
@@ -371,6 +391,13 @@ async function request(endpoint, options = {}, explicitRetries) {
         error.errors = data.errors || {}
         error.data = data
         throw error
+      }
+
+      if (canConditionalGet) {
+        const responseEtag = response.headers?.get ? response.headers.get('ETag') : null
+        if (responseEtag) {
+          setCachedResponse(endpoint, data, responseEtag)
+        }
       }
 
       return data
