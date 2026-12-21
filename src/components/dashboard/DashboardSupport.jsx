@@ -164,7 +164,7 @@ export default function DashboardSupport() {
                   {c.order && (
                     <div className="p-2.5 bg-slate-50 rounded-xl text-[11px] text-slate-600 flex items-center gap-2">
                       <ShoppingBag className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Concerne l'intervention : <strong>#{c.order.order_ref || c.order.id} — {c.order.title}</strong></span>
+                      <span>Concerne l'intervention : <strong>#{c.order.order_ref || c.order.id} — {c.order.service_name || c.order.title || 'Intervention'}</strong></span>
                     </div>
                   )}
 
@@ -244,7 +244,7 @@ export default function DashboardSupport() {
                     <option value="">Aucune commande</option>
                     {orders.map(o => (
                       <option key={o.id} value={o.id}>
-                        #{o.order_ref || o.id} — {o.title || 'Intervention'}
+                        #{o.order_ref || o.id} — {o.service_name || o.title || 'Intervention'}
                       </option>
                     ))}
                   </select>

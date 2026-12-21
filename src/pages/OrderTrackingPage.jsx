@@ -107,6 +107,7 @@ export default function OrderTrackingPage() {
     if (!activeId) return
 
     const unsubscribe = subscribeOrderRealtime(activeId, {
+      artisanId: order?.artisan?.id || null,
       fallbackIntervalMs: 6000,
       onModeChange: (mode) => setConnectionMode(mode),
       onPollFallback: () => loadOrder({ silent: true }),
@@ -135,7 +136,7 @@ export default function OrderTrackingPage() {
     return () => {
       unsubscribe()
     }
-  }, [order?.id, requestedOrderId, loadOrder])
+  }, [order?.id, order?.artisan?.id, requestedOrderId, loadOrder])
 
   const statusMeta = getOrderStatusMeta(order?.status)
   const steps = useMemo(() => buildOrderTimelineSteps(order?.status), [order?.status])

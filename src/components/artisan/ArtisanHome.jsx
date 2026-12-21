@@ -48,8 +48,8 @@ export default function ArtisanHome() {
   }, [])
 
   const pendingRequests = orders.filter(o => o.status === 'en_attente')
-  const acceptedJobs = orders.filter(o => o.status === 'en_cours' || o.status === 'en_route')
-  const completedJobs = orders.filter(o => o.status === 'terminee' || o.status === 'termine')
+  const acceptedJobs = orders.filter((o) => ['assigne', 'en_cours', 'en_route', 'sur_place'].includes(o.status))
+  const completedJobs = orders.filter((o) => ['terminee', 'termine', 'cloturee'].includes(o.status))
 
   const totalEarnings = completedJobs.reduce((acc, o) => {
     const { netAmount, price } = resolveOrderCommission(o)

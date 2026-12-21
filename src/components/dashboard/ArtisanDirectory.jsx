@@ -30,12 +30,12 @@ export default function ArtisanDirectory() {
 
   const domains = [
     { id: 'all', label: 'Tous les métiers' },
-    { id: 'electronique', label: 'Électronique & Multimédia' },
-    { id: 'mecanique', label: 'Mécanique (Moto/Auto)' },
-    { id: 'electricite', label: 'Électricité' },
-    { id: 'plomberie', label: 'Plomberie' },
-    { id: 'batiment', label: 'Bâtiment & Menuiserie' },
-    { id: 'entretien', label: 'Entretien & Ménage' },
+    { id: 'batiment', label: 'Bâtiment, Dépannage & Maintenance' },
+    { id: 'beaute', label: 'Mode, Beauté & Bien-être' },
+    { id: 'entretien', label: 'Entretien & Nettoyage' },
+    { id: 'mecanique', label: 'Mécanique & Mobilité' },
+    { id: 'electronique', label: 'Électronique & Numérique' },
+    { id: 'courses', label: 'Courses & Autres Services' },
   ]
 
   useEffect(() => {

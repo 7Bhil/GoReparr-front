@@ -222,7 +222,7 @@ export default function DashboardBecomeArtisan() {
             payload.append('cni_file', cniFile)
           }
           if (diplomaFile) {
-            payload.append('diploma_file', diplomaFile)
+            payload.append('certificate_file', diplomaFile)
           }
 
           await api.post('/artisan/onboard', payload)

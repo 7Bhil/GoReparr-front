@@ -304,27 +304,29 @@ export default function DashboardOrder() {
     try {
       if (FEATURE_FLAGS.V2_PROMO_CODES && normalizedCode) {
         try {
+          const grossAmount = getGrossServicePrice()
           const promoRes = await api.post('/promo-codes/validate', {
             code: normalizedCode,
             domain: selectedDomain,
-            amount: getGrossServicePrice(),
+            amount: grossAmount,
+            order_amount: grossAmount,
           })
+          const rawFinal = promoRes?.final_amount ?? promoRes?.final_amount_xof
           const discountAmount = Math.max(
             0,
             Number(
               promoRes?.discount_amount ??
-                (promoRes?.final_amount !== undefined
-                  ? getGrossServicePrice() - Number(promoRes.final_amount)
-                  : 0)
+                promoRes?.discount_xof ??
+                (rawFinal !== undefined ? grossAmount - Number(rawFinal) : 0)
             ) || 0
           )
-          if (promoRes?.code || discountAmount > 0 || promoRes?.final_amount !== undefined) {
+          if (promoRes?.code || promoRes?.valid || discountAmount > 0 || rawFinal !== undefined) {
             setCouponInput(promoRes?.code || normalizedCode)
             setAppliedVoucher({
               valid: true,
               code: promoRes?.code || normalizedCode,
               discountAmount,
-              finalAmount: promoRes?.final_amount !== undefined ? Number(promoRes.final_amount) : undefined,
+              finalAmount: rawFinal !== undefined ? Number(rawFinal) : undefined,
               label: promoRes?.label || 'Code promo appliqué',
             })
             return
@@ -528,6 +530,7 @@ export default function DashboardOrder() {
       if (coords.lat) payload.append('latitude', coords.lat)
       if (coords.lng) payload.append('longitude', coords.lng)
       if (appliedVoucher?.code) {
+        payload.append('promo_code', appliedVoucher.code)
         payload.append('coupon_code', appliedVoucher.code)
         payload.append('discount_amount', getDiscountAmount())
       }
@@ -548,7 +551,7 @@ export default function DashboardOrder() {
         latitude: coords.lat,
         longitude: coords.lng,
         ...(appliedVoucher?.code
-          ? { coupon_code: appliedVoucher.code, discount_amount: getDiscountAmount() }
+          ? { promo_code: appliedVoucher.code, coupon_code: appliedVoucher.code, discount_amount: getDiscountAmount() }
           : {}),
         urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
         scheduled_date: date,

@@ -181,7 +181,9 @@ describe('Lot V2.4 — WhatsApp (#90), Portail Grossistes (#91) & Portail Diaspo
     expect(payload.price).toBeUndefined()
     expect(payload.amount).toBeUndefined()
 
-    expect(screen.getByTestId('diaspora-locked-amount')).toHaveTextContent('15 000 FCFA')
+    await waitFor(() => {
+      expect(screen.getByTestId('diaspora-locked-amount')).toHaveTextContent('15 000 FCFA')
+    })
     expect(screen.getByTestId('diaspora-gallery')).toHaveTextContent(/Avant intervention/i)
     expect(screen.getByTestId('diaspora-gallery')).toHaveTextContent(/Après intervention/i)
 

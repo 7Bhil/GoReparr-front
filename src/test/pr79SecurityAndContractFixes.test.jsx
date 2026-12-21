@@ -246,10 +246,10 @@ describe('PR #79 Review & Issues #81-#89 Security & Contract Fixes', () => {
     expect(createdPayload.price).toBeUndefined()
   })
 
-  it('Feature flags désactivés par défaut alignés GoReparr-back/develop et fallback Echo sur subscription_error (Review #7)', () => {
-    expect(FEATURE_FLAGS.V2_REALTIME_ECHO).toBe(false)
-    expect(FEATURE_FLAGS.V2_LIFECYCLE_6_STATES).toBe(false)
-    expect(getNextArtisanTransitions('en_attente')[0].nextStatus).toBe('en_cours')
+  it('Feature flags V2 activés par défaut et fallback Echo sur subscription_error (Review #7)', () => {
+    expect(FEATURE_FLAGS.V2_REALTIME_ECHO).toBe(true)
+    expect(FEATURE_FLAGS.V2_LIFECYCLE_6_STATES).toBe(true)
+    expect(getNextArtisanTransitions('en_attente')[0].nextStatus).toBe('assigne')
 
     vi.useFakeTimers()
     FEATURE_FLAGS.V2_REALTIME_ECHO = true

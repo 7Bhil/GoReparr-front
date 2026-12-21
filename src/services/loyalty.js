@@ -76,7 +76,7 @@ export function extractServerUsedVoucherCodes(ordersOrInvoices = []) {
   if (!Array.isArray(ordersOrInvoices)) return []
   const codes = []
   for (const item of ordersOrInvoices) {
-    const code = item?.coupon_code || item?.couponCode || item?.voucher_code || item?.discount_code
+    const code = item?.coupon_code || item?.couponCode || item?.promo_code || item?.voucher_code || item?.discount_code
     if (code) codes.push(String(code).trim().toUpperCase())
   }
   return Array.from(new Set(codes))

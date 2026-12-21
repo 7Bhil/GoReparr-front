@@ -1,6 +1,6 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
-import { getToken, getCsrfTokenFromCookie, getBackendOrigin } from '@/services/api'
+import { getToken, getCsrfTokenFromCookie } from '@/services/api'
 import FEATURE_FLAGS from '@/config/features'
 
 let echoInstance = null
@@ -9,18 +9,24 @@ let activeConnectionMode = 'polling_fallback'
 const STATUS_EVENT_NAMES = [
   '.OrderStatusUpdated',
   'OrderStatusUpdated',
+  '.order.status.updated',
+  'order.status.updated',
   '.App\\Events\\OrderStatusUpdated',
 ]
 
 const LOCATION_EVENT_NAMES = [
   '.ArtisanLocationUpdated',
   'ArtisanLocationUpdated',
+  '.artisan.location.updated',
+  'artisan.location.updated',
   '.App\\Events\\ArtisanLocationUpdated',
 ]
 
 const MESSAGE_EVENT_NAMES = [
   '.OrderMessageSent',
   'OrderMessageSent',
+  '.order.message.sent',
+  'order.message.sent',
   '.App\\Events\\OrderMessageSent',
 ]
 
@@ -29,7 +35,8 @@ export function getRealtimeConfig() {
   const host = import.meta.env.VITE_REVERB_HOST || (typeof window !== 'undefined' ? window.location.hostname : 'localhost')
   const scheme = import.meta.env.VITE_REVERB_SCHEME || (typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'https' : 'http')
   const port = Number(import.meta.env.VITE_REVERB_PORT || (scheme === 'https' ? 443 : 8080))
-  const backendOrigin = getBackendOrigin()
+  const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001/api/v1'
+  const backendOrigin = String(apiBase).replace(/\/api(\/v\d+)?\/?$/i, '')
 
   return {
     key,
@@ -172,6 +179,7 @@ function attachChannelSubscriptionFallback(channel, onSubscriptionSucceeded, onS
 export function subscribeOrderRealtime(
   orderId,
   {
+    artisanId = null,
     onStatusUpdated,
     onLocationUpdated,
     onMessageSent,
@@ -183,8 +191,10 @@ export function subscribeOrderRealtime(
   if (!orderId) return () => {}
 
   const channelName = `orders.${orderId}`
+  const artisanChannelName = artisanId ? `artisan.${artisanId}` : null
   const echo = getEchoInstance()
   let channel = null
+  let artisanChannel = null
   let fallbackTimer = null
   let subscriptionConfirmed = false
   let cleanupSubEvents = () => {}
@@ -212,6 +222,10 @@ export function subscribeOrderRealtime(
       bindEvents(channel, STATUS_EVENT_NAMES, (payload) => onStatusUpdated?.(payload))
       bindEvents(channel, LOCATION_EVENT_NAMES, (payload) => onLocationUpdated?.(payload))
       bindEvents(channel, MESSAGE_EVENT_NAMES, (payload) => onMessageSent?.(payload))
+      if (artisanChannelName) {
+        artisanChannel = echo.private(artisanChannelName)
+        bindEvents(artisanChannel, LOCATION_EVENT_NAMES, (payload) => onLocationUpdated?.(payload))
+      }
 
       // Toujours rester en fallback polling tant que l'abonnement au canal privé n'est pas confirmé
       startPollingFallback()
@@ -256,6 +270,7 @@ export function subscribeOrderRealtime(
           }
           try {
             echo.leave(channelName)
+            if (artisanChannelName) echo.leave(artisanChannelName)
           } catch {
             // ignore leave error
           }
@@ -275,6 +290,7 @@ export function subscribeOrderRealtime(
     if (echo && channel) {
       try {
         echo.leave(channelName)
+        if (artisanChannelName) echo.leave(artisanChannelName)
       } catch {
         // ignore leave error
       }
@@ -325,7 +341,7 @@ export function subscribeArtisanRealtime(
   if (echo) {
     try {
       const channel = echo.private(channelName)
-      bindEvents(channel, ['.OrderOfferCreated', 'OrderOfferCreated', '.OrderDispatched', 'OrderDispatched'], (payload) => {
+      bindEvents(channel, ['.OrderOfferCreated', 'OrderOfferCreated', '.order.offer.created', 'order.offer.created', '.OrderDispatched', 'OrderDispatched'], (payload) => {
         onOfferReceived?.(payload)
       })
       bindEvents(channel, STATUS_EVENT_NAMES, (payload) => {

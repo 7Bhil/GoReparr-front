@@ -107,7 +107,7 @@ export default function WhatsAppOrderContinuePage() {
             ...payload,
             order_id: payload.order_id ?? payload.id ?? orderIdParam ?? null,
           })
-          if (payload.otp_verified || payload.status === 'cloturee' || payload.status === 'terminee') {
+          if (payload.otp_verified || payload.status === 'cloturee') {
             setOtpConfirmed(true)
           }
         }

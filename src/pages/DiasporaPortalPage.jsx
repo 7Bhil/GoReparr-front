@@ -134,6 +134,8 @@ export default function DiasporaPortalPage() {
         description:
           description.trim() ||
           `Commande Diaspora (${senderCountry}) pour ${beneficiaryName.trim()} (${relationship})`,
+        scheduled_date: new Date().toISOString().slice(0, 10),
+        time_slot: '10:00 - 12:00',
       }
       // Sécurité #92 & #105 : ne JAMAIS transmettre de champ price/amount depuis le client
       const res = await api.post('/orders', payload)
@@ -224,6 +226,8 @@ export default function DiasporaPortalPage() {
 
   const beforeMedia = Array.isArray(diasporaReport?.photos?.before)
     ? diasporaReport.photos.before
+    : Array.isArray(diasporaReport?.evidence?.before_photos)
+    ? diasporaReport.evidence.before_photos
     : Array.isArray(createdOrder?.media?.before)
     ? createdOrder.media.before
     : Array.isArray(createdOrder?.before_photos)
@@ -231,6 +235,8 @@ export default function DiasporaPortalPage() {
     : []
   const afterMedia = Array.isArray(diasporaReport?.photos?.after)
     ? diasporaReport.photos.after
+    : Array.isArray(diasporaReport?.evidence?.after_photos)
+    ? diasporaReport.evidence.after_photos
     : Array.isArray(createdOrder?.media?.after)
     ? createdOrder.media.after
     : Array.isArray(createdOrder?.after_photos)
@@ -251,7 +257,9 @@ export default function DiasporaPortalPage() {
       : null
 
   const getMediaUrl = (item) =>
-    typeof item === 'string' ? item : item?.signed_url || item?.temporary_url || item?.url || ''
+    typeof item === 'string'
+      ? item
+      : item?.signed_url || item?.temporary_url || item?.url || item?.photo_url || ''
 
   const isVideoItem = (item) => {
     const url = getMediaUrl(item)

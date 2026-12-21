@@ -98,6 +98,7 @@ function normalizeMessage(raw) {
       raw.attachment_url ??
       raw.photo_url ??
       raw.attachment ??
+      raw.attachment_path ??
       null,
     senderId: raw.sender_id ?? raw.user_id ?? raw.sender?.id ?? null,
     senderName: raw.sender_name ?? raw.sender?.name ?? raw.user?.name ?? 'Participant',
@@ -218,7 +219,7 @@ export default function OrderChatPanel({
         const formData = new FormData()
         formData.append('body', draft.trim() || 'Photo jointe')
         formData.append('message', draft.trim() || 'Photo jointe')
-        formData.append('attachment', photoFile)
+        formData.append('photo', photoFile)
         res = await api.post(`/orders/${orderId}/messages`, formData)
       } else {
         res = await api.post(`/orders/${orderId}/messages`, {

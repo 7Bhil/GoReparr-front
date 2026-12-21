@@ -90,7 +90,9 @@ export default function WholesalerPortalPage() {
   }, [])
 
   const verifyVoucherCode = async (rawCode) => {
-    const cleanCode = String(rawCode || '').trim().toUpperCase()
+    const rawTrimmed = String(rawCode || '').trim()
+    const isSignedQrPayload = rawTrimmed.split('.').length === 3
+    const cleanCode = isSignedQrPayload ? rawTrimmed : rawTrimmed.toUpperCase()
     if (!cleanCode) {
       setFeedback({ type: 'error', text: 'Veuillez scanner un QR Code ou saisir le code du bon.' })
       return
@@ -99,14 +101,35 @@ export default function WholesalerPortalPage() {
     setFeedback(null)
     setVoucherResult(null)
     try {
-      const res = await api.post('/wholesaler/vouchers/verify', { code: cleanCode })
-      const voucher = res?.voucher || res?.data || res
-      const status = String(voucher?.status || (res?.valid ? 'valid' : 'invalid')).toLowerCase()
-      setVoucherResult({
-        ...voucher,
-        code: voucher?.code || cleanCode,
+      const res = await api.post(
+        '/wholesaler/vouchers/verify',
+        isSignedQrPayload ? { qr_payload: rawTrimmed } : { code: cleanCode }
+      )
+      const rawVoucher = res?.voucher || res?.data || res || {}
+      const rawStatus = String(rawVoucher?.status || res?.status || '').toLowerCase()
+      const status =
+        rawStatus === 'active' || rawStatus === 'valid'
+          ? 'valid'
+          : rawStatus === 'redeemed' || rawStatus === 'already_used'
+            ? 'already_used'
+            : rawStatus === 'expired'
+              ? 'expired'
+              : res?.valid
+                ? 'valid'
+                : 'invalid'
+      const voucher = {
+        ...rawVoucher,
+        ...(res && typeof res === 'object' ? {
+          order_ref: rawVoucher.order_ref ?? res.order_ref,
+          covered_amount: rawVoucher.covered_amount ?? rawVoucher.amount_xof ?? res.covered_amount ?? res.amount ?? 0,
+          amount: rawVoucher.amount_xof ?? rawVoucher.amount ?? res.amount ?? 0,
+          parts: rawVoucher.parts_list || rawVoucher.parts || res.parts || [],
+          artisan: rawVoucher.artisan || res.artisan || null,
+        } : {}),
+        code: rawVoucher.voucher_ref || rawVoucher.code || res?.code || cleanCode,
         status,
-      })
+      }
+      setVoucherResult(voucher)
       if (status === 'already_used') {
         setFeedback({
           type: 'error',

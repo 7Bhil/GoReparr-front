@@ -67,12 +67,21 @@ export default function FinanceFiscalite() {
       }
 
       const res = await api.get('/finance/fiscalite')
-      const rawList = Array.isArray(res) ? res : (res?.invoices || res?.declarations || res?.data || [])
+      const rawList = Array.isArray(res)
+        ? res
+        : (res?.invoices || res?.declarations || (Array.isArray(res?.data) ? res.data : []))
       const normalized = rawList.map(normalizeTaxRow)
       setInvoices(normalized)
+      const tvaNested = res?.tva && typeof res.tva === 'object' ? res.tva : {}
+      const aibNested = res?.aib && typeof res.aib === 'object' ? res.aib : {}
       setSummary({
-        tvaTotal: Number(res?.tva_collected ?? res?.tva_total ?? normalized.reduce((s, r) => s + r.tva, 0)),
-        aibTotal: Number(res?.aib_total ?? res?.aib_withheld ?? 0),
+        tvaTotal: Number(
+          tvaNested.tva_collected ??
+            res?.tva_collected ??
+            res?.tva_total ??
+            normalized.reduce((s, r) => s + r.tva, 0)
+        ),
+        aibTotal: Number(aibNested.aib_total ?? res?.aib_total ?? res?.aib_withheld ?? 0),
         taxStatus: res?.ifu_status || res?.fiscal_status || 'IFU Vérifié DGI',
       })
       setErrorMsg('')

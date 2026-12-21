@@ -93,15 +93,14 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
         { id: 2, stage: 'after', url: 'https://example.com/after.jpg' },
       ],
     })
-    mockSendSasPay.mockResolvedValueOnce({ success: true, transactionId: 'TX-QUOTE-88' })
-    mockVerifySasPay.mockResolvedValueOnce({
-      success: true,
-      status: 'paid',
-      order_ref: 'GR-51-Q88',
-      transaction_id: 'TX-QUOTE-88',
-      data: { amount: 12000, status: 'paid', order_ref: 'GR-51-Q88', transaction_id: 'TX-QUOTE-88' },
-    })
-    mockApiPost.mockResolvedValueOnce({ status: 'approved' })
+    mockApiPost
+      .mockResolvedValueOnce({ success: true, quote: { id: 88, status: 'approved' } })
+      .mockResolvedValueOnce({
+        success: true,
+        payment_ref: 'SASPAY-QT-88',
+        status: 'PENDING',
+        quote: { id: 88, status: 'approved', payment_ref: 'SASPAY-QT-88' },
+      })
 
     render(
       <OrderQuotePanel
@@ -118,17 +117,12 @@ describe('Lot V2.3 — Devis complémentaires, Photos avant/après, Promo, Parra
     fireEvent.click(screen.getByRole('button', { name: /Lancer USSD/i }))
 
     await waitFor(() => {
-      expect(mockSendSasPay).toHaveBeenCalledWith(expect.objectContaining({ amount: 12000 }))
-    })
-
-    fireEvent.click(screen.getByRole('button', { name: /Confirmer l'approbation & le paiement/i }))
-
-    await waitFor(() => {
-      expect(mockVerifySasPay).toHaveBeenCalledWith('TX-QUOTE-88')
-      expect(mockApiPost).toHaveBeenCalledWith('/orders/51/quotes/88/approve', {
-        payment_ref: 'TX-QUOTE-88',
+      expect(mockApiPost).toHaveBeenCalledWith('/orders/51/quotes/88/approve', {})
+      expect(mockApiPost).toHaveBeenCalledWith('/orders/51/quotes/88/pay', {
+        phone: '97001122',
         network: 'MTN',
       })
+      expect(screen.getByTestId('quote-card-88')).toHaveTextContent(/Paiement en attente de confirmation/i)
     })
   })
 

@@ -110,10 +110,10 @@ export default function AdminOrders() {
       const updatedOrder = response.data || response
 
       // Update in local state
-      setOrders(prev => prev.map(o => o.id === assigningOrder.id ? { ...o, ...updatedOrder, status: updatedOrder.status || 'en_cours' } : o))
+      setOrders(prev => prev.map(o => o.id === assigningOrder.id ? { ...o, ...updatedOrder, status: updatedOrder.status || 'assigne' } : o))
       
       if (selectedOrder && selectedOrder.id === assigningOrder.id) {
-        setSelectedOrder(prev => ({ ...prev, ...updatedOrder, status: updatedOrder.status || 'en_cours' }))
+        setSelectedOrder(prev => ({ ...prev, ...updatedOrder, status: updatedOrder.status || 'assigne' }))
       }
 
       setAssignmentSuccessMsg(`Artisan assigné avec succès à la commande #${assigningOrder.order_ref || assigningOrder.id} !`)
@@ -128,9 +128,16 @@ export default function AdminOrders() {
     }
   }
 
+  const tabMatches = (order, tab) => {
+    if (tab === 'all') return true
+    const status = String(order?.status || 'en_attente').toLowerCase()
+    if (tab === 'en_cours') return ['en_cours', 'assigne', 'en_route', 'sur_place'].includes(status)
+    if (tab === 'terminee') return ['terminee', 'termine', 'cloturee'].includes(status)
+    return status === tab
+  }
+
   const filteredOrders = orders.filter(o => {
-    const status = o.status || 'en_attente'
-    const matchesTab = selectedTab === 'all' || status === selectedTab
+    const matchesTab = tabMatches(o, selectedTab)
     const ref = o.order_ref || `GR-${o.id}`
     const clientName = o.client?.name || ''
     const artisanName = o.artisan?.user?.name || ''
@@ -171,8 +178,8 @@ export default function AdminOrders() {
         {[
           { id: 'all', label: `Toutes les commandes (${orders.length})` },
           { id: 'en_attente', label: `En attente (${orders.filter(o => o.status === 'en_attente').length})` },
-          { id: 'en_cours', label: `En cours (${orders.filter(o => o.status === 'en_cours').length})` },
-          { id: 'terminee', label: `Terminées (${orders.filter(o => o.status === 'terminee').length})` },
+          { id: 'en_cours', label: `En cours (${orders.filter(o => tabMatches(o, 'en_cours')).length})` },
+          { id: 'terminee', label: `Terminées (${orders.filter(o => tabMatches(o, 'terminee')).length})` },
         ].map(tab => (
           <button
             key={tab.id}
@@ -248,12 +255,18 @@ export default function AdminOrders() {
                       </td>
                       <td className="p-4">
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          order.status === 'en_cours' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                          ['en_cours', 'assigne', 'en_route', 'sur_place'].includes(order.status) ? 'bg-amber-100 text-amber-800 border border-amber-200' :
                           order.status === 'en_attente' ? 'bg-red-100 text-red-700 border border-red-200' :
+                          order.status === 'annulee' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
                           'bg-emerald-100 text-emerald-800 border border-emerald-200'
                         }`}>
-                          {order.status === 'en_cours' ? 'En cours' :
-                           order.status === 'en_attente' ? 'Non assigné' : 'Terminée'}
+                          {order.status === 'assigne' ? 'Assignée' :
+                           order.status === 'en_route' ? 'En route' :
+                           order.status === 'sur_place' ? 'Sur place' :
+                           order.status === 'en_cours' ? 'En cours' :
+                           order.status === 'en_attente' ? 'Non assigné' :
+                           order.status === 'annulee' ? 'Annulée' :
+                           order.status === 'cloturee' ? 'Clôturée' : 'Terminée'}
                         </span>
                       </td>
                       <td className="p-4 text-right">
@@ -418,12 +431,18 @@ export default function AdminOrders() {
                     Statut actuel
                   </span>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-bold inline-block ${
-                    selectedOrder.status === 'en_cours' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                    ['en_cours', 'assigne', 'en_route', 'sur_place'].includes(selectedOrder.status) ? 'bg-amber-100 text-amber-800 border border-amber-200' :
                     selectedOrder.status === 'en_attente' ? 'bg-red-100 text-red-700 border border-red-200' :
+                    selectedOrder.status === 'annulee' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
                     'bg-emerald-100 text-emerald-800 border border-emerald-200'
                   }`}>
-                    {selectedOrder.status === 'en_cours' ? 'Intervention en cours' :
-                     selectedOrder.status === 'en_attente' ? 'En attente d\'artisan' : 'Mission terminée'}
+                    {selectedOrder.status === 'assigne' ? 'Artisan assigné' :
+                     selectedOrder.status === 'en_route' ? 'Artisan en route' :
+                     selectedOrder.status === 'sur_place' ? 'Intervention sur place' :
+                     selectedOrder.status === 'en_cours' ? 'Intervention en cours' :
+                     selectedOrder.status === 'en_attente' ? 'En attente d\'artisan' :
+                     selectedOrder.status === 'annulee' ? 'Commande annulée' :
+                     selectedOrder.status === 'cloturee' ? 'Mission clôturée' : 'Mission terminée'}
                   </span>
                 </div>
               </div>

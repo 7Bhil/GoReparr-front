@@ -56,12 +56,49 @@ export default function FinanceTresorerie() {
       }
 
       const res = await api.get('/finance/tresorerie')
-      const rawList = Array.isArray(res) ? res : (res?.accounts || res?.wallets || res?.data || [])
+      const rawList = Array.isArray(res)
+        ? res
+        : (res?.accounts || res?.wallets || (Array.isArray(res?.data) ? res.data : []))
       const normalized = rawList.map(normalizeAccount)
-      setBankAccounts(normalized)
-      setTotalTresorerie(
-        Number(res?.total_balance ?? res?.total_tresorerie ?? normalized.reduce((sum, b) => sum + b.solde, 0))
-      )
+      const treasury = res?.tresorerie && typeof res.tresorerie === 'object' ? res.tresorerie : null
+      const computedAccounts =
+        normalized.length > 0
+          ? normalized
+          : treasury
+            ? [
+                {
+                  id: 'treasury-bank',
+                  institution: 'Banque / Mobile Money GoRéparr',
+                  type: 'Solde disponible',
+                  rib: '521100',
+                  solde: Number(treasury.bank_balance ?? 0),
+                  statut: 'Synchronisé',
+                },
+                {
+                  id: 'treasury-escrow',
+                  institution: 'Séquestre Clients',
+                  type: 'Fonds consignés',
+                  rib: '471100',
+                  solde: Number(treasury.escrow_held ?? 0),
+                  statut: 'Actif',
+                },
+                {
+                  id: 'treasury-artisans',
+                  institution: 'Artisans à payer',
+                  type: 'Dettes fournisseurs',
+                  rib: '401100',
+                  solde: Number(treasury.artisan_payable ?? 0),
+                  statut: 'Actif',
+                },
+              ]
+            : []
+      setBankAccounts(computedAccounts)
+      const computedTotal =
+        treasury?.bank_balance ??
+        res?.total_balance ??
+        res?.total_tresorerie ??
+        computedAccounts.reduce((sum, b) => sum + b.solde, 0)
+      setTotalTresorerie(Number(computedTotal))
       setErrorMsg('')
     } catch (err) {
       setErrorMsg(err?.message || 'Impossible de charger les soldes de trésorerie depuis le serveur.')

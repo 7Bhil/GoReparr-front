@@ -52,7 +52,16 @@ export default function AdminB2BContracts() {
 
   const handleCreateContract = async (e) => {
     e.preventDefault()
-    if (!formState.company_name.trim() || !formState.monthly_fee) return
+    if (
+      !formState.company_name.trim() ||
+      !formState.contact_name.trim() ||
+      !formState.contact_email.trim() ||
+      !formState.contact_phone.trim() ||
+      !formState.monthly_fee
+    ) {
+      setFeedback({ type: 'error', message: 'Veuillez renseigner la société, le référent, son email, son téléphone et le forfait mensuel.' })
+      return
+    }
     setSubmitting(true)
     setFeedback(null)
     try {
@@ -372,14 +381,25 @@ export default function AdminB2BContracts() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Email pro</label>
+                  <label className="block font-bold text-slate-700 mb-1">Email pro *</label>
                   <input
+                    required
                     type="email"
                     value={formState.contact_email}
                     onChange={(e) => setFormState({ ...formState, contact_email: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Téléphone du référent *</label>
+                <input
+                  required
+                  type="tel"
+                  value={formState.contact_phone}
+                  onChange={(e) => setFormState({ ...formState, contact_phone: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

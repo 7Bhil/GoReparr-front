@@ -110,7 +110,7 @@ export default function BlogListPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {posts.map((post) => {
-                const coverUrl = post.cover_image || post.image_url || post.image || null
+                const coverUrl = post.cover_image_url || post.cover_image || post.image_url || post.image || null
                 return (
                   <article
                     key={post.id}
