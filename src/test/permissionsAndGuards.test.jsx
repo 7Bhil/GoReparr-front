@@ -43,10 +43,12 @@ describe('Centralized Permissions, Verified Session & Route Guards', () => {
     expect(hasCapability({ role: 'dev' }, CAPABILITIES.PORTAL_DEV)).toBe(true)
     expect(hasCapability({ role: 'finance' }, CAPABILITIES.PORTAL_FINANCE)).toBe(true)
     expect(hasCapability({ role: 'finance' }, CAPABILITIES.PORTAL_ADMIN)).toBe(false)
+    expect(hasCapability({ role: 'moderator' }, CAPABILITIES.PORTAL_ADMIN)).toBe(false)
+    expect(hasCapability({ role: 'moderator' }, CAPABILITIES.PORTAL_MODERATION)).toBe(true)
 
     expect(getDefaultRouteForUser({ role: 'dev' })).toBe('/dev')
     expect(getDefaultRouteForUser({ role: 'admin' })).toBe('/go')
-    expect(getDefaultRouteForUser({ role: 'finance' })).toBe('/finance')
+    expect(getDefaultRouteForUser({ role: 'finance' })).toBe('/direction-financiere')
     expect(getDefaultRouteForUser({ role: 'moderation' })).toBe('/dashboard')
     expect(getDefaultRouteForUser({ role: 'moderator' })).toBe('/moderation')
     expect(getDefaultRouteForUser({ role: 'support' })).toBe('/service-client')
@@ -173,5 +175,30 @@ describe('Centralized Permissions, Verified Session & Route Guards', () => {
       })
     )
     expect(swPostMessage).toHaveBeenCalledWith({ type: 'GOREPARR_PURGE_CACHE' })
+  })
+
+  it('#89: RouteGuard redirige un visiteur anonyme hors de /tracking/:orderId', async () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/tracking/42']}>
+          <Routes>
+            <Route
+              path="/tracking/:orderId"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT}>
+                  <div>Suivi Privé</div>
+                </RouteGuard>
+              }
+            />
+            <Route path="/login" element={<div>Login Redirect</div>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Login Redirect')).toBeInTheDocument()
+      expect(screen.queryByText('Suivi Privé')).not.toBeInTheDocument()
+    })
   })
 })

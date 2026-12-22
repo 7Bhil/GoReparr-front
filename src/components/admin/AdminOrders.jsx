@@ -24,6 +24,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { resolveOrderCommission, formatCommissionRateLabel, formatNetRateLabel } from '@/utils/commission'
 
 export default function AdminOrders() {
   const [selectedTab, setSelectedTab] = useState('all')
@@ -109,10 +110,10 @@ export default function AdminOrders() {
       const updatedOrder = response.data || response
 
       // Update in local state
-      setOrders(prev => prev.map(o => o.id === assigningOrder.id ? { ...o, ...updatedOrder, status: updatedOrder.status || 'en_cours' } : o))
+      setOrders(prev => prev.map(o => o.id === assigningOrder.id ? { ...o, ...updatedOrder, status: updatedOrder.status || 'assigne' } : o))
       
       if (selectedOrder && selectedOrder.id === assigningOrder.id) {
-        setSelectedOrder(prev => ({ ...prev, ...updatedOrder, status: updatedOrder.status || 'en_cours' }))
+        setSelectedOrder(prev => ({ ...prev, ...updatedOrder, status: updatedOrder.status || 'assigne' }))
       }
 
       setAssignmentSuccessMsg(`Artisan assigné avec succès à la commande #${assigningOrder.order_ref || assigningOrder.id} !`)
@@ -127,9 +128,16 @@ export default function AdminOrders() {
     }
   }
 
+  const tabMatches = (order, tab) => {
+    if (tab === 'all') return true
+    const status = String(order?.status || 'en_attente').toLowerCase()
+    if (tab === 'en_cours') return ['en_cours', 'assigne', 'en_route', 'sur_place'].includes(status)
+    if (tab === 'terminee') return ['terminee', 'termine', 'cloturee'].includes(status)
+    return status === tab
+  }
+
   const filteredOrders = orders.filter(o => {
-    const status = o.status || 'en_attente'
-    const matchesTab = selectedTab === 'all' || status === selectedTab
+    const matchesTab = tabMatches(o, selectedTab)
     const ref = o.order_ref || `GR-${o.id}`
     const clientName = o.client?.name || ''
     const artisanName = o.artisan?.user?.name || ''
@@ -170,8 +178,8 @@ export default function AdminOrders() {
         {[
           { id: 'all', label: `Toutes les commandes (${orders.length})` },
           { id: 'en_attente', label: `En attente (${orders.filter(o => o.status === 'en_attente').length})` },
-          { id: 'en_cours', label: `En cours (${orders.filter(o => o.status === 'en_cours').length})` },
-          { id: 'terminee', label: `Terminées (${orders.filter(o => o.status === 'terminee').length})` },
+          { id: 'en_cours', label: `En cours (${orders.filter(o => tabMatches(o, 'en_cours')).length})` },
+          { id: 'terminee', label: `Terminées (${orders.filter(o => tabMatches(o, 'terminee')).length})` },
         ].map(tab => (
           <button
             key={tab.id}
@@ -247,12 +255,18 @@ export default function AdminOrders() {
                       </td>
                       <td className="p-4">
                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          order.status === 'en_cours' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                          ['en_cours', 'assigne', 'en_route', 'sur_place'].includes(order.status) ? 'bg-amber-100 text-amber-800 border border-amber-200' :
                           order.status === 'en_attente' ? 'bg-red-100 text-red-700 border border-red-200' :
+                          order.status === 'annulee' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
                           'bg-emerald-100 text-emerald-800 border border-emerald-200'
                         }`}>
-                          {order.status === 'en_cours' ? 'En cours' :
-                           order.status === 'en_attente' ? 'Non assigné' : 'Terminée'}
+                          {order.status === 'assigne' ? 'Assignée' :
+                           order.status === 'en_route' ? 'En route' :
+                           order.status === 'sur_place' ? 'Sur place' :
+                           order.status === 'en_cours' ? 'En cours' :
+                           order.status === 'en_attente' ? 'Non assigné' :
+                           order.status === 'annulee' ? 'Annulée' :
+                           order.status === 'cloturee' ? 'Clôturée' : 'Terminée'}
                         </span>
                       </td>
                       <td className="p-4 text-right">
@@ -417,12 +431,18 @@ export default function AdminOrders() {
                     Statut actuel
                   </span>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-bold inline-block ${
-                    selectedOrder.status === 'en_cours' ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                    ['en_cours', 'assigne', 'en_route', 'sur_place'].includes(selectedOrder.status) ? 'bg-amber-100 text-amber-800 border border-amber-200' :
                     selectedOrder.status === 'en_attente' ? 'bg-red-100 text-red-700 border border-red-200' :
+                    selectedOrder.status === 'annulee' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
                     'bg-emerald-100 text-emerald-800 border border-emerald-200'
                   }`}>
-                    {selectedOrder.status === 'en_cours' ? 'Intervention en cours' :
-                     selectedOrder.status === 'en_attente' ? 'En attente d\'artisan' : 'Mission terminée'}
+                    {selectedOrder.status === 'assigne' ? 'Artisan assigné' :
+                     selectedOrder.status === 'en_route' ? 'Artisan en route' :
+                     selectedOrder.status === 'sur_place' ? 'Intervention sur place' :
+                     selectedOrder.status === 'en_cours' ? 'Intervention en cours' :
+                     selectedOrder.status === 'en_attente' ? 'En attente d\'artisan' :
+                     selectedOrder.status === 'annulee' ? 'Commande annulée' :
+                     selectedOrder.status === 'cloturee' ? 'Mission clôturée' : 'Mission terminée'}
                   </span>
                 </div>
               </div>
@@ -509,39 +529,52 @@ export default function AdminOrders() {
               </div>
             </div>
 
-            {/* Financial Breakdown (15% platform / 85% artisan) */}
-            <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 text-xs">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-400 block">
-                Ventilation Financière Officielle
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-                  <span className="text-[10px] text-slate-400 block">Prix Client Total</span>
-                  <span className="font-extrabold text-white text-sm">
-                    {Number(selectedOrder.financials?.price ?? selectedOrder.price ?? 0).toLocaleString('fr-FR')} FCFA
+            {/* Financial Breakdown (Server-calculated rate) */}
+            {(() => {
+              const breakdown = resolveOrderCommission(selectedOrder)
+              return (
+                <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 text-xs">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-400 block">
+                    Ventilation Financière Officielle
                   </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-                  <span className="text-[10px] text-orange-400 block">GoRéparr (15%)</span>
-                  <span className="font-extrabold text-orange-400 text-sm">
-                    {Number(selectedOrder.financials?.commission_amount ?? ((selectedOrder.price || 0) - Math.ceil((selectedOrder.price || 0) * 0.85))).toLocaleString('fr-FR')} FCFA
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-                  <span className="text-[10px] text-emerald-400 block">Net Artisan (85%)</span>
-                  <span className="font-extrabold text-emerald-400 text-sm">
-                    {Number(selectedOrder.financials?.artisan_payout_amount ?? Math.ceil((selectedOrder.price || 0) * 0.85)).toLocaleString('fr-FR')} FCFA
-                  </span>
-                </div>
-              </div>
+                  <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                    <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                      <span className="text-[10px] text-slate-400 block">Prix Client Total</span>
+                      <span className="font-extrabold text-white text-sm">
+                        {breakdown.price.toLocaleString('fr-FR')} FCFA
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                      <span className="text-[10px] text-orange-400 block">
+                        {formatCommissionRateLabel(breakdown.commissionRatePercent, 'GoRéparr')}
+                      </span>
+                      <span className="font-extrabold text-orange-400 text-sm">
+                        {breakdown.commissionAmount !== null
+                          ? `${breakdown.commissionAmount.toLocaleString('fr-FR')} FCFA`
+                          : 'Calcul serveur'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
+                      <span className="text-[10px] text-emerald-400 block">
+                        {formatNetRateLabel(breakdown.netPercent)}
+                      </span>
+                      <span className="font-extrabold text-emerald-400 text-sm">
+                        {breakdown.netAmount !== null
+                          ? `${breakdown.netAmount.toLocaleString('fr-FR')} FCFA`
+                          : 'Calcul serveur'}
+                      </span>
+                    </div>
+                  </div>
 
-              {selectedOrder.payment_ref && (
-                <div className="text-[11px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800">
-                  <span>Réf. Transaction : <span className="font-mono text-white">{selectedOrder.payment_ref}</span></span>
-                  <span className="text-emerald-400 font-bold">{selectedOrder.paid_at ? 'Payé' : 'En attente'}</span>
+                  {selectedOrder.payment_ref && (
+                    <div className="text-[11px] text-slate-400 pt-1 flex items-center justify-between border-t border-slate-800">
+                      <span>Réf. Transaction : <span className="font-mono text-white">{selectedOrder.payment_ref}</span></span>
+                      <span className="text-emerald-400 font-bold">{selectedOrder.paid_at ? 'Payé' : 'En attente'}</span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              )
+            })()}
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <button 

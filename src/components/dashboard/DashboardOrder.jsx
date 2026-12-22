@@ -34,11 +34,17 @@ import {
   Gift
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush, verifySasPayTransaction } from '@/services/saspay'
+import {
+  sendSasPayUSSDPush,
+  verifySasPayTransaction,
+  evaluateSasPayVerification,
+  isValidSasPayCheckoutUrl,
+} from '@/services/saspay'
 import { fetchClientLoyalty, validateAndApplyVoucher, markVoucherUsedLocally } from '@/services/loyalty'
 import { downloadInvoicePdf } from '@/services/invoices'
 import { BENIN_TVA_RATE, buildInvoiceFromOrder, formatFcfa } from '@/utils/invoicePdf'
 import { useAuth } from '@/context/AuthContext'
+import { FEATURE_FLAGS } from '@/config/features'
 import { 
   DOMAINS_CONFIG, 
   SERVICES_CATALOG, 
@@ -82,15 +88,17 @@ export default function DashboardOrder() {
           const mapped = list.map(s => {
             const isQuote = Boolean(s.is_quote_required)
             const numeric = isQuote ? 0 : Math.round(parseFloat(s.base_price) || 0)
+            const travelFee = s.travel_fee !== null && s.travel_fee !== undefined ? Math.round(parseFloat(s.travel_fee) || 0) : null
             return {
               ...s,
               is_quote_required: isQuote,
+              travel_fee: travelFee,
               numericPrice: numeric,
               formattedPrice: isQuote ? 'Sur devis' : (s.formatted_price || (numeric.toLocaleString('fr-FR') + ' FCFA'))
             }
           })
           setCatalogServices(mapped)
-          
+
           if (preselectedServiceParam) {
             const matched = mapped.find(
               s => s.name.toLowerCase() === preselectedServiceParam.toLowerCase() || 
@@ -101,6 +109,22 @@ export default function DashboardOrder() {
               setSelectedService(matched)
               setSelectedDomain(matched.domain)
               setSelectedSubCategory(matched.category || 'Toutes')
+            }
+          } else {
+            const fallbackInitial = SERVICES_CATALOG[0]
+            const matched = fallbackInitial
+              ? mapped.find(
+                  s =>
+                    String(s.id) === String(fallbackInitial.id) ||
+                    (fallbackInitial.slug && s.slug === fallbackInitial.slug) ||
+                    s.name.toLowerCase() === String(fallbackInitial.name || '').toLowerCase()
+                )
+              : null
+            const nextService = matched || mapped[0]
+            if (nextService) {
+              setSelectedService(nextService)
+              setSelectedDomain(nextService.domain)
+              setSelectedSubCategory(nextService.category || 'Toutes')
             }
           }
         }
@@ -153,6 +177,7 @@ export default function DashboardOrder() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [timeSlot, setTimeSlot] = useState('14:00 - 16:00')
   const [submittedOrderId, setSubmittedOrderId] = useState(null)
+  const [serverOrderPrice, setServerOrderPrice] = useState(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Fidélité (10 commandes/mois -> bon de réduction) & Proforma avant paiement
@@ -163,10 +188,13 @@ export default function DashboardOrder() {
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false)
   const [isDownloadingProforma, setIsDownloadingProforma] = useState(false)
 
+  const userId = user?.id
+  const userLoyaltyPoints = user?.loyalty_points
+
   useEffect(() => {
     let isMounted = true
     const controller = new AbortController()
-    fetchClientLoyalty({ user, signal: controller.signal })
+    fetchClientLoyalty({ user: userId ? { id: userId, loyalty_points: userLoyaltyPoints } : null, signal: controller.signal })
       .then((status) => {
         if (isMounted) setLoyaltyStatus(status)
       })
@@ -175,14 +203,14 @@ export default function DashboardOrder() {
       isMounted = false
       controller.abort()
     }
-  }, [user])
+  }, [userId, userLoyaltyPoints])
 
   // Pre-fill user phone number if available
   useEffect(() => {
     if (user?.phone || user?.telephone) {
       setSaspayPhone(user.phone || user.telephone)
     }
-  }, [user])
+  }, [user?.phone, user?.telephone])
 
   useEffect(() => {
     let timer
@@ -239,7 +267,12 @@ export default function DashboardOrder() {
   })
 
   const getGrossServicePrice = () => {
-    return selectedService?.numericPrice || 2500
+    if (selectedService?.is_quote_required) {
+      return selectedService?.travel_fee !== null && selectedService?.travel_fee !== undefined
+        ? Number(selectedService.travel_fee)
+        : 0
+    }
+    return Number(selectedService?.numericPrice ?? 0)
   }
 
   const getDiscountAmount = () => {
@@ -248,6 +281,16 @@ export default function DashboardOrder() {
   }
 
   const getServicePrice = () => {
+    if (serverOrderPrice !== null && Number.isFinite(Number(serverOrderPrice))) {
+      return Math.max(0, Number(serverOrderPrice))
+    }
+    if (
+      !selectedService?.is_quote_required &&
+      appliedVoucher?.finalAmount !== undefined &&
+      Number.isFinite(Number(appliedVoucher.finalAmount))
+    ) {
+      return Math.max(0, Number(appliedVoucher.finalAmount))
+    }
     const gross = getGrossServicePrice()
     const discount = getDiscountAmount()
     return Math.max(0, gross - discount)
@@ -255,9 +298,49 @@ export default function DashboardOrder() {
 
   const handleApplyVoucher = async (codeOverride = null) => {
     const rawCode = typeof codeOverride === 'string' ? codeOverride : couponInput
+    const normalizedCode = String(rawCode || '').trim().toUpperCase()
     setCouponError('')
     setIsValidatingCoupon(true)
     try {
+      if (FEATURE_FLAGS.V2_PROMO_CODES && normalizedCode) {
+        try {
+          const grossAmount = getGrossServicePrice()
+          const promoRes = await api.post('/promo-codes/validate', {
+            code: normalizedCode,
+            domain: selectedDomain,
+            amount: grossAmount,
+            order_amount: grossAmount,
+          })
+          const rawFinal = promoRes?.final_amount ?? promoRes?.final_amount_xof
+          const discountAmount = Math.max(
+            0,
+            Number(
+              promoRes?.discount_amount ??
+                promoRes?.discount_xof ??
+                (rawFinal !== undefined ? grossAmount - Number(rawFinal) : 0)
+            ) || 0
+          )
+          if (promoRes?.code || promoRes?.valid || discountAmount > 0 || rawFinal !== undefined) {
+            setCouponInput(promoRes?.code || normalizedCode)
+            setAppliedVoucher({
+              valid: true,
+              code: promoRes?.code || normalizedCode,
+              discountAmount,
+              finalAmount: rawFinal !== undefined ? Number(rawFinal) : undefined,
+              label: promoRes?.label || 'Code promo appliqué',
+            })
+            return
+          }
+        } catch (err) {
+          // Si le endpoint V2 est activé et rejette explicitement un code promo (hors fidélité), afficher l'erreur serveur si non FID-
+          if (!normalizedCode.startsWith('FID-') && err?.message) {
+            setAppliedVoucher(null)
+            setCouponError(err.message)
+            return
+          }
+        }
+      }
+
       const result = await validateAndApplyVoucher({
         code: rawCode,
         amountTtc: getGrossServicePrice(),
@@ -427,14 +510,18 @@ export default function DashboardOrder() {
   const createdOrderRef = useRef('')
 
   const createOrderInDatabase = async () => {
-    const realAmount = getServicePrice()
     const serviceTitle = selectedService?.name || 'Prestation GoRéparr'
+    const numericServiceId = Number(selectedService?.id)
+    const hasCatalogServiceId = Number.isInteger(numericServiceId) && numericServiceId > 0
     const finalDescription = description.trim() || `Prestation demandée : ${serviceTitle} (${selectedService?.category})`
 
     let payload
     if (photoFile) {
       payload = new FormData()
       payload.append('domain', selectedDomain)
+      if (hasCatalogServiceId) {
+        payload.append('service_id', numericServiceId)
+      }
       payload.append('service_name', serviceTitle)
       payload.append('description', finalDescription)
       payload.append('city', city.trim() || 'Cotonou')
@@ -442,8 +529,8 @@ export default function DashboardOrder() {
       payload.append('full_address', address.trim())
       if (coords.lat) payload.append('latitude', coords.lat)
       if (coords.lng) payload.append('longitude', coords.lng)
-      payload.append('price', realAmount)
       if (appliedVoucher?.code) {
+        payload.append('promo_code', appliedVoucher.code)
         payload.append('coupon_code', appliedVoucher.code)
         payload.append('discount_amount', getDiscountAmount())
       }
@@ -455,6 +542,7 @@ export default function DashboardOrder() {
     } else {
       payload = {
         domain: selectedDomain,
+        ...(hasCatalogServiceId ? { service_id: numericServiceId } : {}),
         service_name: serviceTitle,
         description: finalDescription,
         city: city.trim() || 'Cotonou',
@@ -462,9 +550,8 @@ export default function DashboardOrder() {
         full_address: address.trim(),
         latitude: coords.lat,
         longitude: coords.lng,
-        price: realAmount,
         ...(appliedVoucher?.code
-          ? { coupon_code: appliedVoucher.code, discount_amount: getDiscountAmount() }
+          ? { promo_code: appliedVoucher.code, coupon_code: appliedVoucher.code, discount_amount: getDiscountAmount() }
           : {}),
         urgency: urgency === 'urgente' ? 'Urgent' : 'Normal',
         scheduled_date: date,
@@ -477,6 +564,10 @@ export default function DashboardOrder() {
     if (appliedVoucher?.code) {
       markVoucherUsedLocally(appliedVoucher.code, user?.id)
     }
+    const confirmedBackendAmount = data?.order?.financials?.price ?? data?.order?.price
+    if (confirmedBackendAmount !== undefined && confirmedBackendAmount !== null && Number.isFinite(Number(confirmedBackendAmount))) {
+      setServerOrderPrice(Number(confirmedBackendAmount))
+    }
     const serverOrderRef = data.order?.order_ref || ''
     if (serverOrderRef) {
       createdOrderRef.current = serverOrderRef
@@ -485,14 +576,17 @@ export default function DashboardOrder() {
   }
 
   const triggerSasPayPush = async (forceRetry = false) => {
+    if (selectedService?.is_quote_required && getServicePrice() <= 0) {
+      setSaspayApiError("Cette prestation est sur devis : aucun paiement immédiat n'est requis.")
+      setSaspayStatusStep('api_error')
+      return
+    }
     if (isPushingRef.current || saspayStatusStep === 'pushing') return
     isPushingRef.current = true
     setSaspayStatusStep('pushing')
     setSaspayApiError('')
 
     try {
-      const realAmount = getServicePrice()
-
       // Créer la commande côté serveur avant le push USSD pour obtenir un order_ref réel
       let orderRef = createdOrderRef.current
       if (!orderRef) {
@@ -513,7 +607,6 @@ export default function DashboardOrder() {
       }
 
       const res = await sendSasPayUSSDPush({
-        amount: realAmount,
         phone: saspayPhone,
         network: saspayNetwork,
         name: user?.name || 'Client GoRéparr',
@@ -524,7 +617,7 @@ export default function DashboardOrder() {
 
       if (res.success) {
         setSaspayTxRef(res.slug || res.transactionId || '')
-        setSaspayCheckoutUrl(res.checkoutUrl || '')
+        setSaspayCheckoutUrl(isValidSasPayCheckoutUrl(res.checkoutUrl) ? res.checkoutUrl : '')
         setSaspayStatusStep('waiting_pin')
         setSaspayCountdown(45)
       } else {
@@ -546,17 +639,17 @@ export default function DashboardOrder() {
     setSaspayApiError('')
     try {
       const verifyRes = await verifySasPayTransaction(saspayTxRef)
-      const normalizedStatus = String(verifyRes?.status || verifyRes?.payment_status || '').toLowerCase().trim()
-      const isConfirmedByServer =
-        verifyRes?.success === true &&
-        ['paid', 'success', 'succeeded', 'completed', 'verified'].includes(normalizedStatus)
+      const evaluation = evaluateSasPayVerification(verifyRes, {
+        expectedOrderRef: createdOrderRef.current,
+        expectedAmount: serverOrderPrice,
+        expectedTransactionRef: saspayTxRef
+      })
 
-      if (!isConfirmedByServer) {
-        const isPending = ['pending', 'processing', 'initiated'].includes(normalizedStatus)
+      if (!evaluation.confirmed) {
         setSaspayApiError(
-          isPending
-            ? 'Votre paiement est toujours en cours de validation. Validez le code PIN sur votre téléphone si ce n’est pas encore fait, puis appuyez sur « Vérifier mon paiement ».'
-            : (verifyRes?.message || 'Votre paiement n’est pas encore confirmé. Si vous venez de valider sur votre téléphone, patientez un instant ou continuez sans attendre : vous recevrez une notification dès confirmation.')
+          evaluation.isPending
+            ? 'Votre paiement est en attente de confirmation par le serveur SasPay. Validez le code PIN sur votre téléphone si ce n’est pas encore fait, puis appuyez sur « Vérifier mon paiement ».'
+            : (evaluation.message || 'Votre paiement n’est pas encore confirmé. Si vous venez de valider sur votre téléphone, patientez un instant ou continuez sans attendre : vous recevrez une notification dès confirmation.')
         )
         return
       }
@@ -1211,6 +1304,25 @@ export default function DashboardOrder() {
               <span className="font-bold text-slate-900">{date} à {timeSlot}</span>
             </div>
 
+            {selectedService?.is_quote_required && (
+              <div className="pt-3 border-t border-slate-200 space-y-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-slate-700">Tarif de l&apos;intervention :</span>
+                  <span className="font-black text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                    Sur devis (après diagnostic)
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-slate-600">
+                  <span>Frais de déplacement / diagnostic :</span>
+                  <span className="font-bold text-slate-900">
+                    {getGrossServicePrice() > 0
+                      ? `${getGrossServicePrice().toLocaleString('fr-FR')} FCFA`
+                      : 'Selon barème configuré côté serveur'}
+                  </span>
+                </div>
+              </div>
+            )}
+
             {!selectedService?.is_quote_required && (() => {
               const grossTtc = getGrossServicePrice()
               const discountAmt = getDiscountAmount()
@@ -1323,7 +1435,11 @@ export default function DashboardOrder() {
                     setCouponInput(e.target.value.toUpperCase())
                     setCouponError('')
                   }}
-                  placeholder="Code bon fidélité (ex: FID-202612-01)"
+                  placeholder={
+                    FEATURE_FLAGS.V2_PROMO_CODES
+                      ? 'Code promo ou fidélité (ex: BIENVENUE10)'
+                      : 'Code bon fidélité (ex: FID-202612-01)'
+                  }
                   className="flex-1 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-bold text-[#0E3864] focus:outline-none focus:border-[#FD6D00]"
                 />
                 {appliedVoucher ? (
@@ -1444,9 +1560,13 @@ export default function DashboardOrder() {
               <span className="font-bold">{address}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Montant à régler à terme:</span>
+              <span className="text-slate-400">Montant confirmé par le serveur :</span>
               <span className="font-bold text-emerald-600">
-                {selectedService?.is_quote_required ? 'Sur devis' : `${getServicePrice().toLocaleString('fr-FR')} FCFA`}
+                {serverOrderPrice !== null
+                  ? (serverOrderPrice > 0 ? `${serverOrderPrice.toLocaleString('fr-FR')} FCFA` : 'Sur devis')
+                  : (selectedService?.is_quote_required
+                    ? (getGrossServicePrice() > 0 ? `Sur devis (déplacement ${getGrossServicePrice().toLocaleString('fr-FR')} FCFA)` : 'Sur devis')
+                    : `${getServicePrice().toLocaleString('fr-FR')} FCFA`)}
               </span>
             </div>
           </div>
@@ -1637,7 +1757,7 @@ export default function DashboardOrder() {
                       <li>Celtiis Cash : Composez <strong>*888#</strong> pour valider la transaction en attente.</li>
                     )}
                   </ul>
-                  {saspayCheckoutUrl && (
+                  {saspayCheckoutUrl && isValidSasPayCheckoutUrl(saspayCheckoutUrl) && (
                     <div className="pt-1.5 text-center">
                       <a
                         href={saspayCheckoutUrl}

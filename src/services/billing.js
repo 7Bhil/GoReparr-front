@@ -31,8 +31,22 @@ function normalizeStatus(rawStatus, isPaidFlag = false) {
   if (['failed', 'rejected', 'refuse', 'refusé', 'cancelled', 'canceled', 'annulee', 'annule'].includes(s)) {
     return TRANSACTION_STATUSES.FAILED
   }
+  if (s.includes('rembours')) return TRANSACTION_STATUSES.REFUNDED
+  if (s.includes('payé') || s.includes('paye') || s.includes('validé') || s.includes('valide')) return TRANSACTION_STATUSES.PAID
+  if (s.includes('refus') || s.includes('échou') || s.includes('echou') || s.includes('annul')) return TRANSACTION_STATUSES.FAILED
   if (isPaidFlag) return TRANSACTION_STATUSES.PAID
   return TRANSACTION_STATUSES.PENDING
+}
+
+function normalizeTransactionType(raw) {
+  const explicit = String(raw.transaction_type || raw.transactionType || '').toLowerCase().trim()
+  if (Object.values(TRANSACTION_TYPES).includes(explicit)) return explicit
+  const label = String(raw.type || '').toLowerCase().trim()
+  if (Object.values(TRANSACTION_TYPES).includes(label)) return label
+  if (label.includes('virement') || label.includes('payout') || label.includes('retrait')) return TRANSACTION_TYPES.ARTISAN_PAYOUT
+  if (label.includes('rembours') || label.includes('refund')) return TRANSACTION_TYPES.REFUND
+  if (label.includes('commission')) return TRANSACTION_TYPES.PLATFORM_COMMISSION
+  return TRANSACTION_TYPES.CLIENT_PAYMENT
 }
 
 function normalizeGateway(raw) {
@@ -49,9 +63,7 @@ function normalizeGateway(raw) {
 
 export function normalizeTransaction(raw = {}) {
   const amount = Math.round(Number(raw.amount ?? raw.price ?? raw.financials?.price ?? 0) || 0)
-  const type = Object.values(TRANSACTION_TYPES).includes(raw.type)
-    ? raw.type
-    : TRANSACTION_TYPES.CLIENT_PAYMENT
+  const type = normalizeTransactionType(raw)
 
   const commissionAmount =
     raw.commission_amount !== undefined
@@ -83,14 +95,14 @@ export function normalizeTransaction(raw = {}) {
     reference: String(reference),
     orderRef: String(orderRef),
     type,
-    status: normalizeStatus(raw.status || raw.payment_status, Boolean(raw.paid_at)),
+    status: normalizeStatus(raw.transaction_status || raw.transactionStatus || raw.status || raw.payment_status, Boolean(raw.paid_at)),
     amount,
     commissionAmount,
     artisanNetAmount,
     currency: raw.currency || 'FCFA',
     gateway: normalizeGateway(raw.gateway || raw.payment_method || raw.network || raw.channel),
-    clientName: raw.client_name || raw.client?.name || raw.order?.client?.name || '-',
-    artisanName: raw.artisan_name || raw.artisan?.workshop_name || raw.artisan?.user?.name || raw.order?.artisan?.workshop_name || '-',
+    clientName: raw.client_name || raw.client?.name || raw.client || raw.order?.client?.name || '-',
+    artisanName: raw.artisan_name || raw.artisan?.name || raw.artisan?.workshop_name || raw.artisan?.user?.name || raw.order?.artisan?.workshop_name || '-',
     serviceName: raw.service_name || raw.service || raw.order?.service_name || raw.description || 'Flux plateforme GoRéparr',
     createdAt,
     dateIso,

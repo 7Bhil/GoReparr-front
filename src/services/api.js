@@ -1,13 +1,187 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001/api/v1'
 export const AUTH_MODE = (import.meta.env.VITE_AUTH_MODE || 'token').toLowerCase()
 
+export const getBackendOrigin = () => BASE_URL.replace(/\/api(\/v\d+)?\/?$/i, '')
+export const SANCTUM_CSRF_ENDPOINT = `${getBackendOrigin()}/sanctum/csrf-cookie`
+
+export async function fetchSanctumCsrfCookie() {
+  if (typeof fetch !== 'function') return false
+  const res = await fetch(SANCTUM_CSRF_ENDPOINT, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  return res.ok
+}
+
 export const DEFAULT_TIMEOUT_MS = 15000
 export const BASE_BACKOFF_MS = 500
 export const MAX_BACKOFF_MS = 8000
+export const DEFAULT_STALE_TIME_MS = 15000
+export const MAX_CACHE_AGE_MS = 5 * 60 * 1000
 
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 502, 503, 504])
+const NON_CACHEABLE_PREFIXES = [
+  '/auth/me',
+  '/auth/login',
+  '/auth/register',
+  '/auth/logout',
+  '/auth/refresh',
+  '/payments/saspay/verify',
+  '/payments/kkiapay/verify',
+  '/sanctum/csrf-cookie',
+]
+
+const responseCache = new Map()
+const inflightRequests = new Map()
+const cacheListeners = new Set()
+
+function getAuthCacheScope() {
+  if (AUTH_MODE === 'cookie') return 'cookie'
+  try {
+    const token = localStorage.getItem('goreparr_token')
+    return token ? `tok:${token.slice(-12)}` : 'anon'
+  } catch {
+    return 'anon'
+  }
+}
+
+function buildCacheKey(endpoint) {
+  return `${getAuthCacheScope()}::${endpoint}`
+}
+
+function isCacheableEndpoint(endpoint = '') {
+  const normalized = String(endpoint || '')
+  return !NON_CACHEABLE_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+}
+
+function notifyCacheListeners(event) {
+  cacheListeners.forEach((listener) => {
+    try {
+      listener(event)
+    } catch {
+      // Ignorer erreurs listener isolées
+    }
+  })
+}
+
+export function getCachedResponse(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}) {
+  if (!isCacheableEndpoint(endpoint)) return undefined
+  const key = buildCacheKey(endpoint)
+  const entry = responseCache.get(key)
+  if (!entry) return undefined
+  if (Date.now() - entry.updatedAt > maxAgeMs) {
+    responseCache.delete(key)
+    return undefined
+  }
+  return entry.data
+}
+
+export function getCacheEntryMeta(endpoint) {
+  if (!isCacheableEndpoint(endpoint)) return null
+  const entry = responseCache.get(buildCacheKey(endpoint))
+  if (!entry) return null
+  return { updatedAt: entry.updatedAt, ageMs: Date.now() - entry.updatedAt }
+}
+
+export function setCachedResponse(endpoint, data, etag = null) {
+  if (!isCacheableEndpoint(endpoint)) return
+  const key = buildCacheKey(endpoint)
+  const prev = responseCache.get(key)
+  responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? prev?.etag ?? null })
+  notifyCacheListeners({ type: 'updated', endpoint, data })
+}
+
+export function getCachedEtag(endpoint) {
+  if (!isCacheableEndpoint(endpoint)) return null
+  return responseCache.get(buildCacheKey(endpoint))?.etag || null
+}
+
+export function subscribeApiCache(listener) {
+  cacheListeners.add(listener)
+  return () => cacheListeners.delete(listener)
+}
+
+export function clearApiCache() {
+  responseCache.clear()
+  inflightRequests.clear()
+  notifyCacheListeners({ type: 'cleared' })
+}
+
+export function invalidateApiCache(prefixes = null) {
+  if (!prefixes || (Array.isArray(prefixes) && prefixes.length === 0)) {
+    clearApiCache()
+    return
+  }
+  const list = Array.isArray(prefixes) ? prefixes : [prefixes]
+  for (const key of Array.from(responseCache.keys())) {
+    const sepIdx = key.indexOf('::')
+    const endpoint = sepIdx >= 0 ? key.slice(sepIdx + 2) : key
+    if (list.some((prefix) => endpoint.startsWith(prefix))) {
+      responseCache.delete(key)
+    }
+  }
+  notifyCacheListeners({ type: 'invalidated', prefixes: list })
+}
+
+function invalidateCacheForMutation(endpoint = '') {
+  const normalized = String(endpoint || '').split('?')[0]
+  if (!normalized || normalized.startsWith('/auth/')) {
+    clearApiCache()
+    return
+  }
+  const segments = normalized.split('/').filter(Boolean)
+  const rootPrefix = segments.length > 0 ? `/${segments[0]}` : normalized
+  const prefixes = new Set([rootPrefix, '/admin/stats', '/admin/activities'])
+  if (rootPrefix === '/orders' || normalized.includes('/orders')) {
+    prefixes.add('/orders')
+    prefixes.add('/admin/orders')
+    prefixes.add('/artisan/profile')
+  }
+  if (rootPrefix === '/admin' || normalized.includes('/artisans')) {
+    prefixes.add('/admin/artisans')
+    prefixes.add('/admin/orders')
+    prefixes.add('/admin/users')
+    prefixes.add('/orders/available-artisans')
+  }
+  if (rootPrefix === '/artisan') {
+    prefixes.add('/artisan/profile')
+    prefixes.add('/artisan/earnings')
+  }
+  invalidateApiCache(Array.from(prefixes))
+}
+
+function wrapPromiseWithAbort(sharedPromise, signal) {
+  if (!signal) return sharedPromise
+  if (signal.aborted) {
+    const abortErr = new DOMException('La requête a été annulée.', 'AbortError')
+    abortErr.isAborted = true
+    return Promise.reject(abortErr)
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      const abortErr = new DOMException('La requête a été annulée.', 'AbortError')
+      abortErr.isAborted = true
+      reject(abortErr)
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    sharedPromise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(val)
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(err)
+      }
+    )
+  })
+}
 
 export const isIdempotentMethod = (method = 'GET') =>
   IDEMPOTENT_METHODS.has(String(method || 'GET').toUpperCase())
@@ -52,6 +226,7 @@ export const removeToken = () => {
   } catch {
     // Ignorer si storage indisponible
   }
+  clearApiCache()
 }
 
 export function calculateBackoffDelay(attempt, retryAfterHeader = null, baseDelayMs = BASE_BACKOFF_MS) {
@@ -125,14 +300,21 @@ async function request(endpoint, options = {}, explicitRetries) {
     headers['Accept'] = headers['Accept'] || 'application/json'
   }
 
-  const useCookieCredentials = AUTH_MODE === 'cookie' || fetchRest.credentials === 'include'
-  if (useCookieCredentials && MUTATING_METHODS.has(method)) {
-    const xsrfToken = getCsrfTokenFromCookie()
-    if (xsrfToken && !headers['X-XSRF-TOKEN']) {
-      headers['X-XSRF-TOKEN'] = xsrfToken
+    const useCookieCredentials = AUTH_MODE === 'cookie' || fetchRest.credentials === 'include'
+    if (useCookieCredentials && MUTATING_METHODS.has(method)) {
+      const xsrfToken = getCsrfTokenFromCookie()
+      if (xsrfToken && !headers['X-XSRF-TOKEN']) {
+        headers['X-XSRF-TOKEN'] = xsrfToken
+      }
+      headers['X-Requested-With'] = headers['X-Requested-With'] || 'XMLHttpRequest'
     }
-    headers['X-Requested-With'] = headers['X-Requested-With'] || 'XMLHttpRequest'
-  }
+
+    // #106 : Support ETag / If-None-Match sur GET cacheables (ex: /services)
+    const canConditionalGet = method === 'GET' && isCacheableEndpoint(endpoint) && options.useEtag !== false
+    const cachedEntryForEtag = canConditionalGet ? responseCache.get(buildCacheKey(endpoint)) : null
+    if (cachedEntryForEtag?.etag && cachedEntryForEtag.data !== undefined && !headers['If-None-Match']) {
+      headers['If-None-Match'] = cachedEntryForEtag.etag
+    }
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (callerSignal?.aborted) {
@@ -183,6 +365,13 @@ async function request(endpoint, options = {}, explicitRetries) {
         continue
       }
 
+      // #106 : 304 Not Modified -> réutiliser les données en cache avec ETag conservé
+      if (response.status === 304 && cachedEntryForEtag && cachedEntryForEtag.data !== undefined) {
+        const refreshedEtag = response.headers?.get ? (response.headers.get('ETag') || cachedEntryForEtag.etag) : cachedEntryForEtag.etag
+        setCachedResponse(endpoint, cachedEntryForEtag.data, refreshedEtag)
+        return cachedEntryForEtag.data
+      }
+
       const data = await response.json().catch(() => ({}))
 
       if (!response.ok) {
@@ -202,6 +391,13 @@ async function request(endpoint, options = {}, explicitRetries) {
         error.errors = data.errors || {}
         error.data = data
         throw error
+      }
+
+      if (canConditionalGet) {
+        const responseEtag = response.headers?.get ? response.headers.get('ETag') : null
+        if (responseEtag) {
+          setCachedResponse(endpoint, data, responseEtag)
+        }
       }
 
       return data
@@ -246,7 +442,58 @@ async function request(endpoint, options = {}, explicitRetries) {
 }
 
 export const api = {
-  get: (endpoint, options = {}) => request(endpoint, { ...options, method: 'GET' }, options.retries ?? 2),
+  get: (endpoint, options = {}) => {
+    const {
+      staleTimeMs = 0,
+      bypassCache = false,
+      noCache = false,
+      dedupe = true,
+      signal: callerSignal,
+      ...restOptions
+    } = options
+
+    const canUseCache = !bypassCache && !noCache && isCacheableEndpoint(endpoint)
+    const cacheKey = buildCacheKey(endpoint)
+
+    if (canUseCache && staleTimeMs > 0) {
+      const cached = getCachedResponse(endpoint, { maxAgeMs: staleTimeMs })
+      if (cached !== undefined) {
+        return Promise.resolve(cached)
+      }
+    }
+
+    if (canUseCache && dedupe && inflightRequests.has(cacheKey)) {
+      return wrapPromiseWithAbort(inflightRequests.get(cacheKey), callerSignal)
+    }
+
+    // Pour une requête partagée/dédupliquée, ne pas propager le signal d'un seul composant au fetch partagé
+    const fetchPromise = request(
+      endpoint,
+      {
+        ...restOptions,
+        ...(canUseCache && dedupe ? {} : { signal: callerSignal }),
+        method: 'GET',
+      },
+      options.retries ?? 2
+    ).then((data) => {
+      if (canUseCache) {
+        setCachedResponse(endpoint, data)
+      }
+      return data
+    })
+
+    if (canUseCache && dedupe) {
+      const tracked = fetchPromise.finally(() => {
+        if (inflightRequests.get(cacheKey) === tracked) {
+          inflightRequests.delete(cacheKey)
+        }
+      })
+      inflightRequests.set(cacheKey, tracked)
+      return wrapPromiseWithAbort(tracked, callerSignal)
+    }
+
+    return fetchPromise
+  },
   getBlob: async (endpoint, options = {}) => {
     const { timeout = DEFAULT_TIMEOUT_MS, signal: callerSignal, headers: optionHeaders = {} } = options
     const token = getToken()
@@ -288,24 +535,36 @@ export const api = {
       }
     }
   },
-  post: (endpoint, body, options = {}) =>
-    request(
+  post: async (endpoint, body, options = {}) => {
+    const res = await request(
       endpoint,
       { ...options, method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) },
       options.retries ?? 0
-    ),
-  patch: (endpoint, body, options = {}) =>
-    request(
+    )
+    invalidateCacheForMutation(endpoint)
+    return res
+  },
+  patch: async (endpoint, body, options = {}) => {
+    const res = await request(
       endpoint,
       { ...options, method: 'PATCH', body: body instanceof FormData ? body : JSON.stringify(body) },
       options.retries ?? 0
-    ),
-  put: (endpoint, body, options = {}) =>
-    request(
+    )
+    invalidateCacheForMutation(endpoint)
+    return res
+  },
+  put: async (endpoint, body, options = {}) => {
+    const res = await request(
       endpoint,
       { ...options, method: 'PUT', body: body instanceof FormData ? body : JSON.stringify(body) },
       options.retries ?? 0
-    ),
-  delete: (endpoint, options = {}) =>
-    request(endpoint, { ...options, method: 'DELETE' }, options.retries ?? 0)
+    )
+    invalidateCacheForMutation(endpoint)
+    return res
+  },
+  delete: async (endpoint, options = {}) => {
+    const res = await request(endpoint, { ...options, method: 'DELETE' }, options.retries ?? 0)
+    invalidateCacheForMutation(endpoint)
+    return res
+  }
 }

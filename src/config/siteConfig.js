@@ -11,6 +11,8 @@ export const siteConfig = {
   contact: {
     phone: "+229 01 43 45 17 50",
     rawPhone: "+2290143451750",
+    whatsappNumber: "2290143451750",
+    whatsappUrl: "https://wa.me/2290143451750?text=Bonjour%20GoR%C3%A9parr%2C%20je%20souhaite%20commander%20une%20intervention.",
     displayPhone: "01 43 45 17 50",
     email: "support@goreparr.com",
     address: "Cotonou & Porto-Novo, Bénin",

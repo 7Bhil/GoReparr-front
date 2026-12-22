@@ -21,6 +21,7 @@ describe('Kkiapay Payment Security & On-Demand Loading Tests', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
   })
 
@@ -138,6 +139,7 @@ describe('Kkiapay Payment Security & On-Demand Loading Tests', () => {
   })
 
   it('confirme uniquement lorsque le backend valide explicitement la transaction, le montant et la commande', async () => {
+    vi.stubEnv('VITE_KKIAPAY_PUBLIC_KEY', 'pk_test_123')
     const listeners = {}
     const removeListener = vi.fn()
     const openWidget = vi.fn(() => {
@@ -189,6 +191,7 @@ describe('Kkiapay Payment Security & On-Demand Loading Tests', () => {
   })
 
   it('conserve le paiement en verification_required via openKkiapayPayment si /payments/kkiapay/verify échoue', async () => {
+    vi.stubEnv('VITE_KKIAPAY_PUBLIC_KEY', 'pk_test_123')
     const listeners = {}
     window.openKkiapayWidget = vi.fn(() => {
       setTimeout(() => {

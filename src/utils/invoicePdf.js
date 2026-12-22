@@ -116,11 +116,12 @@ export function buildInvoiceFromOrder(order = {}, user = null) {
     order.invoice_number ||
     (documentType === 'proforma' ? `PRO-${year}-${refSuffix}` : `FAC-${year}-${refSuffix}`)
 
+  const promoDiscount = Math.max(0, Math.round(Number(order.promo_discount_xof ?? 0) || 0))
   const discountAmount = Math.max(
     0,
-    Math.round(Number(order.discount_amount ?? order.discountAmount ?? 0) || 0)
+    Math.round(Number(order.discount_amount ?? order.discountAmount ?? promoDiscount) || 0)
   )
-  const couponCode = order.coupon_code || order.couponCode || null
+  const couponCode = order.coupon_code || order.couponCode || order.promo_code || null
 
   const baseTtc = Math.round(
     Number(

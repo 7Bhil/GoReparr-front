@@ -240,7 +240,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                  <span className="text-xs font-semibold text-slate-500">Commissions Net (15% GoRéparr)</span>
+                  <span className="text-xs font-semibold text-slate-500">Commissions Nettes GoRéparr</span>
                   <p className="text-2xl font-extrabold text-orange-600 mt-2">
                     {stats ? `${stats.financials.net_commission_goreparr.toLocaleString()} FCFA` : '...'}
                   </p>

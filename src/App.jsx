@@ -11,6 +11,7 @@ import AuthPortal from '@/components/AuthPortal'
 import InstallPWAPrompt from '@/components/InstallPWAPrompt'
 
 import { lazy, Suspense } from 'react'
+import FEATURE_FLAGS from '@/config/features'
 
 // Public Pages
 const ServicesPage = lazy(() => import('@/pages/ServicesPage'))
@@ -19,7 +20,11 @@ const BlogListPage = lazy(() => import('@/components/BlogListPage'))
 const BlogDetailPage = lazy(() => import('@/components/BlogDetailPage'))
 const BlogEditorDashboard = lazy(() => import('@/components/blog/BlogEditorDashboard'))
 const ArtisanProfilePage = lazy(() => import('@/pages/ArtisanProfilePage'))
+const PublicArtisanDirectoryPage = lazy(() => import('@/pages/PublicArtisanDirectoryPage'))
 const OrderTrackingPage = lazy(() => import('@/pages/OrderTrackingPage'))
+const WhatsAppOrderContinuePage = lazy(() => import('@/pages/WhatsAppOrderContinuePage'))
+const WholesalerPortalPage = lazy(() => import('@/pages/WholesalerPortalPage'))
+const DiasporaPortalPage = lazy(() => import('@/pages/DiasporaPortalPage'))
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
@@ -36,7 +41,11 @@ const DashboardBecomeArtisan = lazy(() => import('@/components/dashboard/Dashboa
 const ArtisanDirectory = lazy(() => import('@/components/dashboard/ArtisanDirectory'))
 const DashboardNotifications = lazy(() => import('@/components/dashboard/DashboardNotifications'))
 const DashboardSupport = lazy(() => import('@/components/dashboard/DashboardSupport'))
+const DashboardReferral = lazy(() => import('@/components/dashboard/DashboardReferral'))
+const ClientBnplPanel = lazy(() => import('@/components/dashboard/ClientBnplPanel'))
 const AdminComplaints = lazy(() => import('@/components/admin/AdminComplaints'))
+const AdminB2BContracts = lazy(() => import('@/components/admin/AdminB2BContracts'))
+const AdminBnplMonitor = lazy(() => import('@/components/admin/AdminBnplMonitor'))
 
 // Artisan Pro Space
 const ArtisanLayout = lazy(() => import('@/components/artisan/ArtisanLayout'))
@@ -140,8 +149,37 @@ function App() {
                 </RouteGuard>
               }
             />
+            <Route path="/annuaire" element={<PublicArtisanDirectoryPage />} />
+            <Route path="/artisans-annuaire" element={<Navigate to="/annuaire" replace />} />
             <Route path="/artisan/:id" element={<ArtisanProfilePage />} />
-            <Route path="/tracking" element={<OrderTrackingPage />} />
+            <Route path="/diaspora" element={<DiasporaPortalPage />} />
+            <Route path="/order/continue" element={<WhatsAppOrderContinuePage />} />
+            <Route path="/order/continue/:token" element={<WhatsAppOrderContinuePage />} />
+            <Route path="/orders/:id" element={<WhatsAppOrderContinuePage />} />
+            <Route
+              path="/grossiste"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_WHOLESALER} loadingMessage="Vérification de l'espace grossiste...">
+                  <WholesalerPortalPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/tracking"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Vérification de votre session de suivi...">
+                  <OrderTrackingPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/tracking/:orderId"
+              element={
+                <RouteGuard capability={CAPABILITIES.PORTAL_CLIENT} loadingMessage="Vérification de votre session de suivi...">
+                  <OrderTrackingPage />
+                </RouteGuard>
+              }
+            />
             <Route element={<AuthPortal />}>
               <Route path="/signup" element={null} />
               <Route path="/login" element={null} />
@@ -161,12 +199,15 @@ function App() {
               <Route index element={<DashboardHome />} />
               <Route path="orders" element={<DashboardOrders />} />
               <Route path="invoices" element={<DashboardInvoices />} />
+              <Route path="bnpl" element={<ClientBnplPanel />} />
               <Route path="directory" element={<ArtisanDirectory />} />
               <Route path="order" element={<DashboardOrder />} />
               <Route path="profile" element={<DashboardProfile />} />
               <Route path="become-artisan" element={<DashboardBecomeArtisan />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
+              <Route path="parrainage" element={FEATURE_FLAGS.V2_REFERRAL ? <DashboardReferral /> : <Navigate to="/dashboard" replace />} />
+              <Route path="referral" element={<Navigate to={FEATURE_FLAGS.V2_REFERRAL ? '/dashboard/parrainage' : '/dashboard'} replace />} />
             </Route>
 
             {/* Artisan Pro Space */}
@@ -184,6 +225,8 @@ function App() {
               <Route path="profile" element={<ArtisanProfile />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
+              <Route path="parrainage" element={FEATURE_FLAGS.V2_REFERRAL ? <DashboardReferral /> : <Navigate to="/dashboard" replace />} />
+              <Route path="referral" element={<Navigate to={FEATURE_FLAGS.V2_REFERRAL ? '/dashboard/parrainage' : '/dashboard'} replace />} />
             </Route>
 
             <Route
@@ -200,6 +243,8 @@ function App() {
               <Route path="profile" element={<ArtisanProfile />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="support" element={<DashboardSupport />} />
+              <Route path="parrainage" element={FEATURE_FLAGS.V2_REFERRAL ? <DashboardReferral /> : <Navigate to="/dashboard" replace />} />
+              <Route path="referral" element={<Navigate to={FEATURE_FLAGS.V2_REFERRAL ? '/dashboard/parrainage' : '/dashboard'} replace />} />
             </Route>
 
             {/* Admin Portal Space */}
@@ -218,8 +263,10 @@ function App() {
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
+              <Route path="b2b-contracts" element={FEATURE_FLAGS.V2_B2B_CONTRACTS ? <AdminB2BContracts /> : <Navigate to="/go" replace />} />
               <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payments" element={<AdminPayments />} />
+              <Route path="bnpl" element={<AdminBnplMonitor />} />
               <Route path="complaints" element={<AdminComplaints />} />
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="settings" element={<AdminSettings />} />
@@ -258,9 +305,9 @@ function App() {
               <Route path="profile" element={<SupportProfile />} />
             </Route>
 
-            {/* Finance & DAF Portal Space */}
+            {/* Direction Financière & DAF Portal Space (nouvelle route canonique + redirections /finance) */}
             <Route
-              path="/finance"
+              path="/direction-financiere"
               element={
                 <RouteGuard capability={CAPABILITIES.PORTAL_FINANCE} loadingMessage="Vérification de la session Direction Financière...">
                   <FinanceLayout />
@@ -276,6 +323,14 @@ function App() {
               <Route path="notifications" element={<DashboardNotifications />} />
               <Route path="profile" element={<FinanceProfile />} />
             </Route>
+            <Route path="/finance" element={<Navigate to="/direction-financiere" replace />} />
+            <Route path="/finance/syscohada" element={<Navigate to="/direction-financiere/syscohada" replace />} />
+            <Route path="/finance/fiscalite" element={<Navigate to="/direction-financiere/fiscalite" replace />} />
+            <Route path="/finance/tresorerie" element={<Navigate to="/direction-financiere/tresorerie" replace />} />
+            <Route path="/finance/transactions" element={<Navigate to="/direction-financiere/transactions" replace />} />
+            <Route path="/finance/payouts" element={<Navigate to="/direction-financiere/payouts" replace />} />
+            <Route path="/finance/notifications" element={<Navigate to="/direction-financiere/notifications" replace />} />
+            <Route path="/finance/profile" element={<Navigate to="/direction-financiere/profile" replace />} />
 
             {/* Direct aliases for /commande, /commandes and /factures */}
             <Route path="/commande" element={<Navigate to="/dashboard/order" replace />} />
