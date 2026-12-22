@@ -18,13 +18,17 @@ export function useSwrQuery(endpoint, options = {}) {
 
   const selectRef = useRef(select)
   selectRef.current = select
+  const fallbackRef = useRef(fallbackData)
+  fallbackRef.current = fallbackData
 
   const applySelect = useCallback((raw) => {
-    if (raw === undefined || raw === null) return fallbackData
+    if (raw === undefined || raw === null) return fallbackRef.current
     return typeof selectRef.current === 'function' ? selectRef.current(raw) : raw
-  }, [fallbackData])
+  }, [])
 
-  const initialCached = enabled && endpoint ? getCachedResponse(endpoint) : undefined
+  const initialCached = enabled && endpoint
+    ? getCachedResponse(endpoint, { maxAgeMs: staleTimeMs })
+    : undefined
 
   const [data, setData] = useState(() =>
     initialCached !== undefined ? applySelect(initialCached) : fallbackData
@@ -66,7 +70,7 @@ export function useSwrQuery(endpoint, options = {}) {
       return undefined
     }
 
-    const cached = getCachedResponse(endpoint)
+    const cached = getCachedResponse(endpoint, { maxAgeMs: staleTimeMs })
     if (cached !== undefined) {
       setData(applySelect(cached))
       setLoading(false)
@@ -75,6 +79,7 @@ export function useSwrQuery(endpoint, options = {}) {
     }
 
     const controller = new AbortController()
+    const revalidationController = new AbortController()
     if (revalidateOnMount || cached === undefined) {
       fetchLatest({ signal: controller.signal })
     }
@@ -84,21 +89,24 @@ export function useSwrQuery(endpoint, options = {}) {
         setData(applySelect(event.data))
         setLoading(false)
       } else if (event.type === 'cleared') {
-        setData(fallbackData)
+        setData(fallbackRef.current)
+        setLoading(false)
+        setIsValidating(false)
       } else if (
         event.type === 'invalidated' &&
         Array.isArray(event.prefixes) &&
         event.prefixes.some((prefix) => endpoint.startsWith(prefix))
       ) {
-        fetchLatest({ bypassCache: true })
+        fetchLatest({ bypassCache: true, signal: revalidationController.signal })
       }
     })
 
     return () => {
       controller.abort()
+      revalidationController.abort()
       unsubscribe()
     }
-  }, [enabled, endpoint, revalidateOnMount, fetchLatest, applySelect, fallbackData])
+  }, [enabled, endpoint, revalidateOnMount, fetchLatest, applySelect, staleTimeMs])
 
   return {
     data,

@@ -178,14 +178,16 @@ describe('PWA Registration & Service Worker Cache Policy', () => {
     expect(cacheStore.get('goreparr-static-v2')?.has('/assets/sensitive-chunk.js')).toBe(false)
   })
 
-  it('purge intégralement tous les caches sur réception du message GOREPARR_PURGE_CACHE après déconnexion', async () => {
-    const { listeners, cacheStore } = loadServiceWorkerHarness()
+  it('purge les caches de données puis restaure le pré-cache statique sur GOREPARR_PURGE_CACHE', async () => {
+    const { listeners, cacheStore, cachesMock, fetchMock } = loadServiceWorkerHarness()
 
     // Pré-remplir le cache via install
     let installWait
     listeners.install({ waitUntil: (p) => { installWait = p } })
     await installWait
-    expect(cacheStore.size).toBeGreaterThan(0)
+    await cachesMock.open('legacy-runtime-cache')
+    cacheStore.get('legacy-runtime-cache').set('/legacy', new Response('x'))
+    expect(cacheStore.size).toBe(2)
 
     // Envoyer le message de purge déconnexion
     let purgeWait
@@ -197,7 +199,21 @@ describe('PWA Registration & Service Worker Cache Policy', () => {
     })
     await purgeWait
 
-    expect(cacheStore.size).toBe(0)
+    expect(cacheStore.has('legacy-runtime-cache')).toBe(false)
+    expect(cacheStore.get('goreparr-static-v2')?.has('/index.html')).toBe(true)
     expect(replyPort.postMessage).toHaveBeenCalledWith({ purged: true })
+
+    // Le fallback hors-ligne doit toujours fonctionner après la purge
+    fetchMock.mockRejectedValueOnce(new Error('offline'))
+    let pendingResponse
+    listeners.fetch({
+      request: makeRequest('https://goreparr.com/annuaire', {
+        mode: 'navigate',
+        headers: { accept: 'text/html' }
+      }),
+      respondWith: (p) => { pendingResponse = p }
+    })
+    const fallback = await pendingResponse
+    expect(fallback.status).toBe(200)
   })
 })

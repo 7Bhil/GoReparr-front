@@ -40,19 +40,25 @@ const NON_CACHEABLE_PREFIXES = [
 const responseCache = new Map()
 const inflightRequests = new Map()
 const cacheListeners = new Set()
+let cacheEpoch = 0
 
 function getAuthCacheScope() {
   if (AUTH_MODE === 'cookie') return 'cookie'
   try {
     const token = localStorage.getItem('goreparr_token')
-    return token ? `tok:${token.slice(-12)}` : 'anon'
+    // Use the full token so distinct users with a shared suffix never share cache entries.
+    return token ? `tok:${token}` : 'anon'
   } catch {
     return 'anon'
   }
 }
 
+function buildCacheKeyForScope(scope, endpoint) {
+  return `${scope}::${endpoint}`
+}
+
 function buildCacheKey(endpoint) {
-  return `${getAuthCacheScope()}::${endpoint}`
+  return buildCacheKeyForScope(getAuthCacheScope(), endpoint)
 }
 
 function isCacheableEndpoint(endpoint = '') {
@@ -76,7 +82,7 @@ export function getCachedResponse(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}
   const entry = responseCache.get(key)
   if (!entry) return undefined
   if (Date.now() - entry.updatedAt > maxAgeMs) {
-    responseCache.delete(key)
+    // Keep the entry so its ETag can still be used for conditional revalidation.
     return undefined
   }
   return entry.data
@@ -89,12 +95,16 @@ export function getCacheEntryMeta(endpoint) {
   return { updatedAt: entry.updatedAt, ageMs: Date.now() - entry.updatedAt }
 }
 
-export function setCachedResponse(endpoint, data, etag = null) {
+function storeCacheEntry(key, endpoint, data, etag) {
+  responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? null })
+  notifyCacheListeners({ type: 'updated', endpoint, data })
+}
+
+export function setCachedResponse(endpoint, data, etag = undefined) {
   if (!isCacheableEndpoint(endpoint)) return
   const key = buildCacheKey(endpoint)
   const prev = responseCache.get(key)
-  responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? prev?.etag ?? null })
-  notifyCacheListeners({ type: 'updated', endpoint, data })
+  storeCacheEntry(key, endpoint, data, etag === undefined ? (prev?.etag ?? null) : etag)
 }
 
 export function getCachedEtag(endpoint) {
@@ -108,6 +118,7 @@ export function subscribeApiCache(listener) {
 }
 
 export function clearApiCache() {
+  cacheEpoch += 1
   responseCache.clear()
   inflightRequests.clear()
   notifyCacheListeners({ type: 'cleared' })
@@ -152,6 +163,13 @@ function invalidateCacheForMutation(endpoint = '') {
   if (rootPrefix === '/artisan') {
     prefixes.add('/artisan/profile')
     prefixes.add('/artisan/earnings')
+  }
+  if (
+    rootPrefix === '/admin' &&
+    (normalized.startsWith('/admin/services') || normalized.startsWith('/admin/trades'))
+  ) {
+    prefixes.add('/services')
+    prefixes.add('/trades')
   }
   invalidateApiCache(Array.from(prefixes))
 }
@@ -278,6 +296,7 @@ async function request(endpoint, options = {}, explicitRetries) {
     allowUnsafeRetry = false,
     signal: callerSignal,
     headers: optionHeaders = {},
+    cacheContext = null,
     ...fetchRest
   } = options
 
@@ -311,10 +330,18 @@ async function request(endpoint, options = {}, explicitRetries) {
 
     // #106 : Support ETag / If-None-Match sur GET cacheables (ex: /services)
     const canConditionalGet = method === 'GET' && isCacheableEndpoint(endpoint) && options.useEtag !== false
-    const cachedEntryForEtag = canConditionalGet ? responseCache.get(buildCacheKey(endpoint)) : null
+    const lookupCacheKey = cacheContext?.key || buildCacheKey(endpoint)
+    const cachedEntryForEtag = canConditionalGet ? responseCache.get(lookupCacheKey) : null
     if (cachedEntryForEtag?.etag && cachedEntryForEtag.data !== undefined && !headers['If-None-Match']) {
       headers['If-None-Match'] = cachedEntryForEtag.etag
     }
+    const canCommitResponseCache = () =>
+      Boolean(
+        cacheContext &&
+        cacheContext.canStore &&
+        cacheContext.epoch === cacheEpoch &&
+        cacheContext.scope === getAuthCacheScope()
+      )
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (callerSignal?.aborted) {
@@ -368,7 +395,9 @@ async function request(endpoint, options = {}, explicitRetries) {
       // #106 : 304 Not Modified -> réutiliser les données en cache avec ETag conservé
       if (response.status === 304 && cachedEntryForEtag && cachedEntryForEtag.data !== undefined) {
         const refreshedEtag = response.headers?.get ? (response.headers.get('ETag') || cachedEntryForEtag.etag) : cachedEntryForEtag.etag
-        setCachedResponse(endpoint, cachedEntryForEtag.data, refreshedEtag)
+        if (canCommitResponseCache()) {
+          storeCacheEntry(cacheContext.key, endpoint, cachedEntryForEtag.data, refreshedEtag || null)
+        }
         return cachedEntryForEtag.data
       }
 
@@ -393,11 +422,9 @@ async function request(endpoint, options = {}, explicitRetries) {
         throw error
       }
 
-      if (canConditionalGet) {
+      if (canCommitResponseCache()) {
         const responseEtag = response.headers?.get ? response.headers.get('ETag') : null
-        if (responseEtag) {
-          setCachedResponse(endpoint, data, responseEtag)
-        }
+        storeCacheEntry(cacheContext.key, endpoint, data, responseEtag || null)
       }
 
       return data
@@ -452,8 +479,12 @@ export const api = {
       ...restOptions
     } = options
 
-    const canUseCache = !bypassCache && !noCache && isCacheableEndpoint(endpoint)
-    const cacheKey = buildCacheKey(endpoint)
+    const cacheableEndpoint = isCacheableEndpoint(endpoint)
+    const canUseCache = !bypassCache && !noCache && cacheableEndpoint
+    const canStoreCache = !noCache && cacheableEndpoint
+    const authScope = getAuthCacheScope()
+    const cacheKey = buildCacheKeyForScope(authScope, endpoint)
+    const requestEpoch = cacheEpoch
 
     if (canUseCache && staleTimeMs > 0) {
       const cached = getCachedResponse(endpoint, { maxAgeMs: staleTimeMs })
@@ -473,14 +504,12 @@ export const api = {
         ...restOptions,
         ...(canUseCache && dedupe ? {} : { signal: callerSignal }),
         method: 'GET',
+        cacheContext: canStoreCache
+          ? { key: cacheKey, scope: authScope, epoch: requestEpoch, canStore: true }
+          : null,
       },
       options.retries ?? 2
-    ).then((data) => {
-      if (canUseCache) {
-        setCachedResponse(endpoint, data)
-      }
-      return data
-    })
+    )
 
     if (canUseCache && dedupe) {
       const tracked = fetchPromise.finally(() => {
