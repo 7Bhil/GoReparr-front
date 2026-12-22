@@ -22,6 +22,8 @@ export const BASE_BACKOFF_MS = 500
 export const MAX_BACKOFF_MS = 8000
 export const DEFAULT_STALE_TIME_MS = 15000
 export const MAX_CACHE_AGE_MS = 5 * 60 * 1000
+const MAX_CACHE_ENTRIES = 200
+const AUTH_RESPONSE_DOES_NOT_EXPIRE_SESSION = new Set(['/auth/login', '/auth/register', '/auth/refresh'])
 
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -40,19 +42,25 @@ const NON_CACHEABLE_PREFIXES = [
 const responseCache = new Map()
 const inflightRequests = new Map()
 const cacheListeners = new Set()
+let cacheEpoch = 0
 
 function getAuthCacheScope() {
   if (AUTH_MODE === 'cookie') return 'cookie'
   try {
     const token = localStorage.getItem('goreparr_token')
-    return token ? `tok:${token.slice(-12)}` : 'anon'
+    // Use the full token so distinct users with a shared suffix never share cache entries.
+    return token ? `tok:${token}` : 'anon'
   } catch {
     return 'anon'
   }
 }
 
+function buildCacheKeyForScope(scope, endpoint) {
+  return `${scope}::${endpoint}`
+}
+
 function buildCacheKey(endpoint) {
-  return `${getAuthCacheScope()}::${endpoint}`
+  return buildCacheKeyForScope(getAuthCacheScope(), endpoint)
 }
 
 function isCacheableEndpoint(endpoint = '') {
@@ -70,31 +78,51 @@ function notifyCacheListeners(event) {
   })
 }
 
+function touchCacheEntry(key, entry) {
+  // Map conserve l'ordre d'insertion : replacer la clé en fin la marque comme récemment utilisée (LRU).
+  responseCache.delete(key)
+  responseCache.set(key, entry)
+}
+
 export function getCachedResponse(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}) {
   if (!isCacheableEndpoint(endpoint)) return undefined
   const key = buildCacheKey(endpoint)
   const entry = responseCache.get(key)
   if (!entry) return undefined
   if (Date.now() - entry.updatedAt > maxAgeMs) {
-    responseCache.delete(key)
+    // Keep the entry so its ETag can still be used for conditional revalidation.
     return undefined
   }
+  touchCacheEntry(key, entry)
   return entry.data
 }
 
-export function getCacheEntryMeta(endpoint) {
+export function getCacheEntryMeta(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}) {
   if (!isCacheableEndpoint(endpoint)) return null
   const entry = responseCache.get(buildCacheKey(endpoint))
   if (!entry) return null
-  return { updatedAt: entry.updatedAt, ageMs: Date.now() - entry.updatedAt }
+  const ageMs = Date.now() - entry.updatedAt
+  return { updatedAt: entry.updatedAt, ageMs, expired: ageMs > maxAgeMs }
 }
 
-export function setCachedResponse(endpoint, data, etag = null) {
+function storeCacheEntry(key, endpoint, data, etag) {
+  if (responseCache.has(key)) {
+    responseCache.delete(key)
+  }
+  while (responseCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value
+    if (oldestKey === undefined) break
+    responseCache.delete(oldestKey)
+  }
+  responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? null })
+  notifyCacheListeners({ type: 'updated', endpoint, data })
+}
+
+export function setCachedResponse(endpoint, data, etag = undefined) {
   if (!isCacheableEndpoint(endpoint)) return
   const key = buildCacheKey(endpoint)
   const prev = responseCache.get(key)
-  responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? prev?.etag ?? null })
-  notifyCacheListeners({ type: 'updated', endpoint, data })
+  storeCacheEntry(key, endpoint, data, etag === undefined ? (prev?.etag ?? null) : etag)
 }
 
 export function getCachedEtag(endpoint) {
@@ -108,17 +136,19 @@ export function subscribeApiCache(listener) {
 }
 
 export function clearApiCache() {
+  cacheEpoch += 1
   responseCache.clear()
   inflightRequests.clear()
   notifyCacheListeners({ type: 'cleared' })
 }
 
 export function invalidateApiCache(prefixes = null) {
-  if (!prefixes || (Array.isArray(prefixes) && prefixes.length === 0)) {
+  if (prefixes === null || prefixes === undefined) {
     clearApiCache()
     return
   }
   const list = Array.isArray(prefixes) ? prefixes : [prefixes]
+  if (list.length === 0) return
   for (const key of Array.from(responseCache.keys())) {
     const sepIdx = key.indexOf('::')
     const endpoint = sepIdx >= 0 ? key.slice(sepIdx + 2) : key
@@ -152,6 +182,13 @@ function invalidateCacheForMutation(endpoint = '') {
   if (rootPrefix === '/artisan') {
     prefixes.add('/artisan/profile')
     prefixes.add('/artisan/earnings')
+  }
+  if (
+    rootPrefix === '/admin' &&
+    (normalized.startsWith('/admin/services') || normalized.startsWith('/admin/trades'))
+  ) {
+    prefixes.add('/services')
+    prefixes.add('/trades')
   }
   invalidateApiCache(Array.from(prefixes))
 }
@@ -278,6 +315,7 @@ async function request(endpoint, options = {}, explicitRetries) {
     allowUnsafeRetry = false,
     signal: callerSignal,
     headers: optionHeaders = {},
+    cacheContext = null,
     ...fetchRest
   } = options
 
@@ -294,7 +332,9 @@ async function request(endpoint, options = {}, explicitRetries) {
   }
 
   if (!(fetchRest.body instanceof FormData)) {
-    headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    if (method !== 'GET' && method !== 'HEAD') {
+      headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    }
     headers['Accept'] = headers['Accept'] || 'application/json'
   } else {
     headers['Accept'] = headers['Accept'] || 'application/json'
@@ -311,10 +351,18 @@ async function request(endpoint, options = {}, explicitRetries) {
 
     // #106 : Support ETag / If-None-Match sur GET cacheables (ex: /services)
     const canConditionalGet = method === 'GET' && isCacheableEndpoint(endpoint) && options.useEtag !== false
-    const cachedEntryForEtag = canConditionalGet ? responseCache.get(buildCacheKey(endpoint)) : null
+    const lookupCacheKey = cacheContext?.key || buildCacheKey(endpoint)
+    const cachedEntryForEtag = canConditionalGet ? responseCache.get(lookupCacheKey) : null
     if (cachedEntryForEtag?.etag && cachedEntryForEtag.data !== undefined && !headers['If-None-Match']) {
       headers['If-None-Match'] = cachedEntryForEtag.etag
     }
+    const canCommitResponseCache = () =>
+      Boolean(
+        cacheContext &&
+        cacheContext.canStore &&
+        cacheContext.epoch === cacheEpoch &&
+        cacheContext.scope === getAuthCacheScope()
+      )
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (callerSignal?.aborted) {
@@ -350,7 +398,9 @@ async function request(endpoint, options = {}, explicitRetries) {
       const response = await fetch(`${BASE_URL}${endpoint}`, config)
 
       // 401 Unauthorized : session expirée ou révoquée -> purge immédiate
-      if (response.status === 401) {
+      // (sauf échec de login/register/refresh qui ne doit pas purger une session existante)
+      const endpointPath = String(endpoint || '').split('?')[0]
+      if (response.status === 401 && !AUTH_RESPONSE_DOES_NOT_EXPIRE_SESSION.has(endpointPath)) {
         removeToken()
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('goreparr:unauthorized', { detail: { endpoint } }))
@@ -368,7 +418,9 @@ async function request(endpoint, options = {}, explicitRetries) {
       // #106 : 304 Not Modified -> réutiliser les données en cache avec ETag conservé
       if (response.status === 304 && cachedEntryForEtag && cachedEntryForEtag.data !== undefined) {
         const refreshedEtag = response.headers?.get ? (response.headers.get('ETag') || cachedEntryForEtag.etag) : cachedEntryForEtag.etag
-        setCachedResponse(endpoint, cachedEntryForEtag.data, refreshedEtag)
+        if (canCommitResponseCache()) {
+          storeCacheEntry(cacheContext.key, endpoint, cachedEntryForEtag.data, refreshedEtag || null)
+        }
         return cachedEntryForEtag.data
       }
 
@@ -393,11 +445,9 @@ async function request(endpoint, options = {}, explicitRetries) {
         throw error
       }
 
-      if (canConditionalGet) {
+      if (canCommitResponseCache()) {
         const responseEtag = response.headers?.get ? response.headers.get('ETag') : null
-        if (responseEtag) {
-          setCachedResponse(endpoint, data, responseEtag)
-        }
+        storeCacheEntry(cacheContext.key, endpoint, data, responseEtag || null)
       }
 
       return data
@@ -452,8 +502,12 @@ export const api = {
       ...restOptions
     } = options
 
-    const canUseCache = !bypassCache && !noCache && isCacheableEndpoint(endpoint)
-    const cacheKey = buildCacheKey(endpoint)
+    const cacheableEndpoint = isCacheableEndpoint(endpoint)
+    const canUseCache = !bypassCache && !noCache && cacheableEndpoint
+    const canStoreCache = !noCache && cacheableEndpoint
+    const authScope = getAuthCacheScope()
+    const cacheKey = buildCacheKeyForScope(authScope, endpoint)
+    const requestEpoch = cacheEpoch
 
     if (canUseCache && staleTimeMs > 0) {
       const cached = getCachedResponse(endpoint, { maxAgeMs: staleTimeMs })
@@ -473,14 +527,12 @@ export const api = {
         ...restOptions,
         ...(canUseCache && dedupe ? {} : { signal: callerSignal }),
         method: 'GET',
+        cacheContext: canStoreCache
+          ? { key: cacheKey, scope: authScope, epoch: requestEpoch, canStore: true }
+          : null,
       },
       options.retries ?? 2
-    ).then((data) => {
-      if (canUseCache) {
-        setCachedResponse(endpoint, data)
-      }
-      return data
-    })
+    )
 
     if (canUseCache && dedupe) {
       const tracked = fetchPromise.finally(() => {
@@ -517,7 +569,8 @@ export const api = {
         ...(AUTH_MODE === 'cookie' ? { credentials: 'include' } : {})
       })
 
-      if (response.status === 401) {
+      const endpointPath = String(endpoint || '').split('?')[0]
+      if (response.status === 401 && !AUTH_RESPONSE_DOES_NOT_EXPIRE_SESSION.has(endpointPath)) {
         removeToken()
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('goreparr:unauthorized', { detail: { endpoint } }))

@@ -21,16 +21,23 @@ export function registerServiceWorker({
     return false
   }
 
-  win.addEventListener('load', () => {
+  const register = () => {
     nav.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         console.log('[GoRéparr PWA] Service Worker inscrit avec succès:', reg.scope)
       })
       .catch((err) => {
         console.warn('[GoRéparr PWA] Échec enregistrement Service Worker:', err)
       })
-  })
+  }
+
+  // Si le script est chargé après l'événement load, enregistrer immédiatement.
+  if (win.document?.readyState === 'complete') {
+    register()
+  } else {
+    win.addEventListener('load', register)
+  }
 
   return true
 }

@@ -26,13 +26,31 @@
 /finance/*
   Cache-Control: no-store, no-cache, must-revalidate, private
 
+/direction-financiere/*
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/grossiste/*
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/tracking/*
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
 /dev/*
   Cache-Control: no-store, no-cache, must-revalidate, private
 
 /redaction/*
   Cache-Control: no-store, no-cache, must-revalidate, private
 
-/factures
+/commande/*
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/commandes/*
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/factures/*
+  Cache-Control: no-store, no-cache, must-revalidate, private
+
+/orders/*
   Cache-Control: no-store, no-cache, must-revalidate, private
 
 /sw.js
