@@ -33,6 +33,7 @@ export default function AdminOrders() {
   const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState(null)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   // Assignment Modal State
   const [assigningOrder, setAssigningOrder] = useState(null)
@@ -45,13 +46,16 @@ export default function AdminOrders() {
 
   useEffect(() => {
     let isMounted = true
+    setLoadError('')
     api.get('/admin/orders')
       .then((data) => {
         if (!isMounted) return
         const orderList = Array.isArray(data) ? data : data?.data || []
-        setOrders(orderList)
+        setOrders(Array.isArray(orderList) ? orderList : [])
       })
       .catch((err) => {
+        if (!isMounted) return
+        setLoadError(err?.message || 'Impossible de charger les commandes.')
         console.warn('[AdminOrders] Failed to load real orders:', err.message)
       })
       .finally(() => {
@@ -200,6 +204,12 @@ export default function AdminOrders() {
         {loading ? (
           <div className="py-12 text-center text-xs text-slate-400 animate-pulse">
             Chargement des commandes réelles de la base de données...
+          </div>
+        ) : loadError ? (
+          <div className="py-16 px-4 text-center space-y-2">
+            <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
+            <p className="text-xs font-extrabold text-rose-700">Impossible de charger les commandes</p>
+            <p className="text-[11px] text-slate-500 break-words">{loadError}</p>
           </div>
         ) : filteredOrders.length === 0 ? (
           <div className="py-16 text-center space-y-2">
