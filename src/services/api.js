@@ -22,6 +22,8 @@ export const BASE_BACKOFF_MS = 500
 export const MAX_BACKOFF_MS = 8000
 export const DEFAULT_STALE_TIME_MS = 15000
 export const MAX_CACHE_AGE_MS = 5 * 60 * 1000
+const MAX_CACHE_ENTRIES = 200
+const AUTH_RESPONSE_DOES_NOT_EXPIRE_SESSION = new Set(['/auth/login', '/auth/register', '/auth/refresh'])
 
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -76,6 +78,12 @@ function notifyCacheListeners(event) {
   })
 }
 
+function touchCacheEntry(key, entry) {
+  // Map conserve l'ordre d'insertion : replacer la clé en fin la marque comme récemment utilisée (LRU).
+  responseCache.delete(key)
+  responseCache.set(key, entry)
+}
+
 export function getCachedResponse(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}) {
   if (!isCacheableEndpoint(endpoint)) return undefined
   const key = buildCacheKey(endpoint)
@@ -85,17 +93,27 @@ export function getCachedResponse(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}
     // Keep the entry so its ETag can still be used for conditional revalidation.
     return undefined
   }
+  touchCacheEntry(key, entry)
   return entry.data
 }
 
-export function getCacheEntryMeta(endpoint) {
+export function getCacheEntryMeta(endpoint, { maxAgeMs = MAX_CACHE_AGE_MS } = {}) {
   if (!isCacheableEndpoint(endpoint)) return null
   const entry = responseCache.get(buildCacheKey(endpoint))
   if (!entry) return null
-  return { updatedAt: entry.updatedAt, ageMs: Date.now() - entry.updatedAt }
+  const ageMs = Date.now() - entry.updatedAt
+  return { updatedAt: entry.updatedAt, ageMs, expired: ageMs > maxAgeMs }
 }
 
 function storeCacheEntry(key, endpoint, data, etag) {
+  if (responseCache.has(key)) {
+    responseCache.delete(key)
+  }
+  while (responseCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = responseCache.keys().next().value
+    if (oldestKey === undefined) break
+    responseCache.delete(oldestKey)
+  }
   responseCache.set(key, { data, updatedAt: Date.now(), etag: etag ?? null })
   notifyCacheListeners({ type: 'updated', endpoint, data })
 }
@@ -125,11 +143,12 @@ export function clearApiCache() {
 }
 
 export function invalidateApiCache(prefixes = null) {
-  if (!prefixes || (Array.isArray(prefixes) && prefixes.length === 0)) {
+  if (prefixes === null || prefixes === undefined) {
     clearApiCache()
     return
   }
   const list = Array.isArray(prefixes) ? prefixes : [prefixes]
+  if (list.length === 0) return
   for (const key of Array.from(responseCache.keys())) {
     const sepIdx = key.indexOf('::')
     const endpoint = sepIdx >= 0 ? key.slice(sepIdx + 2) : key
@@ -313,7 +332,9 @@ async function request(endpoint, options = {}, explicitRetries) {
   }
 
   if (!(fetchRest.body instanceof FormData)) {
-    headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    if (method !== 'GET' && method !== 'HEAD') {
+      headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    }
     headers['Accept'] = headers['Accept'] || 'application/json'
   } else {
     headers['Accept'] = headers['Accept'] || 'application/json'
@@ -377,7 +398,9 @@ async function request(endpoint, options = {}, explicitRetries) {
       const response = await fetch(`${BASE_URL}${endpoint}`, config)
 
       // 401 Unauthorized : session expirée ou révoquée -> purge immédiate
-      if (response.status === 401) {
+      // (sauf échec de login/register/refresh qui ne doit pas purger une session existante)
+      const endpointPath = String(endpoint || '').split('?')[0]
+      if (response.status === 401 && !AUTH_RESPONSE_DOES_NOT_EXPIRE_SESSION.has(endpointPath)) {
         removeToken()
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('goreparr:unauthorized', { detail: { endpoint } }))
@@ -546,7 +569,8 @@ export const api = {
         ...(AUTH_MODE === 'cookie' ? { credentials: 'include' } : {})
       })
 
-      if (response.status === 401) {
+      const endpointPath = String(endpoint || '').split('?')[0]
+      if (response.status === 401 && !AUTH_RESPONSE_DOES_NOT_EXPIRE_SESSION.has(endpointPath)) {
         removeToken()
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('goreparr:unauthorized', { detail: { endpoint } }))

@@ -14,6 +14,9 @@ function loadServiceWorkerHarness() {
     }
     const entries = cacheStore.get(cacheName)
     return {
+      add: vi.fn(async (u) => {
+        entries.set(u, new Response(`cached:${u}`, { status: 200 }))
+      }),
       addAll: vi.fn(async (urls) => {
         for (const u of urls) {
           entries.set(u, new Response(`cached:${u}`, { status: 200 }))
@@ -97,6 +100,23 @@ describe('PWA Registration & Service Worker Cache Policy', () => {
     expect(registered).toBe(false)
     expect(addEventListenerMock).not.toHaveBeenCalled()
     expect(registerMock).not.toHaveBeenCalled()
+  })
+
+  it('enregistre immédiatement le Service Worker si la page est déjà chargée', () => {
+    const registerMock = vi.fn().mockResolvedValue({ scope: '/' })
+    const addEventListenerMock = vi.fn()
+    const registered = registerServiceWorker({
+      env: { PROD: true },
+      nav: { serviceWorker: { register: registerMock } },
+      win: {
+        document: { readyState: 'complete' },
+        addEventListener: addEventListenerMock
+      }
+    })
+
+    expect(registered).toBe(true)
+    expect(addEventListenerMock).not.toHaveBeenCalled()
+    expect(registerMock).toHaveBeenCalledWith('/sw.js', { updateViaCache: 'none' })
   })
 
   it('ne met jamais en cache les routes privées SPA ni les appels API ou requêtes authentifiées', async () => {

@@ -7,6 +7,7 @@ import {
   getCachedResponse,
   getCachedEtag,
   getCacheEntryMeta,
+  getToken,
   setToken,
   removeToken,
 } from '@/services/api'
@@ -246,6 +247,9 @@ function loadServiceWorkerHarness() {
     if (!cacheStore.has(cacheName)) cacheStore.set(cacheName, new Map())
     const entries = cacheStore.get(cacheName)
     return {
+      add: vi.fn(async (u) => {
+        entries.set(u, new Response(`cached:${u}`, { status: 200 }))
+      }),
       addAll: vi.fn(async (urls) => {
         for (const u of urls) {
           entries.set(u, new Response(`cached:${u}`, { status: 200 }))
@@ -515,6 +519,49 @@ describe('Service Worker sw.js — politique de cache ciblée', () => {
       })
       expect(respondWith, `route privée non bypassée: ${route}`).not.toHaveBeenCalled()
     }
+  })
+
+  it('un 401 sur /auth/login ne purge ni le token ni le cache existant, contrairement à un 401 sur /orders', async () => {
+    setToken('token-cache-test-user-a')
+    let ordersGetCount = 0
+    globalThis.fetch = vi.fn(async (url, init = {}) => {
+      const target = String(url)
+      if (target.endsWith('/orders') && (init.method || 'GET') === 'GET') {
+        ordersGetCount += 1
+        if (ordersGetCount === 1) {
+          return jsonResponse({ data: [{ id: 1 }] })
+        }
+        return jsonResponse({ message: 'Session expirée' }, { status: 401 })
+      }
+      if (target.endsWith('/auth/login')) {
+        return jsonResponse({ message: 'Identifiants invalides' }, { status: 401 })
+      }
+      return jsonResponse({ message: 'Session expirée' }, { status: 401 })
+    })
+
+    await api.get('/orders')
+    expect(getCachedResponse('/orders')).toBeDefined()
+
+    await expect(api.post('/auth/login', { login: 'a', password: 'bad' })).rejects.toMatchObject({ status: 401 })
+    expect(getToken()).toBe('token-cache-test-user-a')
+    expect(getCachedResponse('/orders')).toBeDefined()
+
+    await expect(api.get('/orders', { staleTimeMs: 0 })).rejects.toMatchObject({ status: 401 })
+    expect(getToken()).toBeNull()
+    expect(getCachedResponse('/orders')).toBeUndefined()
+  })
+
+  it('n’envoie pas Content-Type JSON sur les GET mais le conserve sur les mutations JSON', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({ success: true }))
+
+    await api.get('/orders')
+    const getInit = globalThis.fetch.mock.calls[0][1]
+    expect(getInit.headers['Content-Type']).toBeUndefined()
+    expect(getInit.headers['Accept']).toBe('application/json')
+
+    await api.post('/orders', { service_id: 1 })
+    const postInit = globalThis.fetch.mock.calls[1][1]
+    expect(postInit.headers['Content-Type']).toBe('application/json')
   })
 
   it('ne stocke pas la réponse en vol d’un utilisateur A sous le token de l’utilisateur B', async () => {
