@@ -26,6 +26,9 @@ const PRIVATE_ROUTE_PREFIXES = [
   '/moderation',
   '/service-client',
   '/finance',
+  '/direction-financiere',
+  '/grossiste',
+  '/tracking',
   '/dev',
   '/redaction',
   '/commande',
@@ -89,14 +92,28 @@ function purgeAllCaches() {
   )
 }
 
+function precacheStaticAssets() {
+  return caches.open(CACHE_NAME).then((cache) =>
+    Promise.allSettled(
+      STATIC_ASSETS.map((asset) =>
+        cache.add(asset).catch((err) => {
+          console.warn(`[SW Precache Warning] ${asset}`, err)
+        })
+      )
+    )
+  )
+}
+
+// Après une purge de sécurité, on restaure uniquement le pré-cache public statique
+// afin que le fallback hors-ligne (/index.html) reste fonctionnel.
+function purgeAndRestoreStaticPrecache() {
+  return purgeAllCaches().then(() => precacheStaticAssets())
+}
+
 // Install Event : pré-cache uniquement la liste explicite des assets publics statiques
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[SW Install Warning]', err)
-      })
-    }).then(() => self.skipWaiting())
+    precacheStaticAssets().then(() => self.skipWaiting())
   )
 })
 
@@ -121,7 +138,7 @@ self.addEventListener('message', (event) => {
   const msgType = event?.data?.type
   if (msgType === 'GOREPARR_PURGE_CACHE' || msgType === 'GOREPARR_LOGOUT') {
     event.waitUntil(
-      purgeAllCaches().then(() => {
+      purgeAndRestoreStaticPrecache().then(() => {
         if (event.ports && event.ports[0]) {
           event.ports[0].postMessage({ purged: true })
         }

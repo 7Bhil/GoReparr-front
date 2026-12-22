@@ -97,15 +97,6 @@ export async function purgeClientCaches() {
   } catch {
     // Ne jamais bloquer la déconnexion sur une erreur SW
   }
-
-  try {
-    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
-      const cacheNames = await caches.keys()
-      await Promise.all(cacheNames.map((name) => caches.delete(name)))
-    }
-  } catch {
-    // Ignorer
-  }
 }
 
 function extractUserFromPayload(data) {
