@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { 
   ShoppingBag, 
   UserCheck, 
@@ -20,31 +20,49 @@ import {
   Activity,
   UserPlus
 } from 'lucide-react'
-import { api } from '@/services/api'
+import { api, getCachedResponse } from '@/services/api'
 import TrafficLineChart from './TrafficLineChart'
 
+const extractList = (res) => {
+  if (!res) return []
+  return Array.isArray(res) ? res : (res.data?.data || res.data || [])
+}
+
 export default function AdminHome() {
-  const [stats, setStats] = useState(null)
-  const [orders, setOrders] = useState([])
-  const [pendingArtisans, setPendingArtisans] = useState([])
-  const [activities, setActivities] = useState([])
-  const [loading, setLoading] = useState(true)
+  const outletContext = useOutletContext() || {}
+  const cachedStats = outletContext.adminStats || getCachedResponse('/admin/stats') || null
+  const cachedOrders = getCachedResponse('/admin/orders')
+  const cachedArtisans = getCachedResponse('/admin/artisans/pending')
+  const cachedActivities = getCachedResponse('/admin/activities')
+
+  const [stats, setStats] = useState(cachedStats)
+  const [orders, setOrders] = useState(() => extractList(cachedOrders))
+  const [pendingArtisans, setPendingArtisans] = useState(() => extractList(cachedArtisans))
+  const [activities, setActivities] = useState(() => extractList(cachedActivities))
+  const [loading, setLoading] = useState(() => !cachedStats && !cachedOrders)
   const [trafficPeriod, setTrafficPeriod] = useState(7)
   const [trafficLoading, setTrafficLoading] = useState(false)
   const [customVisits, setCustomVisits] = useState(null)
   const [isUnauthenticated, setIsUnauthenticated] = useState(false)
 
   useEffect(() => {
+    if (outletContext.adminStats) {
+      setStats(outletContext.adminStats)
+      setLoading(false)
+    }
+  }, [outletContext.adminStats])
+
+  useEffect(() => {
     let isMounted = true
 
     Promise.all([
-      api.get('/admin/stats').catch(err => {
+      api.get('/admin/stats', { staleTimeMs: 15000 }).catch(err => {
         if (err.status === 401) setIsUnauthenticated(true)
         return null
       }),
-      api.get('/admin/orders').catch(() => null),
-      api.get('/admin/artisans/pending').catch(() => null),
-      api.get('/admin/activities').catch(() => null)
+      api.get('/admin/orders', { staleTimeMs: 15000 }).catch(() => null),
+      api.get('/admin/artisans/pending', { staleTimeMs: 15000 }).catch(() => null),
+      api.get('/admin/activities', { staleTimeMs: 15000 }).catch(() => null)
     ]).then(([statsData, ordersData, artisansData, activitiesData]) => {
       if (!isMounted) return
 
@@ -269,7 +287,7 @@ export default function AdminHome() {
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-            <span>Session administrateur non-authentifiée. Connectez-vous avec <strong>admin / admin123</strong> pour charger les données réelles de la base de données.</span>
+            <span>Session administrateur non-authentifiée. Connectez-vous avec un compte administrateur autorisé pour charger les données de la base.</span>
           </div>
           <Link to="/login">
             <button className="px-3 py-1.5 rounded-xl bg-amber-600 text-white font-extrabold text-[11px] hover:bg-amber-700 transition-colors">
@@ -330,6 +348,62 @@ export default function AdminHome() {
           )
         })}
       </div>
+
+      {/* Priority Attention Strip */}
+      {(() => {
+        const waitingOrdersCount = orders.filter((o) => o.status === 'en_attente').length
+        const unpaidOrdersCount = orders.filter(
+          (o) => (o.status === 'terminee' || o.status === 'termine') && !o.paid_at && !o.payment_ref
+        ).length
+        const pendingArtisansCount = pendingArtisans.length
+
+        const alerts = [
+          {
+            id: 'artisans',
+            count: pendingArtisansCount,
+            label: `${pendingArtisansCount} dossier(s) artisan à valider`,
+            to: '/go/artisans',
+            tone: 'bg-amber-50 border-amber-200 text-amber-900',
+          },
+          {
+            id: 'waiting-orders',
+            count: waitingOrdersCount,
+            label: `${waitingOrdersCount} commande(s) sans artisan assigné`,
+            to: '/go/orders',
+            tone: 'bg-blue-50 border-blue-200 text-blue-900',
+          },
+          {
+            id: 'unpaid-orders',
+            count: unpaidOrdersCount,
+            label: `${unpaidOrdersCount} paiement(s) en attente de règlement`,
+            to: '/go/transactions',
+            tone: 'bg-rose-50 border-rose-200 text-rose-900',
+          },
+        ].filter((a) => a.count > 0)
+
+        if (loading || alerts.length === 0) return null
+
+        return (
+          <div className="bg-white p-5 rounded-3xl border border-amber-200/80 shadow-xs space-y-3">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-800 font-heading">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              <span>Éléments nécessitant votre attention</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {alerts.map((item) => (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 text-xs font-bold transition-shadow hover:shadow-xs ${item.tone}`}
+                >
+                  <span>{item.label}</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
+                </Link>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Traffic Analytics Section */}
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">

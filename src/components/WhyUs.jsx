@@ -1,169 +1,214 @@
-import { 
-  ReceiptText, 
-  UserCheck2, 
-  Timer, 
-  Award, 
-  Smartphone, 
-  Headset, 
-  Users2, 
-  CheckCircle2, 
-  Sparkles, 
-  CalendarClock 
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ShieldCheck,
+  Wallet,
+  FileCheck2,
+  Headphones,
+  MapPin,
+  ArrowRight,
+  Clock,
 } from 'lucide-react'
+import BrandMotifPattern from './ui/BrandMotifPattern'
 
-/* ─── Static Stat Card (Clean corporate metric design) ─── */
-function StatCard({ value, label, icon: Icon }) {
-  return (
-    <div className="group flex flex-col items-center gap-3 p-6 sm:p-7 rounded-2xl bg-white/[0.04] border border-white/10 hover:bg-white/[0.08] hover:border-[#FD6D00]/40 transition-all duration-300">
-      <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-[#FD6D00] group-hover:scale-105 group-hover:bg-[#FD6D00] group-hover:text-white transition-all duration-300 shadow-sm">
-        <Icon className="w-6 h-6 stroke-[2]" />
-      </div>
-      <p className="text-4xl sm:text-5xl font-black text-white tracking-tight leading-none font-heading">
-        {value}
-      </p>
-      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center">
-        {label}
-      </p>
-    </div>
-  )
-}
+const METRICS = [
+  { value: '< 30 min', label: 'Délai moyen de dispatch au Grand Nokoué' },
+  { value: '150+', label: 'Prestations encadrées au tarif officiel FCFA' },
+  { value: '100 %', label: 'Identité CNI/ANIP et métier vérifiés' },
+  { value: '30 jours', label: 'Garantie satisfaction et SAV inclus' },
+]
 
-/* ─── Feature Card (Clean institutional style: subtle borders, crisp corporate icon badges) ─── */
-function FeatureCard({ icon: Icon, title, description }) {
-  return (
-    <div className="group relative flex flex-col gap-5 p-7 rounded-2xl border border-slate-200/90 bg-white hover:border-[#FD6D00]/40 hover:shadow-xl hover:shadow-[#FD6D00]/5 transition-all duration-300">
-      {/* Icon Badge: Professional warm orange container with bright orange icon */}
-      <div className="w-12 h-12 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-[#FD6D00] group-hover:bg-[#FD6D00] group-hover:text-white group-hover:border-[#FD6D00] transition-all duration-300 shadow-2xs">
-        <Icon className="w-6 h-6 stroke-[2]" />
-      </div>
+const GUARANTEES = [
+  {
+    icon: ShieldCheck,
+    title: 'Sélection stricte des artisans',
+    desc: 'Pièce ANIP/CNI vérifiée, contrôle des qualifications et suivi qualité après chaque intervention.',
+  },
+  {
+    icon: Wallet,
+    title: 'Aucun frais caché à domicile',
+    desc: 'Vous connaissez le tarif officiel en FCFA avant le déplacement du technicien.',
+  },
+  {
+    icon: FileCheck2,
+    title: 'Paiement vérifié et facture PDF',
+    desc: 'Chaque règlement Mobile Money est confirmé côté serveur et génère votre justificatif PDF.',
+  },
+  {
+    icon: Headphones,
+    title: 'Support béninois 7j/7',
+    desc: 'Une équipe locale joignable par téléphone et WhatsApp suit vos missions du début à la fin.',
+  },
+]
 
-      {/* Content */}
-      <div className="space-y-2">
-        <h3 className="text-base font-extrabold text-[#0E3864] leading-snug font-heading group-hover:text-slate-900 transition-colors">
-          {title}
-        </h3>
-        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-          {description}
-        </p>
-      </div>
+const BENIN_ZONES = [
+  {
+    city: 'Cotonou',
+    eta: '15–25 min',
+    districts: ['Haie Vive', 'Cadjèhoun', 'Akpakpa', 'Fidjrossè', 'Mènontin', 'Agla', 'Kouhounou', 'Gbégamey'],
+  },
+  {
+    city: 'Abomey-Calavi',
+    eta: '20–30 min',
+    districts: ['Godomey', 'Arconville', 'Zogbadjè', 'Tankpè', 'Cococodji', 'Togoudo'],
+  },
+  {
+    city: 'Porto-Novo',
+    eta: '20–30 min',
+    districts: ['Ouando', 'Djassin', 'Tokpota', 'Catchi', 'Agbokou'],
+  },
+  {
+    city: 'Sèmè-Kpodji',
+    eta: '25–35 min',
+    districts: ['Ekpè', 'PK10', 'Agblangandan', 'Djeffa'],
+  },
+  {
+    city: 'Ouidah',
+    eta: '30–40 min',
+    districts: ['Centre-ville', 'Pahou', 'Avlékété', 'Zoungbodji'],
+  },
+  {
+    city: 'Parakou',
+    eta: '20–30 min',
+    districts: ['Arafat', 'Albarika', 'Zongo', 'Banikanni', 'Titirou'],
+  },
+]
 
-      {/* Bottom accent indicator */}
-      <div className="absolute bottom-0 left-7 right-7 h-[2px] bg-[#FD6D00] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left rounded-full" />
-    </div>
-  )
-}
-
-/* ─── Main Component ─── */
 export default function WhyUs() {
-  const features = [
-    {
-      icon: ReceiptText,
-      title: 'Tarif officiel & transparent',
-      description: "Le barème est fixé et communiqué avant l'intervention. Aucun marchandage sur place, aucune mauvaise surprise sur votre facture.",
-    },
-    {
-      icon: UserCheck2,
-      title: 'Artisans certifiés et vérifiés',
-      description: "Identité vérifiée (CNI béninoise), qualifications professionnelles contrôlées et charte de qualité signée avant toute mise en relation.",
-    },
-    {
-      icon: Timer,
-      title: 'Prise en charge express',
-      description: "Mise en relation rapide avec les artisans géographiquement disponibles dans votre zone (Cotonou, Calavi et environs).",
-    },
-    {
-      icon: Award,
-      title: 'Garantie d\'intervention 30 jours',
-      description: "En cas d'anomalie post-dépannage, GoRéparr prend en charge la révision du travail ou le règlement du litige dans le cadre de notre garantie.",
-    },
-    {
-      icon: Smartphone,
-      title: 'Règlement Mobile Money sécurisé',
-      description: "Paiement via MTN MoMo, Moov Money ou Celtiis Cash. Les fonds sont sécurisés jusqu'à la finalisation constatée de la prestation.",
-    },
-    {
-      icon: Headset,
-      title: 'Assistance client dédiée au Bénin',
-      description: "Notre équipe locale de régulation et de support vous accompagne par appel ou WhatsApp pour suivre vos interventions.",
-    },
-  ]
-
-  // ⚠️ Chiffres indicatifs de la plateforme
-  const stats = [
-    { value: '—',    label: 'Artisans certifiés',         icon: Users2 },
-    { value: '—',    label: 'Interventions suivies',      icon: CheckCircle2 },
-    { value: '—',    label: 'Indice de satisfaction',     icon: Sparkles },
-    { value: '7j/7', label: 'Disponibilité du service',   icon: CalendarClock },
-  ]
+  const [selectedCityIdx, setSelectedCityIdx] = useState(0)
+  const currentZone = BENIN_ZONES[selectedCityIdx]
 
   return (
-    <section id="why-us" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#F9FAFB] font-sans">
-      <div className="max-w-7xl mx-auto space-y-20">
-
-        {/* ── Section Header ── */}
-        <div className="max-w-2xl">
-          <h2 className="text-4xl sm:text-5xl font-black text-[#0E3864] leading-tight tracking-tight font-heading">
-            Pourquoi choisir{' '}
-            <span className="text-[#FD6D00]">GoRéparr</span>&nbsp;?
-          </h2>
-          <p className="mt-4 text-lg text-slate-500 leading-relaxed">
-            La seule plateforme béninoise qui vous garantit un artisan certifié,
-            un prix fixe et une satisfaction totale — ou remboursé.
-          </p>
-        </div>
-
-        {/* ── Feature Grid ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {features.map((feat, i) => (
-            <FeatureCard key={i} {...feat} />
+    <section
+      id="why-us"
+      className="bg-[#EBF0F6] lg:min-h-[calc(100svh-74px)] flex flex-col justify-center py-16 sm:py-20 lg:py-24 border-b border-[#D6E0EB]"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+        {/* Swiss Hairline Architectural Metrics Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border-y border-[#CFDCE9] divide-y lg:divide-y-0 lg:divide-x divide-[#CFDCE9]">
+          {METRICS.map((m, idx) => (
+            <div
+              key={m.label}
+              className={`py-8 px-4 sm:px-6 ${idx % 2 === 1 ? 'border-l border-[#CFDCE9] lg:border-l' : ''}`}
+            >
+              <p className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#0E3864] tracking-[-0.03em] font-heading tabular-nums">
+                {m.value}
+              </p>
+              <p className="mt-2 text-xs sm:text-sm font-semibold text-[#3D526B] leading-snug max-w-[22ch]">
+                {m.label}
+              </p>
+            </div>
           ))}
         </div>
 
-        {/* ── Stats Banner ── */}
-        <div className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#051930] via-[#0E3864] to-[#051930] shadow-2xl shadow-[#0E3864]/40">
-          {/* Ambient glows */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[#FD6D00]/15 rounded-full blur-[120px] pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-400/8 rounded-full blur-[120px] pointer-events-none" />
-          {/* Dot grid texture */}
-          <div className="absolute inset-0 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:24px_24px] opacity-20 pointer-events-none" />
-
-          <div className="relative z-10 px-8 py-14 md:px-16 md:py-16">
-            {/* Header */}
-            <div className="text-center mb-12">
-              <h3 className="text-3xl sm:text-4xl font-black text-white font-heading tracking-tight">
-                La confiance,{' '}
-                <span className="text-[#FD6D00]">en chiffres</span>
-              </h3>
-              <p className="mt-3 text-slate-400 text-base max-w-md mx-auto">
-                Des résultats concrets qui témoignent de l'excellence de notre réseau d'artisans certifiés au Bénin.
+        {/* Asymmetric Split: Guarantees + Interactive Benin Coverage Explorer */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <div className="lg:col-span-5 space-y-6">
+            <div className="space-y-2.5">
+              <h2 className="text-3xl sm:text-4xl font-black text-[#0E3864] leading-[1.08] tracking-[-0.03em] font-heading">
+                Conçu pour inspirer confiance à chaque intervention.
+              </h2>
+              <p className="text-sm text-[#3D526B] leading-relaxed font-medium">
+                Un cadre professionnel clair qui sécurise les particuliers comme les entreprises au Bénin.
               </p>
             </div>
 
-            {/* Stats Grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {stats.map((s, i) => (
-                <StatCard key={i} {...s} />
-              ))}
+            <div className="divide-y divide-[#CFDCE9] border-t border-[#CFDCE9]">
+              {GUARANTEES.map((g) => {
+                const Icon = g.icon
+                return (
+                  <div key={g.title} className="py-4 flex items-start gap-3.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#0E3864] text-[#FD6D00] flex items-center justify-center shrink-0 mt-0.5">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm sm:text-[15px] font-extrabold text-[#0E3864] font-heading">
+                        {g.title}
+                      </h3>
+                      <p className="text-xs sm:text-[13px] text-[#3D526B] leading-relaxed font-medium mt-0.5">
+                        {g.desc}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
+          </div>
 
-            {/* CTAs */}
-            <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a
-                href="/services"
-                className="px-8 py-3.5 bg-[#FD6D00] hover:bg-[#E06000] text-white font-bold text-sm rounded-xl shadow-lg shadow-[#FD6D00]/30 transition-all hover:scale-105 font-heading"
-              >
-                Réserver un artisan
-              </a>
-              <a
-                href="/artisans"
-                className="px-8 py-3.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm rounded-xl transition-all"
-              >
-                Rejoindre le réseau Pro
-              </a>
+          <div className="lg:col-span-7 relative bg-white rounded-3xl border border-[#D6E0EB] p-6 sm:p-8 shadow-[0_16px_40px_-20px_rgba(14,56,100,0.16)] overflow-hidden">
+            <BrandMotifPattern variant="navy" opacity={0.02} size="440px" mask="edge-right" />
+
+            <div className="relative z-10 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xl sm:text-2xl font-black text-[#0E3864] font-heading">
+                    Zones couvertes au Bénin
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#4A5D75] font-medium mt-1">
+                    Sélectionnez une ville pour consulter les quartiers desservis.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF0F6] border border-[#D6E0EB] text-xs font-extrabold text-[#0E3864] self-start sm:self-auto tabular-nums">
+                  <Clock className="w-3.5 h-3.5 text-[#FD6D00]" />
+                  <span>{currentZone.eta}</span>
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Villes couvertes au Bénin">
+                {BENIN_ZONES.map((z, idx) => {
+                  const active = idx === selectedCityIdx
+                  return (
+                    <button
+                      key={z.city}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSelectedCityIdx(idx)}
+                      className={`px-4 py-2 rounded-full text-xs font-extrabold transition-colors font-heading ${
+                        active
+                          ? 'bg-[#0E3864] text-white'
+                          : 'bg-[#F3F6FA] text-[#0E3864] hover:bg-[#E2EAF2] border border-[#D6E0EB]'
+                      }`}
+                    >
+                      {z.city}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="p-5 rounded-2xl bg-[#F3F6FA] border border-[#DCE4EE] space-y-4">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#0E3864] font-heading">
+                  <MapPin className="w-4 h-4 text-[#FD6D00]" />
+                  <span>Quartiers actifs à {currentZone.city}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {currentZone.districts.map((district) => (
+                    <Link
+                      key={district}
+                      to={`/services?search=${encodeURIComponent(district)}`}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-[#D6E0EB] hover:border-[#FD6D00] hover:text-[#FD6D00] text-xs font-bold text-[#0E2239] transition-colors"
+                    >
+                      {district}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+                <p className="text-xs font-semibold text-[#5B6F86]">
+                  Votre quartier n&apos;apparaît pas ? Nos équipes couvrent aussi les zones limitrophes.
+                </p>
+                <Link
+                  to={`/services?search=${encodeURIComponent(currentZone.city)}`}
+                  className="group inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#FD6D00] hover:bg-[#DF5E00] text-white text-xs font-extrabold transition-colors shrink-0 font-heading"
+                >
+                  <span>Commander à {currentZone.city}</span>
+                  <ArrowRight className="w-4 h-4 gp-anim-arrow" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
-
       </div>
     </section>
   )

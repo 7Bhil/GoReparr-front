@@ -15,11 +15,13 @@ import {
   Activity, 
   User,
   CreditCard,
-  Scale
+  Scale,
+  Receipt
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { api, getToken } from '@/services/api'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
+import { api } from '@/services/api'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -27,9 +29,9 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function FinanceLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { unreadCount } = useDynamicNotifications()
-  const token = getToken()
+  const isAllowed = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_FINANCE)
   
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -37,17 +39,20 @@ export default function FinanceLayout() {
 
   useEffect(() => {
     let isMounted = true
-    const isAllowed = user?.role === 'finance' || user?.role === 'admin'
-    if (token && isAllowed) {
-      api.get('/admin/stats')
+    const controller = new AbortController()
+    if (isAllowed) {
+      api.get('/admin/stats', { signal: controller.signal })
         .then((res) => {
           if (!isMounted) return
           setStats(res?.data || res)
         })
         .catch(() => {})
     }
-    return () => { isMounted = false }
-  }, [token, user])
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isAllowed, user?.id])
 
   const handleLogout = async () => {
     try {
@@ -60,13 +65,10 @@ export default function FinanceLayout() {
   }
 
   useEffect(() => {
-    if (!loading) {
-      const isAllowed = user?.role === 'finance' || user?.role === 'admin'
-      if (!token || !user || !isAllowed) {
-        navigate('/login', { replace: true })
-      }
+    if (!loading && !isAllowed) {
+      navigate('/login', { replace: true })
     }
-  }, [token, user, loading, navigate])
+  }, [isAllowed, loading, navigate])
 
   if (loading) {
     return (
@@ -74,56 +76,61 @@ export default function FinanceLayout() {
     )
   }
 
-  const isAllowed = user?.role === 'finance' || user?.role === 'admin'
-  if (!token || !user || !isAllowed) {
+  if (!isAllowed) {
     return null
   }
 
   const pendingPayoutsCount = stats?.payouts?.pending_count ?? 0
 
   const navItems = [
-    { path: '/finance', label: 'Direction Financière (DAF)', icon: Scale },
+    { path: '/direction-financiere', label: 'Direction Financière (DAF)', icon: Scale },
     { 
-      path: '/finance/syscohada', 
+      path: '/direction-financiere/syscohada', 
       label: 'Comptabilité SYSCOHADA', 
       icon: BookOpen, 
-      badge: 'OHADA' 
+      badge: 'Auto' 
+    },
+    {
+      path: '/direction-financiere/transactions',
+      label: 'Flux & Transactions',
+      icon: Receipt,
+      badge: 'Audit'
     },
     { 
-      path: '/finance/fiscalite', 
+      path: '/direction-financiere/fiscalite', 
       label: 'Fiscalité Bénin (DGI & e-MECeF)', 
       icon: FileText, 
       badge: '18% TVA' 
     },
     { 
-      path: '/finance/tresorerie', 
+      path: '/direction-financiere/tresorerie', 
       label: 'Trésorerie & Banque', 
       icon: Landmark 
     },
     { 
-      path: '/finance/payouts', 
+      path: '/direction-financiere/payouts', 
       label: 'Virements Mobile Money', 
       icon: CreditCard,
       badge: pendingPayoutsCount > 0 ? `${pendingPayoutsCount}` : undefined,
       badgeColor: 'bg-amber-500 text-white'
     },
     { 
-      path: '/finance/notifications', 
+      path: '/direction-financiere/notifications', 
       label: 'Notifications', 
       icon: Bell, 
       badge: unreadCount > 0 ? `${unreadCount}` : undefined,
       badgeColor: 'bg-orange-500 text-white font-bold'
     },
     { 
-      path: '/finance/profile', 
+      path: '/direction-financiere/profile', 
       label: 'Mon Profil', 
       icon: User 
     },
   ]
 
   const isActive = (path) => {
-    if (path === '/finance') {
-      return location.pathname === '/finance'
+    if (path === '/direction-financiere') {
+      return location.pathname === '/direction-financiere'
     }
     return location.pathname.startsWith(path)
   }
@@ -147,7 +154,7 @@ export default function FinanceLayout() {
         <div>
           {/* Brand Header */}
           <div className="h-20 flex items-center justify-between px-6 border-b border-slate-700/60">
-            <Link to="/finance" className="flex items-center gap-3">
+            <Link to="/direction-financiere" className="flex items-center gap-3">
               <img src={logoImg} alt="GoRéparr Logo" className="h-10 w-auto object-contain" />
               <div>
                 <span className="text-base font-extrabold tracking-tight font-heading text-white">GoRéparr</span>

@@ -6,7 +6,7 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
     <!-- Primary SEO Meta Tags -->
     <title>GoRéparr Bénin | Dépannage et Artisans Qualifiés à Domicile</title>
@@ -79,7 +79,7 @@
           },
           "contactPoint": {
             "@type": "ContactPoint",
-            "telephone": "+229-97-00-00-00",
+            "telephone": "+229 01 43 45 17 50",
             "contactType": "customer service",
             "areaServed": "BJ",
             "availableLanguage": "French"
@@ -129,7 +129,7 @@
           "@id": "https://goreparr.com/#business",
           "name": "GoRéparr Bénin",
           "image": "https://goreparr.com/og-image.jpg",
-          "telephone": "+229-97-00-00-00",
+          "telephone": "+229 01 43 45 17 50",
           "priceRange": "2 000 - 50 000 FCFA",
           "currenciesAccepted": "XOF",
           "paymentAccepted": "Cash, Mobile Money (MTN, Moov, Celtiis)",
@@ -170,22 +170,27 @@
     <link href="https://api.fontshare.com/v2/css?f[]=satoshi@1,900,700,500,300,400&display=swap" rel="stylesheet">
 
     <!-- Preload Hero Section Image for Instant Rendering -->
-    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=600&q=60" fetchpriority="high" />
-
-    <!-- Kkiapay Mobile Money & Card Payment Widget -->
-    <script src="https://cdn.kkiapay.me/k.js"></script>
+    <link rel="preload" as="image" href="/images/services/batiment.webp" fetchpriority="high" />
   </head>
-  <body className="bg-slate-50 text-slate-800 antialiased selection:bg-amber-500 selection:text-white">
+  <body class="bg-[#0E3864] text-[#0E2239] antialiased">
     <div id="root">
-      <!-- Instant 0ms HTML Splash Screen (Displayed before JS bundles execute) -->
-      <div id="initial-splash-screen" style="position:fixed;inset:0;z-index:999999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;font-family:'Satoshi','Montserrat',system-ui,sans-serif;">
-        <img src="/LOGO8.png" alt="GoRéparr" style="width:80px;height:80px;object-fit:contain;margin-bottom:1.25rem;" />
-        <h1 style="margin:0;font-size:1.875rem;font-weight:900;font-style:italic;letter-spacing:-0.025em;display:flex;">
-          <span class="gl" style="color:#FD6D00;animation-delay:0s">G</span><span class="gl" style="color:#FD6D00;animation-delay:.09s">o</span><span class="gl" style="color:#fff;animation-delay:.18s">R</span><span class="gl" style="color:#fff;animation-delay:.27s">é</span><span class="gl" style="color:#fff;animation-delay:.36s">p</span><span class="gl" style="color:#fff;animation-delay:.45s">a</span><span class="gl" style="color:#fff;animation-delay:.54s">r</span><span class="gl" style="color:#fff;animation-delay:.63s">r</span>
-        </h1>
+      <!-- Instant 0ms HTML Splash Screen (GoRéparr Navy + Brand Motif) -->
+      <div id="initial-splash-screen" style="position:fixed;inset:0;z-index:999999;background:#0E3864;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;font-family:'Satoshi','Montserrat',system-ui,sans-serif;overflow:hidden;">
+        <div aria-hidden="true" style="position:absolute;inset:0;background-image:url('/motifs/motif-white.webp');background-repeat:repeat;background-size:480px;background-position:center;opacity:0.03;pointer-events:none;"></div>
+        <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;">
+          <img src="/LOGO8.png" alt="GoRéparr" style="width:76px;height:76px;object-fit:contain;margin-bottom:1.1rem;" />
+          <h1 style="margin:0;font-size:2rem;font-weight:900;letter-spacing:-0.03em;display:flex;">
+            <span class="gl" style="color:#FD6D00;animation-delay:0s">G</span><span class="gl" style="color:#FD6D00;animation-delay:.07s">o</span><span class="gl" style="color:#fff;animation-delay:.14s">R</span><span class="gl" style="color:#fff;animation-delay:.21s">é</span><span class="gl" style="color:#fff;animation-delay:.28s">p</span><span class="gl" style="color:#fff;animation-delay:.35s">a</span><span class="gl" style="color:#fff;animation-delay:.42s">r</span><span class="gl" style="color:#fff;animation-delay:.49s">r</span>
+          </h1>
+          <div style="margin-top:1.15rem;width:112px;height:3px;border-radius:999px;background:rgba(255,255,255,0.16);overflow:hidden;">
+            <div class="gp-splash-bar" style="height:100%;width:100%;background:#FD6D00;transform-origin:left;"></div>
+          </div>
+        </div>
         <style>
-          #initial-splash-screen .gl { opacity:0; animation: gl-in .35s ease-out forwards; }
-          @keyframes gl-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+          #initial-splash-screen .gl { opacity:0; animation: gl-in .32s cubic-bezier(0.16,1,0.3,1) forwards; }
+          #initial-splash-screen .gp-splash-bar { animation: gp-bar .9s cubic-bezier(0.16,1,0.3,1) forwards; }
+          @keyframes gl-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+          @keyframes gp-bar { from { transform:scaleX(0.08); } to { transform:scaleX(1); } }
         </style>
       </div>
     </div>

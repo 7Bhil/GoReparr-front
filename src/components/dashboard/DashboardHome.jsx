@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { api } from '@/services/api'
+import { api, getCachedResponse } from '@/services/api'
 import PushNotificationCard from '@/components/artisan/PushNotificationCard'
 import { 
   Wrench, 
@@ -26,15 +26,22 @@ export default function DashboardHome() {
   const { user } = useAuth()
   const userName = user?.name || 'Client GoRéparr'
 
-  const [orders, setOrders] = useState([])
-  const [artisans, setArtisans] = useState([])
-  const [loading, setLoading] = useState(true)
+  const cachedOrdersRes = getCachedResponse('/orders')
+  const cachedArtisansRes = getCachedResponse('/orders/available-artisans')
+
+  const [orders, setOrders] = useState(() =>
+    cachedOrdersRes ? (Array.isArray(cachedOrdersRes) ? cachedOrdersRes : (cachedOrdersRes?.orders || cachedOrdersRes?.data || [])) : []
+  )
+  const [artisans, setArtisans] = useState(() =>
+    cachedArtisansRes ? (Array.isArray(cachedArtisansRes) ? cachedArtisansRes : (cachedArtisansRes?.data || cachedArtisansRes?.artisans || [])) : []
+  )
+  const [loading, setLoading] = useState(() => !cachedOrdersRes && !cachedArtisansRes)
 
   useEffect(() => {
     let isMounted = true
     Promise.all([
-      api.get('/orders').catch(() => ({ data: [] })),
-      api.get('/orders/available-artisans').catch(() => ({ data: [] }))
+      api.get('/orders', { staleTimeMs: 15000 }).catch(() => ({ data: [] })),
+      api.get('/orders/available-artisans', { staleTimeMs: 30000 }).catch(() => ({ data: [] }))
     ]).then(([ordersData, artisansData]) => {
       if (!isMounted) return
       const orderList = Array.isArray(ordersData) ? ordersData : (ordersData?.orders || ordersData?.data || [])

@@ -17,8 +17,9 @@ import {
   User,
   HelpCircle
 } from 'lucide-react'
-import { api, getToken } from '@/services/api'
+import { api } from '@/services/api'
 import { useAuth } from '@/context/AuthContext'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
 import logoImg from '@/assets/LOGO8.png'
 import { useDynamicNotifications } from '@/hooks/useDynamicNotifications'
 import AppLoader from '@/components/ui/AppLoader'
@@ -26,17 +27,20 @@ import AppLoader from '@/components/ui/AppLoader'
 export default function ArtisanLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, isAuthenticated, logout } = useAuth()
   const { notifications, unreadCount } = useDynamicNotifications()
-  const token = getToken()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [isOnline, setIsOnline] = useState(true)
   const [artisan, setArtisan] = useState(null)
 
+  const isArtisanAuthorized = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_ARTISAN)
+
   useEffect(() => {
+    if (!isAuthenticated) return
     let isMounted = true
-    api.get('/artisan/profile')
+    const controller = new AbortController()
+    api.get('/artisan/profile', { signal: controller.signal })
       .then((res) => {
         if (!isMounted) return
         const artData = res?.artisan || res?.data || res
@@ -46,10 +50,14 @@ export default function ArtisanLayout() {
         }
       })
       .catch((err) => {
+        if (err?.isAborted) return
         console.warn('[ArtisanLayout] Profile notice:', err.message)
       })
-    return () => { isMounted = false }
-  }, [])
+    return () => {
+      isMounted = false
+      controller.abort()
+    }
+  }, [isAuthenticated, user?.id])
 
   const handleLogout = async () => {
     try {
@@ -62,39 +70,43 @@ export default function ArtisanLayout() {
   }
 
   useEffect(() => {
-    if (!loading) {
-      if (!token || !user) {
-        navigate('/', { replace: true })
-      } else {
-        api.get('/artisan/status')
-          .then((res) => {
-            const statusObj = res.status || res
-            if (res.artisan) {
-              setArtisan(res.artisan)
-              setIsOnline(Boolean(res.artisan.is_available))
-            }
-            if (user.role !== 'artisan' && user.role !== 'admin' && statusObj?.verification_status !== 'approved') {
-              navigate('/dashboard', { replace: true })
-            }
-          })
-          .catch(() => {
-            if (user.role !== 'artisan' && user.role !== 'admin') {
-              navigate('/dashboard', { replace: true })
-            }
-          })
-      }
+    if (loading) return
+    if (!isAuthenticated || !user) {
+      navigate('/login', { replace: true })
+      return
     }
-  }, [token, user, loading, navigate])
 
-  const isArtisanAuthorized = user?.role === 'artisan' || user?.role === 'admin'
+    const controller = new AbortController()
+    api.get('/artisan/status', { signal: controller.signal })
+      .then((res) => {
+        const statusObj = res.status || res
+        if (res.artisan) {
+          setArtisan(res.artisan)
+          setIsOnline(Boolean(res.artisan.is_available))
+        }
+        if (!isArtisanAuthorized && statusObj?.verification_status !== 'approved') {
+          navigate('/dashboard', { replace: true })
+        }
+      })
+      .catch((err) => {
+        if (err?.isAborted) return
+        if (!isArtisanAuthorized) {
+          navigate('/dashboard', { replace: true })
+        }
+      })
 
-  if (loading || (!isArtisanAuthorized && !artisan)) {
+    return () => controller.abort()
+  }, [isAuthenticated, isArtisanAuthorized, user, loading, navigate])
+
+  const hasApprovedArtisanProfile = artisan?.verification_status === 'approved'
+
+  if (loading || (!isArtisanAuthorized && !hasApprovedArtisanProfile)) {
     return (
       <AppLoader message="Vérification de l'espace artisan..." />
     )
   }
 
-  if (!token || !user || !isArtisanAuthorized) {
+  if (!isAuthenticated || (!isArtisanAuthorized && !hasApprovedArtisanProfile)) {
     return null
   }
 

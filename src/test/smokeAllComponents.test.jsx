@@ -30,6 +30,12 @@ vi.mock('@/services/api', () => ({
   getToken: () => 'fake-token-pro',
   setToken: vi.fn(),
   removeToken: vi.fn(),
+  getCachedResponse: vi.fn(() => undefined),
+  setCachedResponse: vi.fn(),
+  subscribeApiCache: vi.fn(() => () => {}),
+  clearApiCache: vi.fn(),
+  invalidateApiCache: vi.fn(),
+  DEFAULT_STALE_TIME_MS: 15000,
 }))
 
 // Tous les composants de pages et d'espaces
@@ -45,6 +51,7 @@ import DashboardLayout from '@/components/dashboard/DashboardLayout'
 import DashboardHome from '@/components/dashboard/DashboardHome'
 import DashboardOrders from '@/components/dashboard/DashboardOrders'
 import DashboardOrder from '@/components/dashboard/DashboardOrder'
+import DashboardInvoices from '@/components/dashboard/DashboardInvoices'
 import DashboardProfile from '@/components/dashboard/DashboardProfile'
 import DashboardBecomeArtisan from '@/components/dashboard/DashboardBecomeArtisan'
 import ArtisanDirectory from '@/components/dashboard/ArtisanDirectory'
@@ -65,6 +72,7 @@ import AdminArtisans from '@/components/admin/AdminArtisans'
 import AdminUsers from '@/components/admin/AdminUsers'
 import AdminServices from '@/components/admin/AdminServices'
 import AdminPayments from '@/components/admin/AdminPayments'
+import AdminTransactions from '@/components/admin/AdminTransactions'
 import AdminSettings from '@/components/admin/AdminSettings'
 import AdminProfile from '@/components/admin/AdminProfile'
 
@@ -95,6 +103,7 @@ describe('Global Component Smoke Test - No TDZ or Render Crashes', () => {
     { name: 'DashboardHome', Comp: DashboardHome },
     { name: 'DashboardOrders', Comp: DashboardOrders },
     { name: 'DashboardOrder', Comp: DashboardOrder },
+    { name: 'DashboardInvoices', Comp: DashboardInvoices },
     { name: 'DashboardProfile', Comp: DashboardProfile },
     { name: 'DashboardBecomeArtisan', Comp: DashboardBecomeArtisan },
     { name: 'ArtisanDirectory', Comp: ArtisanDirectory },
@@ -111,6 +120,7 @@ describe('Global Component Smoke Test - No TDZ or Render Crashes', () => {
     { name: 'AdminUsers', Comp: AdminUsers },
     { name: 'AdminServices', Comp: AdminServices },
     { name: 'AdminPayments', Comp: AdminPayments },
+    { name: 'AdminTransactions', Comp: AdminTransactions },
     { name: 'AdminSettings', Comp: AdminSettings },
     { name: 'AdminProfile', Comp: AdminProfile },
     { name: 'ModerationHome', Comp: ModerationHome },

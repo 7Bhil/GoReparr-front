@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { 
   Wrench, 
   LayoutDashboard, 
@@ -26,8 +26,13 @@ import {
   X
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
+import { CAPABILITIES, hasCapability } from '@/auth/permissions'
+import AppLoader from '@/components/ui/AppLoader'
 
 export default function AdminDashboard() {
+  const { user, loading: authLoading, isAuthenticated } = useAuth()
+  const isAllowed = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_ADMIN)
   const [activeMenu, setActiveMenu] = useState('dashboard')
   const [stats, setStats] = useState(null)
   const [payouts, setPayouts] = useState([])
@@ -46,16 +51,18 @@ export default function AdminDashboard() {
   ]
 
   useEffect(() => {
+    if (!isAllowed) return
     fetchDashboardStats()
-  }, [])
+  }, [isAllowed])
 
   useEffect(() => {
+    if (!isAllowed) return
     if (activeMenu === 'payments') {
       fetchPayouts()
     } else if (activeMenu === 'transactions') {
       fetchTransactions()
     }
-  }, [activeMenu])
+  }, [activeMenu, isAllowed])
 
   const fetchDashboardStats = async () => {
     try {
@@ -128,6 +135,14 @@ export default function AdminDashboard() {
     } finally {
       setActionLoading(null)
     }
+  }
+
+  if (authLoading) {
+    return <AppLoader message="Vérification de la session administrateur..." />
+  }
+
+  if (!isAllowed) {
+    return <Navigate to="/login" replace />
   }
 
   return (
@@ -225,7 +240,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-                  <span className="text-xs font-semibold text-slate-500">Commissions Net (15% GoRéparr)</span>
+                  <span className="text-xs font-semibold text-slate-500">Commissions Nettes GoRéparr</span>
                   <p className="text-2xl font-extrabold text-orange-600 mt-2">
                     {stats ? `${stats.financials.net_commission_goreparr.toLocaleString()} FCFA` : '...'}
                   </p>

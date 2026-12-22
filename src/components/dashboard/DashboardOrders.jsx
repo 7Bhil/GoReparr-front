@@ -23,11 +23,25 @@ import {
   Lock,
   AlertCircle,
   Info,
-  ExternalLink
+  ExternalLink,
+  Navigation,
+  Camera
 } from 'lucide-react'
 import { api } from '@/services/api'
-import { sendSasPayUSSDPush } from '@/services/saspay'
+import {
+  evaluateSasPayVerification,
+  isValidSasPayCheckoutUrl,
+  sendSasPayUSSDPush,
+  verifySasPayTransaction,
+} from '@/services/saspay'
+import { downloadInvoicePdf } from '@/services/invoices'
 import { useAuth } from '@/context/AuthContext'
+import { FEATURE_FLAGS } from '@/config/features'
+import { subscribeOrderRealtime } from '@/services/realtime'
+import { normalizeOrderStatus } from '@/utils/orderLifecycle'
+import OrderQrPass from '@/components/ui/OrderQrPass'
+import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
+import OrderChatPanel from '@/components/shared/OrderChatPanel'
 
 export default function DashboardOrders() {
   const { user } = useAuth()
@@ -37,6 +51,9 @@ export default function DashboardOrders() {
   const [downloadToast, setDownloadToast] = useState(null)
   const [apiOrders, setApiOrders] = useState([])
   const [loading, setLoading] = useState(true)
+  const [quoteOrder, setQuoteOrder] = useState(null)
+  const [chatOrder, setChatOrder] = useState(null)
+  const [closingOrderId, setClosingOrderId] = useState(null)
 
   // Review Modal state
   const [reviewOrder, setReviewOrder] = useState(null)
@@ -55,6 +72,7 @@ export default function DashboardOrders() {
   const [saspayCountdown, setSaspayCountdown] = useState(30)
   const [saspayApiError, setSaspayApiError] = useState('')
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
+  const [showWaitEscape, setShowWaitEscape] = useState(false)
 
   useEffect(() => {
     if (user?.phone || user?.telephone) {
@@ -72,14 +90,27 @@ export default function DashboardOrders() {
     return () => clearInterval(timer)
   }, [saspayStatusStep, saspayCountdown])
 
-  const fetchOrders = async () => {
-    setLoading(true)
+  useEffect(() => {
+    if (!paymentOrder || (saspayStatusStep !== 'waiting_pin' && !isProcessingPayment)) {
+      setShowWaitEscape(false)
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setShowWaitEscape(true)
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [paymentOrder, saspayStatusStep, isProcessingPayment])
+
+  const fetchOrders = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     try {
       const data = await api.get('/orders')
       const rawList = Array.isArray(data) ? data : (data?.orders || data?.data || [])
       if (rawList) {
         const formatted = rawList.map(o => {
           const rawStatus = o.status || 'en_attente'
+          const lifecycleStatus = normalizeOrderStatus(rawStatus)
+          const isClosed = lifecycleStatus === 'cloturee' || Boolean(o.client_confirmed_at)
           const isPaid = !!(o.paid_at || o.payment_ref)
           const numPrice = Number(o.financials?.price || o.price || 0)
 
@@ -93,8 +124,46 @@ export default function DashboardOrders() {
             date: o.scheduled_date || (o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR') : 'Récent'),
             timeSlot: o.time_slot || 'Immédiat',
             rawStatus: rawStatus,
-            status: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'termine' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'annule' : (rawStatus === 'en_cours') ? 'en_cours' : 'en_attente',
-            statusLabel: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : (rawStatus === 'en_route') ? 'En route' : (rawStatus === 'annulee' || rawStatus === 'annule') ? 'Annulée' : 'En attente d\'artisan',
+            lifecycleStatus,
+            isClosed,
+            status:
+              (lifecycleStatus === 'terminee' || lifecycleStatus === 'cloturee')
+                ? 'termine'
+                : (lifecycleStatus === 'annulee')
+                ? 'annule'
+                : (lifecycleStatus === 'en_cours' || lifecycleStatus === 'sur_place')
+                ? 'en_cours'
+                : (lifecycleStatus === 'assigne' || lifecycleStatus === 'acceptee' || lifecycleStatus === 'en_route')
+                ? 'acceptee'
+                : 'en_attente',
+            statusLabel:
+              isClosed
+                ? 'Clôturée & Validée'
+                : lifecycleStatus === 'terminee'
+                ? 'Terminée'
+                : lifecycleStatus === 'sur_place'
+                ? 'Sur place'
+                : lifecycleStatus === 'en_cours'
+                ? 'En cours'
+                : lifecycleStatus === 'en_route'
+                ? 'En route'
+                : (lifecycleStatus === 'assigne' || lifecycleStatus === 'acceptee')
+                ? 'Artisan assigné'
+                : lifecycleStatus === 'annulee'
+                ? 'Annulée'
+                : 'En attente',
+            statusHint:
+              isClosed
+                ? 'Prestation validée par vos soins.'
+                : lifecycleStatus === 'terminee'
+                ? 'Intervention terminée. Vous pouvez évaluer ou clôturer.'
+                : (lifecycleStatus === 'en_cours' || lifecycleStatus === 'sur_place')
+                ? "L'artisan réalise votre prestation."
+                : (lifecycleStatus === 'assigne' || lifecycleStatus === 'acceptee' || lifecycleStatus === 'en_route')
+                ? 'Artisan confirmé et en route vers vous.'
+                : lifecycleStatus === 'annulee'
+                ? 'Demande annulée.'
+                : 'Recherche d’un artisan disponible près de chez vous.',
             numericPrice: numPrice,
             price: numPrice > 0 ? `${numPrice.toLocaleString('fr-FR')} FCFA` : 'Sur devis',
             isPaid: isPaid,
@@ -112,7 +181,7 @@ export default function DashboardOrders() {
             timeline: [
               { title: 'Commande enregistrée', date: o.created_at ? new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Récemment', done: true },
               { title: o.artisan ? `Artisan assigné (${o.artisan.workshop_name || o.artisan.user?.name || 'Artisan'})` : 'En attente d\'un artisan', date: o.artisan ? 'Assigné' : 'En recherche', done: !!o.artisan },
-              { title: 'Intervention', date: (rawStatus === 'terminee' || rawStatus === 'termine') ? 'Terminée' : (rawStatus === 'en_cours') ? 'En cours' : 'À venir', done: rawStatus === 'terminee' || rawStatus === 'termine' },
+              { title: 'Intervention', date: (lifecycleStatus === 'terminee' || lifecycleStatus === 'cloturee') ? 'Terminée' : (lifecycleStatus === 'en_cours' || lifecycleStatus === 'sur_place') ? 'En cours' : 'À venir', done: lifecycleStatus === 'terminee' || lifecycleStatus === 'cloturee' },
               { title: 'Paiement', date: isPaid ? 'Réglé' : 'À régler', done: isPaid }
             ]
           }
@@ -120,15 +189,31 @@ export default function DashboardOrders() {
         setApiOrders(formatted)
       }
     } catch (err) {
-      console.warn('[DashboardOrders] Remote orders notice:', err.message)
+      if (!silent) console.warn('[DashboardOrders] Remote orders notice:', err.message)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
   useEffect(() => {
     fetchOrders()
   }, [])
+
+  // Temps réel / fallback polling sur les commandes actives (#67 / Review #7)
+  const activeRealtimeOrderId = apiOrders.find(
+    (o) => o.status !== 'annule' && !o.isClosed
+  )?.rawId
+
+  useEffect(() => {
+    if (!activeRealtimeOrderId) return undefined
+    const unsubscribe = subscribeOrderRealtime(activeRealtimeOrderId, {
+      fallbackIntervalMs: 8000,
+      onStatusUpdated: () => fetchOrders({ silent: true }),
+      onLocationUpdated: () => fetchOrders({ silent: true }),
+      onPollFallback: () => fetchOrders({ silent: true }),
+    })
+    return () => unsubscribe()
+  }, [activeRealtimeOrderId])
 
   const handleOpenPayment = (order) => {
     setPaymentOrder(order)
@@ -157,8 +242,8 @@ export default function DashboardOrders() {
       })
 
       if (res.success) {
-        setSaspayTxRef(res.transactionId || res.slug || '')
-        setSaspayCheckoutUrl(res.checkoutUrl || '')
+        setSaspayTxRef(res.slug || res.transactionId || '')
+        setSaspayCheckoutUrl(isValidSasPayCheckoutUrl(res.checkoutUrl) ? res.checkoutUrl : '')
         setSaspayStatusStep('waiting_pin')
         setSaspayCountdown(45)
       } else {
@@ -171,15 +256,67 @@ export default function DashboardOrders() {
   }
 
   const confirmOrderPayment = async () => {
+    if (!saspayTxRef) {
+      setSaspayApiError('Référence de transaction introuvable. Impossible de vérifier le paiement côté serveur.')
+      return
+    }
+
     setIsProcessingPayment(true)
-    setSaspayStatusStep('verified')
-    setTimeout(async () => {
-      setPaymentOrder(null)
+    setSaspayApiError('')
+    try {
+      const verifyRes = await verifySasPayTransaction(saspayTxRef)
+      const verification = evaluateSasPayVerification(verifyRes, {
+        expectedOrderRef: paymentOrder?.id,
+        expectedAmount: paymentOrder?.numericPrice,
+        expectedTransactionRef: saspayTxRef,
+      })
+
+      if (!verification.confirmed) {
+        if (verification.reason === 'mismatch') {
+          setSaspayApiError('Le montant ou la référence retournée par SasPay ne correspond pas à cette commande.')
+          return
+        }
+        const isPending = verification.isPending
+        setSaspayApiError(
+          isPending
+            ? 'Votre paiement est toujours en cours de validation. Saisissez votre code PIN sur votre téléphone si ce n’est pas encore fait, puis appuyez sur « Vérifier mon paiement ».'
+            : (verifyRes?.message || 'Votre paiement n’est pas encore confirmé. Si vous venez de valider sur votre téléphone, patientez quelques secondes ou continuez sans attendre : vous recevrez une notification dès confirmation.')
+        )
+        return
+      }
+
+      setSaspayStatusStep('verified')
+      setTimeout(async () => {
+        setPaymentOrder(null)
+        setDownloadToast(`Paiement de ${paymentOrder?.price} confirmé ! Votre facture est prête.`)
+        await fetchOrders()
+        setTimeout(() => setDownloadToast(null), 4000)
+      }, 1500)
+    } catch {
+      setSaspayApiError('La vérification prend un peu plus de temps que prévu. Votre paiement reste en cours de traitement et vous recevrez une notification dès confirmation.')
+    } finally {
       setIsProcessingPayment(false)
-      setDownloadToast(`Paiement de ${paymentOrder?.price} confirmé avec succès !`)
+    }
+  }
+
+  const handleCloseOrder = async (order) => {
+    if (!order?.rawId || closingOrderId) return
+    setClosingOrderId(order.rawId)
+    try {
+      if (FEATURE_FLAGS.V2_LIFECYCLE_6_STATES) {
+        await api.patch(`/orders/${order.rawId}/status`, { status: 'cloturee' })
+      } else {
+        await api.post(`/orders/${order.rawId}/confirm-completion`, {})
+      }
+      setDownloadToast(`Prestation #${order.id} clôturée et validée avec succès.`)
       await fetchOrders()
       setTimeout(() => setDownloadToast(null), 4000)
-    }, 1500)
+    } catch (err) {
+      setDownloadToast(err?.message || 'Impossible de clôturer la prestation pour le moment.')
+      setTimeout(() => setDownloadToast(null), 5000)
+    } finally {
+      setClosingOrderId(null)
+    }
   }
 
   const handleReviewSubmit = async (e) => {
@@ -207,18 +344,38 @@ export default function DashboardOrders() {
     }
   }
 
-  const triggerDownloadInvoice = (orderId) => {
-    setDownloadToast(`Facture ${orderId}.pdf téléchargée avec succès !`)
-    setTimeout(() => setDownloadToast(null), 4000)
+  const triggerDownloadInvoice = async (order) => {
+    try {
+      const { filename } = await downloadInvoicePdf(order, user)
+      setDownloadToast(`Facture ${filename} téléchargée avec succès !`)
+    } catch (err) {
+      setDownloadToast(err?.message || 'Impossible de télécharger la facture PDF.')
+    } finally {
+      setTimeout(() => setDownloadToast(null), 4000)
+    }
   }
 
   const getStatusPill = (status, label, isPaid) => {
     switch (status) {
+      case 'acceptee':
+        return (
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              {label}
+            </span>
+            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
+              isPaid ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+            }`}>
+              {isPaid ? 'Payé' : 'À régler'}
+            </span>
+          </div>
+        )
       case 'en_cours':
         return (
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+              <Wrench className="w-3.5 h-3.5 text-amber-700 animate-spin" style={{ animationDuration: '4s' }} />
               {label}
             </span>
             {isPaid ? (
@@ -227,7 +384,7 @@ export default function DashboardOrders() {
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
-                Non payé
+                À régler
               </span>
             )}
           </div>
@@ -253,7 +410,7 @@ export default function DashboardOrders() {
       case 'en_attente':
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-            <Clock className="w-3.5 h-3.5 text-blue-500" />
+            <Clock className="w-3.5 h-3.5 text-blue-500 animate-pulse" />
             {label}
           </span>
         )
@@ -272,7 +429,7 @@ export default function DashboardOrders() {
   const filteredOrders = apiOrders.filter(order => {
     const matchesTab = 
       activeTab === 'toutes' ? true :
-      activeTab === 'en_cours' ? (order.status === 'en_cours') :
+      activeTab === 'en_cours' ? (order.status === 'en_cours' || order.status === 'acceptee') :
       activeTab === 'en_attente' ? (order.status === 'en_attente') :
       activeTab === 'terminees' ? (order.status === 'termine') :
       activeTab === 'annulees' ? (order.status === 'annule') : true
@@ -323,7 +480,7 @@ export default function DashboardOrders() {
           {[
             { id: 'toutes', label: 'Toutes', count: apiOrders.length },
             { id: 'en_attente', label: 'En attente', count: apiOrders.filter(o => o.status === 'en_attente').length },
-            { id: 'en_cours', label: 'En cours', count: apiOrders.filter(o => o.status === 'en_cours').length },
+            { id: 'en_cours', label: 'Acceptées / En cours', count: apiOrders.filter(o => o.status === 'en_cours' || o.status === 'acceptee').length },
             { id: 'terminees', label: 'Terminées', count: apiOrders.filter(o => o.status === 'termine').length },
             { id: 'annulees', label: 'Annulées', count: apiOrders.filter(o => o.status === 'annule').length },
           ].map(tab => (
@@ -397,7 +554,7 @@ export default function DashboardOrders() {
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-slate-900 mt-0.5">{order.service}</h3>
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-1">{order.description}</p>
+                    <p className="text-xs text-slate-500 mt-1 line-clamp-1">{order.statusHint || order.description}</p>
                   </div>
                 </div>
 
@@ -440,7 +597,39 @@ export default function DashboardOrders() {
               </div>
 
               {/* Actions & Rating Button */}
-              <div className="pt-1 flex items-center justify-end gap-2">
+              <div className="pt-1 flex flex-wrap items-center justify-end gap-2">
+                  {order.status !== 'annule' && (
+                    <Link
+                      to={`/tracking/${order.rawId}`}
+                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center gap-1.5"
+                    >
+                      <Navigation className="w-3.5 h-3.5 text-orange-500" />
+                      <span>Suivi live</span>
+                    </Link>
+                  )}
+
+                  {FEATURE_FLAGS.V2_ORDER_CHAT && order.status !== 'annule' && (
+                    <button
+                      type="button"
+                      onClick={() => setChatOrder(order)}
+                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center gap-1.5"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-orange-500" />
+                      <span>Chat</span>
+                    </button>
+                  )}
+
+                  {FEATURE_FLAGS.V2_ORDER_QUOTES && order.status !== 'annule' && (
+                    <button
+                      type="button"
+                      onClick={() => setQuoteOrder(order)}
+                      className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors flex items-center gap-1.5"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-[#0E3864]" />
+                      <span>Devis & Photos</span>
+                    </button>
+                  )}
+
                   {/* Bouton de règlement si non payé */}
                   {!order.isPaid && order.status !== 'annule' && (
                     <button
@@ -453,6 +642,18 @@ export default function DashboardOrders() {
                     >
                       <Zap className="w-3.5 h-3.5" />
                       <span>{order.status === 'termine' ? 'Régler solde' : 'Payer'}</span>
+                    </button>
+                  )}
+
+                  {order.status === 'termine' && !order.isClosed && (
+                    <button
+                      type="button"
+                      disabled={closingOrderId === order.rawId}
+                      onClick={() => handleCloseOrder(order)}
+                      className="px-3.5 py-2 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-extrabold text-xs transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-60"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{closingOrderId === order.rawId ? 'Validation...' : 'Valider & Clôturer'}</span>
                     </button>
                   )}
 
@@ -675,6 +876,15 @@ export default function DashboardOrders() {
                 </div>
               </div>
 
+              {/* Pass QR de vérification client <-> artisan */}
+              {selectedOrder.status !== 'annule' && (
+                <OrderQrPass
+                  orderRef={selectedOrder.id}
+                  clientName={user?.name || 'Client GoRéparr'}
+                  mode="client"
+                />
+              )}
+
               {/* Artisan info if available */}
               {selectedOrder.artisan && (
                 <div>
@@ -703,8 +913,8 @@ export default function DashboardOrders() {
               )}
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-              <div>
+            <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 {!selectedOrder.isPaid && selectedOrder.status !== 'annule' && (
                   <button
                     onClick={() => {
@@ -718,6 +928,58 @@ export default function DashboardOrders() {
                   >
                     <Zap className="w-4 h-4" />
                     <span>{selectedOrder.status === 'termine' ? 'Régler solde maintenant' : 'Régler par anticipation'} ({selectedOrder.price})</span>
+                  </button>
+                )}
+
+                {selectedOrder.status !== 'annule' && (
+                  <button
+                    type="button"
+                    onClick={() => triggerDownloadInvoice(selectedOrder)}
+                    className="px-4 py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4 text-[#FD6D00]" />
+                    <span>{selectedOrder.isPaid ? 'Facture acquittée PDF' : 'Facture Proforma PDF'}</span>
+                  </button>
+                )}
+
+                {selectedOrder.status !== 'annule' && (
+                  <Link
+                    to={`/tracking/${selectedOrder.rawId}`}
+                    onClick={() => setSelectedOrder(null)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-all flex items-center gap-2"
+                  >
+                    <Navigation className="w-4 h-4 text-orange-500" />
+                    <span>Suivi en direct</span>
+                  </Link>
+                )}
+
+                {FEATURE_FLAGS.V2_ORDER_CHAT && selectedOrder.status !== 'annule' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ord = selectedOrder
+                      setSelectedOrder(null)
+                      setChatOrder(ord)
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-all flex items-center gap-2"
+                  >
+                    <MessageSquare className="w-4 h-4 text-orange-500" />
+                    <span>Ouvrir le chat</span>
+                  </button>
+                )}
+
+                {FEATURE_FLAGS.V2_ORDER_QUOTES && selectedOrder.status !== 'annule' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ord = selectedOrder
+                      setSelectedOrder(null)
+                      setQuoteOrder(ord)
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-all flex items-center gap-2"
+                  >
+                    <Camera className="w-4 h-4 text-[#0E3864]" />
+                    <span>Devis & Photos</span>
                   </button>
                 )}
               </div>
@@ -915,6 +1177,31 @@ export default function DashboardOrders() {
                   )}
                 </div>
 
+                {saspayApiError && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-semibold text-left leading-relaxed">
+                    {saspayApiError}
+                  </div>
+                )}
+
+                {showWaitEscape && (
+                  <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl text-left text-xs text-blue-900 space-y-2">
+                    <p className="font-semibold leading-relaxed">
+                      La confirmation prend un peu plus de temps que prévu, veuillez nous excuser pour l&apos;attente. Vous pouvez quitter cet écran : vous recevrez une notification dès que votre paiement sera confirmé.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentOrder(null)
+                        setDownloadToast('Paiement en attente de confirmation. Vous recevrez une notification dès validation.')
+                        setTimeout(() => setDownloadToast(null), 5000)
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-bold text-xs transition-colors"
+                    >
+                      Continuer sans attendre (me notifier à réception)
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   disabled={isProcessingPayment}
@@ -922,7 +1209,7 @@ export default function DashboardOrders() {
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {isProcessingPayment ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  <span>J'ai tapé mon Code PIN et Validé</span>
+                  <span>Vérifier mon paiement</span>
                 </button>
               </div>
             )}
@@ -936,6 +1223,43 @@ export default function DashboardOrders() {
                 <p className="text-xs text-slate-500">Mise à jour immédiate du statut de votre commande...</p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Devis complémentaire & Photos Avant/Après (V2.3 gated) */}
+      {FEATURE_FLAGS.V2_ORDER_QUOTES && quoteOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQuoteOrder(null)}
+        >
+          <div className="max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderQuotePanel
+              orderId={quoteOrder.rawId}
+              orderRef={quoteOrder.id}
+              role="client"
+              user={user}
+              onOrderUpdated={() => fetchOrders({ silent: true })}
+              onClose={() => setQuoteOrder(null)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Modal Chat Intervention Client <-> Artisan (V2.1 gated) */}
+      {FEATURE_FLAGS.V2_ORDER_CHAT && chatOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setChatOrder(null)}
+        >
+          <div className="max-w-xl w-full" onClick={(e) => e.stopPropagation()}>
+            <OrderChatPanel
+              orderId={chatOrder.rawId}
+              orderRef={chatOrder.id}
+              currentUser={user}
+              title={`Chat Intervention — ${chatOrder.service}`}
+              onClose={() => setChatOrder(null)}
+            />
           </div>
         </div>
       )}

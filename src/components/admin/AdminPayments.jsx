@@ -17,8 +17,12 @@ import {
 } from 'lucide-react'
 import fontConfig, { calculateMonthlyPlatformRevenue } from '@/config/revenueConfig'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
+
+export const PAYOUT_DUAL_APPROVAL_THRESHOLD_XOF = 50000
 
 export default function AdminPayments() {
+  const { user } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [simArtisans, setSimArtisans] = useState(50)
   const [simVolume, setSimVolume] = useState(2500000)
@@ -26,6 +30,7 @@ export default function AdminPayments() {
   const [payouts, setPayouts] = useState([])
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(null)
+  const [actionFeedback, setActionFeedback] = useState(null)
   const [rejectModal, setRejectModal] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
 
@@ -56,14 +61,62 @@ export default function AdminPayments() {
     fetchPaymentsData()
   }, [])
 
-  const handleApprovePayout = async (payId) => {
+  const handleDisbursePayout = async (payId) => {
     setActionLoading(payId)
+    setActionFeedback(null)
     try {
-      const res = await api.post(`/admin/payouts/${payId}/approve`)
-      alert(res.message || 'Demande de virement approuvée avec succès !')
+      const res = await api.post(`/admin/payouts/${payId}/disburse`, {})
+      if (res?.requires_second_approval) {
+        setActionFeedback({
+          type: 'warning',
+          text:
+            res?.message ||
+            '1re approbation enregistrée — en attente de 2e approbation par un autre validateur (> 50 000 XOF).',
+        })
+      } else if (res?.disbursed || res?.status === 'approved' || res?.status === 'disbursed') {
+        setActionFeedback({
+          type: 'success',
+          text: res?.message || 'Virement décaissé et transmis avec succès !',
+        })
+      } else {
+        setActionFeedback({
+          type: 'success',
+          text: res?.message || 'Statut du virement mis à jour.',
+        })
+      }
+      if (res?.data) {
+        setPayouts((prev) =>
+          prev.map((item) =>
+            item.id === payId
+              ? {
+                  ...item,
+                  ...res.data,
+                  requires_second_approval: Boolean(res.requires_second_approval),
+                  disbursed: Boolean(res.disbursed),
+                  first_approved_by:
+                    res.data.first_approved_by ??
+                    item.first_approved_by ??
+                    (res.requires_second_approval ? user?.id : null),
+                  first_approver_name:
+                    res.data.first_approver_name ??
+                    res.data.first_approver?.name ??
+                    item.first_approver_name ??
+                    (res.requires_second_approval ? user?.name : null),
+                  first_approved_at:
+                    res.data.first_approved_at ??
+                    item.first_approved_at ??
+                    (res.requires_second_approval ? new Date().toISOString() : null),
+                }
+              : item
+          )
+        )
+      }
       fetchPaymentsData()
     } catch (err) {
-      alert(err.message || 'Erreur lors de la validation du virement.')
+      setActionFeedback({
+        type: 'error',
+        text: err?.message || 'Erreur lors de la validation du virement (vérifiez le seuil, le statut ou le validateur).',
+      })
     } finally {
       setActionLoading(null)
     }
@@ -73,16 +126,23 @@ export default function AdminPayments() {
     e.preventDefault()
     if (!rejectModal) return
     setActionLoading(rejectModal.id)
+    setActionFeedback(null)
     try {
       const res = await api.post(`/admin/payouts/${rejectModal.id}/reject`, {
         reason: rejectReason || 'Solde ou coordonnées invalides.'
       })
-      alert(res.message || 'Demande de virement refusée.')
+      setActionFeedback({
+        type: 'success',
+        text: res.message || 'Demande de virement refusée.',
+      })
       setRejectModal(null)
       setRejectReason('')
       fetchPaymentsData()
     } catch (err) {
-      alert(err.message || 'Erreur lors du refus.')
+      setActionFeedback({
+        type: 'error',
+        text: err.message || 'Erreur lors du refus.',
+      })
     } finally {
       setActionLoading(null)
     }
@@ -93,9 +153,10 @@ export default function AdminPayments() {
   const pendingPayoutAmount = stats?.payouts?.pending_amount || 0
   const pendingPayoutCount = stats?.payouts?.pending_count || 0
 
+  const serverRate = stats?.financials?.commission_rate ?? null
   const financialKPIs = [
     { label: 'Volume d\'affaires Brut (GMV)', value: `${Number(gmv).toLocaleString('fr-FR')} FCFA`, change: 'Cumul réel DB', isUp: true },
-    { label: 'Commission GoRéparr (15%)', value: `${Number(commission).toLocaleString('fr-FR')} FCFA`, change: 'Commissions nettes', isUp: true },
+    { label: serverRate !== null ? `Commission GoRéparr (${serverRate}%)` : 'Commissions GoRéparr', value: `${Number(commission).toLocaleString('fr-FR')} FCFA`, change: 'Commissions nettes serveur', isUp: true },
     { label: 'Cotisations Mensuelles Artisans', value: `${(simArtisans * fontConfig.monthlyArtisanSubscription).toLocaleString('fr-FR')} FCFA`, change: `${simArtisans} artisans simulés`, isUp: true },
     { label: 'Virements Mobile Money en attente', value: `${Number(pendingPayoutAmount).toLocaleString('fr-FR')} FCFA`, change: `${pendingPayoutCount} demande(s)`, isUp: false }
   ]
@@ -113,9 +174,33 @@ export default function AdminPayments() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Finances & Virements Mobile Money</h1>
-          <p className="text-xs text-slate-500 mt-1">Supervisez les encaissements, la commission de 15% et les retraits d'artisans via MTN & Moov.</p>
+          <p className="text-xs text-slate-500 mt-1">Supervisez les encaissements, les commissions dynamiques serveur et les retraits d&apos;artisans (double validation au-dessus de 50 000 XOF).</p>
         </div>
       </div>
+
+      {actionFeedback && (
+        <div
+          role="alert"
+          data-testid="payout-action-feedback"
+          className={`p-4 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 ${
+            actionFeedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : actionFeedback.type === 'warning'
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          <span>{actionFeedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setActionFeedback(null)}
+            className="text-current opacity-60 hover:opacity-100"
+            aria-label="Fermer la notification"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Financial KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -145,7 +230,7 @@ export default function AdminPayments() {
             </div>
           </div>
           <span className="px-3 py-1 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 text-xs font-mono font-bold">
-            Commission: 15%
+            Grille dynamique Haversine
           </span>
         </div>
 
@@ -155,9 +240,9 @@ export default function AdminPayments() {
             <div className="flex items-center gap-2 text-xs font-bold text-orange-400 uppercase tracking-wider">
               <Percent className="w-4 h-4" /> Commission sur Prestation
             </div>
-            <p className="text-2xl font-black text-white">15%</p>
+            <p className="text-2xl font-black text-white">12% / 10% / 8%</p>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Prélevés automatiquement sur chaque intervention validée. Sur 10.000 FCFA, <strong>1.500 FCFA</strong> reviennent à l'admin et <strong>8.500 FCFA</strong> à l'artisan.
+              Calculée dynamiquement côté serveur selon la distance (grille Haversine) et retournée dans chaque commande.
             </p>
           </div>
 
@@ -179,7 +264,7 @@ export default function AdminPayments() {
             <p className="text-3xl font-black text-emerald-400">{retentionCalc.totalPlatformRevenue.toLocaleString('fr-FR')} FCFA / mois</p>
             <div className="text-xs text-slate-300 space-y-1 pt-1 border-t border-slate-700">
               <div className="flex justify-between">
-                <span className="text-slate-400">Commissions (15%):</span>
+                <span className="text-slate-400">Commissions ({Math.round(fontConfig.commissionRate * 100)}% sim.):</span>
                 <span className="font-mono font-bold text-white">{retentionCalc.commissionsRevenue.toLocaleString('fr-FR')} F</span>
               </div>
             </div>
@@ -267,67 +352,129 @@ export default function AdminPayments() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-semibold">
-                {filteredPayouts.map((pay) => (
-                  <tr key={pay.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="p-4 font-mono font-bold text-slate-900">
-                      {pay.payout_ref || `PAY-${pay.id}`}
-                      <span className="text-[10px] text-slate-400 block font-normal">
-                        {pay.created_at ? new Date(pay.created_at).toLocaleDateString('fr-FR') : 'Aujourd\'hui'}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <p className="font-extrabold text-slate-900">{pay.artisan?.workshop_name || pay.artisan?.user?.name || 'Artisan'}</p>
-                      <p className="text-[10px] text-slate-500 font-mono">{pay.momo_number || pay.artisan?.momo_number || 'N/A'}</p>
-                    </td>
-                    <td className="p-4">
-                      <span className="px-2.5 py-1 rounded-lg bg-yellow-50 text-yellow-800 border border-yellow-200 text-[10px] font-bold flex items-center gap-1 w-fit">
-                        <Smartphone className="w-3 h-3 text-yellow-600" /> {pay.provider || pay.payment_method || 'MTN / Moov'}
-                      </span>
-                    </td>
-                    <td className="p-4 font-black text-slate-900 text-sm">
-                      {Number(pay.amount || 0).toLocaleString('fr-FR')} FCFA
-                    </td>
-                    <td className="p-4">
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                        pay.status === 'approved' 
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' 
-                          : pay.status === 'failed' || pay.status === 'rejected'
-                          ? 'bg-red-100 text-red-800 border border-red-200'
-                          : 'bg-amber-100 text-amber-800 border border-amber-200 animate-pulse'
-                      }`}>
-                        {pay.status === 'approved' ? 'Validé' : pay.status === 'failed' || pay.status === 'rejected' ? 'Refusé' : 'En attente'}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right">
-                      {pay.status === 'pending' || pay.status === 'en_attente' ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleApprovePayout(pay.id)}
-                            disabled={actionLoading === pay.id}
-                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow flex items-center gap-1"
-                          >
-                            {actionLoading === pay.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                            <span>Valider</span>
-                          </button>
-                          <button
-                            onClick={() => setRejectModal(pay)}
-                            className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-xs flex items-center gap-1"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>Refuser</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <span className={`text-[11px] font-bold flex items-center justify-end gap-1 ${
-                          pay.status === 'approved' ? 'text-emerald-600' : 'text-red-500'
-                        }`}>
-                          {pay.status === 'approved' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                          {pay.status === 'approved' ? 'Transmis' : 'Refusé'}
+                {filteredPayouts.map((pay) => {
+                  const rawStatus = String(pay.status || 'pending').toLowerCase()
+                  const isDisbursed = rawStatus === 'approved' || rawStatus === 'disbursed' || rawStatus === 'completed' || pay.disbursed === true
+                  const isRejected = rawStatus === 'failed' || rawStatus === 'rejected'
+                  const firstApproverId = pay.first_approved_by ?? pay.first_approver?.id ?? null
+                  const firstApproverName =
+                    pay.first_approver_name ||
+                    pay.first_approver?.name ||
+                    (firstApproverId ? `Validateur #${firstApproverId}` : null)
+                  const firstApprovedAt = pay.first_approved_at || null
+                  const isAwaitingSecond =
+                    !isDisbursed &&
+                    !isRejected &&
+                    (rawStatus === 'awaiting_second_approval' ||
+                      rawStatus === 'requires_second_approval' ||
+                      pay.requires_second_approval === true ||
+                      Boolean(firstApproverId))
+                  const isActionablePending =
+                    !isDisbursed &&
+                    !isRejected &&
+                    (rawStatus === 'pending' || rawStatus === 'en_attente' || isAwaitingSecond)
+                  const isSameApprover =
+                    isAwaitingSecond &&
+                    user?.id !== undefined &&
+                    user?.id !== null &&
+                    firstApproverId !== null &&
+                    String(firstApproverId) === String(user.id)
+                  const requiresDualByAmount = Number(pay.amount || 0) > PAYOUT_DUAL_APPROVAL_THRESHOLD_XOF
+
+                  return (
+                    <tr key={pay.id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="p-4 font-mono font-bold text-slate-900">
+                        {pay.payout_ref || `PAY-${pay.id}`}
+                        <span className="text-[10px] text-slate-400 block font-normal">
+                          {pay.created_at ? new Date(pay.created_at).toLocaleDateString('fr-FR') : "Aujourd'hui"}
                         </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="p-4">
+                        <p className="font-extrabold text-slate-900">{pay.artisan?.workshop_name || pay.artisan?.user?.name || 'Artisan'}</p>
+                        <p className="text-[10px] text-slate-500 font-mono">{pay.momo_number || pay.artisan?.momo_number || 'N/A'}</p>
+                      </td>
+                      <td className="p-4">
+                        <span className="px-2.5 py-1 rounded-lg bg-yellow-50 text-yellow-800 border border-yellow-200 text-[10px] font-bold flex items-center gap-1 w-fit">
+                          <Smartphone className="w-3 h-3 text-yellow-600" /> {pay.provider || pay.payment_method || 'MTN / Moov'}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        <span className="font-black text-slate-900 text-sm block tabular-nums">
+                          {Number(pay.amount || 0).toLocaleString('fr-FR')} FCFA
+                        </span>
+                        {requiresDualByAmount && !isDisbursed && !isRejected && (
+                          <span className="text-[10px] font-bold text-indigo-700">
+                            Double validation (&gt; 50 000 XOF)
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 space-y-1">
+                        <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
+                          isDisbursed
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            : isRejected
+                            ? 'bg-red-100 text-red-800 border border-red-200'
+                            : isAwaitingSecond
+                            ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                            : 'bg-amber-100 text-amber-800 border border-amber-200'
+                        }`}>
+                          {isDisbursed
+                            ? 'Décaissé'
+                            : isRejected
+                            ? 'Refusé'
+                            : isAwaitingSecond
+                            ? 'En attente de 2e approbation'
+                            : 'En attente'}
+                        </span>
+                        {isAwaitingSecond && (firstApproverName || firstApprovedAt) && (
+                          <span data-testid={`payout-first-approver-${pay.id}`} className="block text-[10px] text-slate-500 font-normal">
+                            1re validation : <strong>{firstApproverName || 'Validateur'}</strong>
+                            {firstApprovedAt ? ` le ${new Date(firstApprovedAt).toLocaleString('fr-FR')}` : ''}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 text-right">
+                        {isActionablePending ? (
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {isSameApprover ? (
+                              <span
+                                data-testid={`payout-same-approver-lock-${pay.id}`}
+                                className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold"
+                              >
+                                2e validateur différent requis
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleDisbursePayout(pay.id)}
+                                disabled={actionLoading === pay.id}
+                                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow flex items-center gap-1 disabled:opacity-50"
+                              >
+                                {actionLoading === pay.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                <span>{isAwaitingSecond ? '2e Validation & Décaisser' : 'Décaisser / Approuver'}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setRejectModal(pay)}
+                              className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-xs flex items-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Refuser</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className={`text-[11px] font-bold flex items-center justify-end gap-1 ${
+                            isDisbursed ? 'text-emerald-600' : 'text-red-500'
+                          }`}>
+                            {isDisbursed ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                            {isDisbursed ? 'Décaissé' : 'Refusé'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           )}

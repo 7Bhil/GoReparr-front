@@ -16,40 +16,54 @@ import {
   Clock
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { ALL_BENIN_COMMUNES } from '@/data/benin'
 
 export default function ArtisanDirectory() {
   const [artisans, setArtisans] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedDomain, setSelectedDomain] = useState('all')
+  const [selectedCommune, setSelectedCommune] = useState('all')
+  const [minRating, setMinRating] = useState('0')
   const [selectedArtisan, setSelectedArtisan] = useState(null)
   const [modalLoading, setModalLoading] = useState(false)
 
   const domains = [
     { id: 'all', label: 'Tous les métiers' },
-    { id: 'electronique', label: 'Électronique & Multimédia' },
-    { id: 'mecanique', label: 'Mécanique (Moto/Auto)' },
-    { id: 'electricite', label: 'Électricité' },
-    { id: 'plomberie', label: 'Plomberie' },
-    { id: 'batiment', label: 'Bâtiment & Menuiserie' },
-    { id: 'entretien', label: 'Entretien & Ménage' },
+    { id: 'batiment', label: 'Bâtiment, Dépannage & Maintenance' },
+    { id: 'beaute', label: 'Mode, Beauté & Bien-être' },
+    { id: 'entretien', label: 'Entretien & Nettoyage' },
+    { id: 'mecanique', label: 'Mécanique & Mobilité' },
+    { id: 'electronique', label: 'Électronique & Numérique' },
+    { id: 'courses', label: 'Courses & Autres Services' },
   ]
 
   useEffect(() => {
     fetchArtisans()
-  }, [selectedDomain])
+  }, [selectedDomain, selectedCommune, minRating])
 
   const fetchArtisans = async () => {
     setLoading(true)
     try {
-      let url = '/public/artisans'
+      const url = '/public/artisans'
       const params = new URLSearchParams()
       if (searchQuery) params.append('q', searchQuery)
       if (selectedDomain !== 'all') params.append('domain', selectedDomain)
+      if (selectedCommune !== 'all') params.append('commune', selectedCommune)
+      if (Number(minRating) > 0) params.append('min_rating', minRating)
       
-      const res = await api.get(`${url}?${params.toString()}`)
+      const queryStr = params.toString()
+      const res = await api.get(queryStr ? `${url}?${queryStr}` : url)
       const list = Array.isArray(res) ? res : (res?.data || [])
-      setArtisans(list)
+      const minRatingNum = Number(minRating || 0)
+      const filtered = list.filter((art) => {
+        const matchesCommune = selectedCommune === 'all'
+          || String(art.commune || art.city || '').toLowerCase() === selectedCommune.toLowerCase()
+        const artRating = Number(art.rating ?? 5)
+        const matchesRating = minRatingNum <= 0 || artRating >= minRatingNum
+        return matchesCommune && matchesRating
+      })
+      setArtisans(filtered)
     } catch (err) {
       console.error('Error fetching artisans directory:', err)
     } finally {
@@ -117,21 +131,59 @@ export default function ArtisanDirectory() {
           </button>
         </form>
 
-        {/* Domain Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-2 pb-1 no-scrollbar">
-          {domains.map((dom) => (
-            <button
-              key={dom.id}
-              onClick={() => setSelectedDomain(dom.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
-                selectedDomain === dom.id
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {dom.label}
-            </button>
-          ))}
+        {/* Domain Filter Pills + Commune & Note minimale (#72) */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {domains.map((dom) => (
+              <button
+                key={dom.id}
+                onClick={() => setSelectedDomain(dom.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all whitespace-nowrap ${
+                  selectedDomain === dom.id
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {dom.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+            <div>
+              <label htmlFor="directory-commune-filter" className="sr-only">Filtrer par commune</label>
+              <select
+                id="directory-commune-filter"
+                aria-label="Filtrer par commune"
+                value={selectedCommune}
+                onChange={(e) => setSelectedCommune(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:bg-white focus:outline-none"
+              >
+                <option value="all">Toutes les communes (77)</option>
+                {ALL_BENIN_COMMUNES.map((commune) => (
+                  <option key={commune} value={commune}>{commune}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="directory-rating-filter" className="sr-only">Note minimale</label>
+              <select
+                id="directory-rating-filter"
+                aria-label="Note minimale"
+                value={minRating}
+                onChange={(e) => setMinRating(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:bg-white focus:outline-none"
+              >
+                <option value="0">Toutes les notes</option>
+                <option value="5">5 étoiles uniquement</option>
+                <option value="4">4 étoiles et plus</option>
+                <option value="3">3 étoiles et plus</option>
+                <option value="2">2 étoiles et plus</option>
+                <option value="1">1 étoile et plus</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
