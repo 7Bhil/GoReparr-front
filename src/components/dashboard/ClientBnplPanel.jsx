@@ -214,8 +214,10 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
   const [payingInstallmentId, setPayingInstallmentId] = useState(null)
   const [feedback, setFeedback] = useState('')
 
-  const loadScore = async () => {
-    setLoading(true)
+  const loadScore = async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true)
+    }
     setLoadError('')
     try {
       const res = await api.get('/bnpl/score', { staleTimeMs: 15000 })
@@ -298,7 +300,7 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
             ? 'Règlement comptant confirmé côté serveur.'
             : 'Plan de paiement BNPL pièces créé et confirmé par le serveur.')
       )
-      await loadScore()
+      await loadScore({ silent: true })
     } catch (err) {
       setConfirmPlanError(
         err?.message || 'Le serveur n’a pas pu valider ce mode de règlement (vérifiez qu’un plan n’existe pas déjà pour cette commande).'
@@ -315,7 +317,7 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
     try {
       const res = await api.post(`/client/bnpl/installments/${encodeURIComponent(installmentId)}/pay-early`, {})
       setFeedback(res?.message || 'Règlement anticipé enregistré côté serveur.')
-      await loadScore()
+      await loadScore({ silent: true })
     } catch (err) {
       setFeedback(err?.message || 'Impossible de procéder au règlement anticipé pour le moment.')
     } finally {

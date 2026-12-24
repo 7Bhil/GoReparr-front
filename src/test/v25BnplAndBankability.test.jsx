@@ -86,7 +86,7 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
         plan: 'bnpl_3x',
       })
     })
-    expect(screen.getByTestId('bnpl-plan-confirmed')).toHaveTextContent(/Plan BNPL 3x confirmé/i)
+    expect(await screen.findByTestId('bnpl-plan-confirmed')).toHaveTextContent(/Plan BNPL 3x confirmé/i)
 
     // Règlement anticipé d'une échéance
     fireEvent.click(screen.getByRole('button', { name: /Régler par anticipation/i }))
@@ -146,7 +146,7 @@ describe('Lot V2.5 — BNPL Score GoRéparr (#93) & Passeport de Bancabilité Ar
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith('/admin/bnpl/accounts/77/freeze', {})
     })
-    expect(screen.getByRole('button', { name: /Dégeler plafond/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Dégeler plafond/i })).toBeInTheDocument()
   })
 
   it('#94: affiche IFA (3 composantes 40%/30%/30%), jauge micro-épargne 5% et état verrouillé puis débloqué du Certificat SFD PDF', async () => {
