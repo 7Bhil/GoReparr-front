@@ -213,6 +213,13 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
   const [confirmPlanError, setConfirmPlanError] = useState('')
   const [payingInstallmentId, setPayingInstallmentId] = useState(null)
   const [feedback, setFeedback] = useState('')
+  const [signals, setSignals] = useState({
+    identity_and_momo_over_1y: false,
+    profile_type: '',
+    referred_by_green_client: false,
+  })
+  const [savingSignals, setSavingSignals] = useState(false)
+  const [signalsFeedback, setSignalsFeedback] = useState('')
 
   const loadScore = async () => {
     setLoading(true)
@@ -239,6 +246,13 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
         raw.max_limit ??
         raw.credit_limit_xof ??
         0
+      if (raw.profile_signals && typeof raw.profile_signals === 'object') {
+        setSignals({
+          identity_and_momo_over_1y: Boolean(raw.profile_signals.identity_and_momo_over_1y),
+          profile_type: String(raw.profile_signals.profile_type || ''),
+          referred_by_green_client: Boolean(raw.profile_signals.referred_by_green_client),
+        })
+      }
       setProfile({
         ...raw,
         score: Number(numericScore),
@@ -305,6 +319,26 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
       )
     } finally {
       setConfirmingPlan(false)
+    }
+  }
+
+  const handleSaveSignals = async (e) => {
+    e.preventDefault()
+    if (savingSignals) return
+    setSavingSignals(true)
+    setSignalsFeedback('')
+    try {
+      const res = await api.put('/bnpl/profile', {
+        identity_and_momo_over_1y: Boolean(signals.identity_and_momo_over_1y),
+        profile_type: signals.profile_type || '',
+        referred_by_green_client: Boolean(signals.referred_by_green_client),
+      })
+      setSignalsFeedback(res?.message || 'Déclaration enregistrée, en attente de validation admin/KYC.')
+      await loadScore()
+    } catch (err) {
+      setSignalsFeedback(err?.message || 'Impossible de mettre à jour votre profil de scoring.')
+    } finally {
+      setSavingSignals(false)
     }
   }
 
@@ -440,6 +474,77 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
             </span>
           </div>
         )}
+      </section>
+
+      {/* Profil déclaratif utilisé par l'algorithme de scoring */}
+      <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <div>
+          <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-[#FD6D00]" />
+            Mon profil de scoring GoRéparr
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Complétez ces informations pour demander votre score initial. Chaque déclaration est vérifiée par l&apos;équipe GoRéparr (KYC/admin) avant d&apos;être appliquée.
+            20 pts si identité + Mobile Money &gt; 1 an, 35 pts salarié/fonctionnaire, 40 pts diaspora carte, 25 pts commerçant, 10 pts parrainage vérifié.
+          </p>
+        </div>
+
+        {profile?.pending_signals && (
+          <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+            Déclaration en attente de validation admin/KYC — elle ne modifie pas votre score pour le moment.
+          </div>
+        )}
+
+        <form onSubmit={handleSaveSignals} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <label className="space-y-1.5">
+            <span className="block font-bold text-slate-700">Statut professionnel</span>
+            <select
+              value={signals.profile_type}
+              onChange={(e) => setSignals((prev) => ({ ...prev, profile_type: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+            >
+              <option value="">Non renseigné</option>
+              <option value="salaried">Salarié / Fonctionnaire (+35 pts)</option>
+              <option value="diaspora_card">Diaspora / Carte bancaire (+40 pts)</option>
+              <option value="merchant">Commerçant établi (+25 pts)</option>
+              <option value="other">Autre</option>
+            </select>
+          </label>
+
+          <div className="space-y-2.5">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={signals.identity_and_momo_over_1y}
+                onChange={(e) => setSignals((prev) => ({ ...prev, identity_and_momo_over_1y: e.target.checked }))}
+                className="mt-0.5 accent-[#FD6D00]"
+              />
+              <span className="font-semibold text-slate-700">Identité vérifiée + numéro Mobile Money &gt; 1 an (+20 pts)</span>
+            </label>
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={signals.referred_by_green_client}
+                onChange={(e) => setSignals((prev) => ({ ...prev, referred_by_green_client: e.target.checked }))}
+                className="mt-0.5 accent-[#FD6D00]"
+              />
+              <span className="font-semibold text-slate-700">Parrainé par un client Vert (+10 pts)</span>
+            </label>
+          </div>
+
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={savingSignals}
+              className="px-5 py-2.5 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white font-extrabold text-xs disabled:opacity-50"
+            >
+              {savingSignals ? 'Enregistrement...' : 'Enregistrer et recalculer mon score'}
+            </button>
+            {signalsFeedback && (
+              <span role="status" className="font-bold text-emerald-700">{signalsFeedback}</span>
+            )}
+          </div>
+        </form>
       </section>
 
       {/* Sélecteur paiement devis BNPL si devis actif */}

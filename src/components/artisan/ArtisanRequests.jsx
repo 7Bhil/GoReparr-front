@@ -30,6 +30,7 @@ import { useAuth } from '@/context/AuthContext'
 import { FEATURE_FLAGS } from '@/config/features'
 import { subscribeArtisanRealtime } from '@/services/realtime'
 import OrderQrPass from '@/components/ui/OrderQrPass'
+import PartsVoucherQrCard from '@/components/artisan/PartsVoucherQrCard'
 import OrderQuotePanel from '@/components/shared/OrderQuotePanel'
 import OrderChatPanel from '@/components/shared/OrderChatPanel'
 import {
@@ -713,6 +714,12 @@ export default function ArtisanRequests() {
                   mode="artisan"
                 />
               )}
+
+              {/* Bon Pièces Grossiste Zéro Cash (QR Code signé) */}
+              <PartsVoucherQrCard
+                orderId={selectedOrder.id}
+                enabled={Boolean(selectedOrder.paid_at || (selectedOrder.escrow_status && selectedOrder.escrow_status !== 'none'))}
+              />
 
               {/* Actions Footer Modal */}
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">

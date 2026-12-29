@@ -95,6 +95,12 @@ describe('Lot V2.4 — WhatsApp (#90), Portail Grossistes (#91) & Portail Diaspo
       })
       .mockResolvedValueOnce({
         success: true,
+        otp_sent: true,
+        expires_in: 600,
+        message: 'Code OTP envoyé à l’artisan.',
+      })
+      .mockResolvedValueOnce({
+        success: true,
         voucher: { code: 'GR-VCH-9482', status: 'already_used', redeemed_at: '2026-12-17T02:00:00Z' },
       })
       .mockResolvedValueOnce({
@@ -120,6 +126,13 @@ describe('Lot V2.4 — WhatsApp (#90), Portail Grossistes (#91) & Portail Diaspo
     expect(screen.getByTestId('wholesaler-voucher-card')).toHaveTextContent('Disjoncteur 32A')
     expect(screen.getByTestId('wholesaler-voucher-card')).toHaveTextContent('18 500 FCFA')
 
+    // Double authentification : demander le code OTP à l'artisan puis le saisir
+    fireEvent.click(screen.getByRole('button', { name: /Demander le code OTP/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('wholesaler-feedback')).toHaveTextContent(/Code OTP envoyé/i)
+    })
+    fireEvent.change(screen.getByPlaceholderText('••••'), { target: { value: '4829' } })
+
     fireEvent.click(screen.getByRole('button', { name: /Valider la remise des pièces/i }))
     await waitFor(() => {
       expect(screen.getByTestId('wholesaler-feedback')).toHaveTextContent(/Remise des pièces validée/i)
@@ -131,7 +144,7 @@ describe('Lot V2.4 — WhatsApp (#90), Portail Grossistes (#91) & Portail Diaspo
       expect(screen.getByTestId('wholesaler-feedback')).toHaveTextContent(/anti-rejeu/i)
     })
     expect(screen.queryByRole('button', { name: /Valider la remise des pièces/i })).not.toBeInTheDocument()
-    expect(postSpy).toHaveBeenCalledTimes(3)
+    expect(postSpy).toHaveBeenCalledTimes(4)
   })
 
   it('#92: crée une commande Diaspora pour un proche sans montant libre client et règle par carte avec montant verrouillé serveur', async () => {

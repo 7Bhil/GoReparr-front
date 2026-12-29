@@ -24,7 +24,8 @@ import {
   KeyRound,
   Receipt,
   Building2,
-  Award
+  Award,
+  PenTool
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -132,6 +133,13 @@ export default function AdminLayout() {
       allowedRoles: [ROLES.ADMIN, ROLES.FINANCE]
     },
     { path: '/go/complaints', label: 'Réclamations & Support', icon: HelpCircle, badge: 'Tickets', allowedRoles: [ROLES.ADMIN, ROLES.SUPPORT] },
+    {
+      path: '/redaction',
+      label: 'Publications & Blog',
+      icon: PenTool,
+      badge: 'Blog',
+      capability: CAPABILITIES.PORTAL_EDITORIAL
+    },
     { 
       path: '/go/notifications', 
       label: 'Notifications Système', 

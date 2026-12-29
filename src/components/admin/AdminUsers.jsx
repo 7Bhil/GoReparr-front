@@ -32,6 +32,9 @@ export default function AdminUsers() {
   const [actionNotice, setActionNotice] = useState(null)
   const [processingId, setProcessingId] = useState(null)
   const [selectedUser, setSelectedUser] = useState(null)
+  const [showCreateWholesaler, setShowCreateWholesaler] = useState(false)
+  const [creatingWholesaler, setCreatingWholesaler] = useState(false)
+  const [wholesalerForm, setWholesalerForm] = useState({ name: '', email: '', phone: '', password: '' })
 
   const fetchUsers = async () => {
     setLoading(true)
@@ -49,6 +52,30 @@ export default function AdminUsers() {
   useEffect(() => {
     fetchUsers()
   }, [])
+
+  const handleCreateWholesaler = async (e) => {
+    e.preventDefault()
+    if (creatingWholesaler) return
+    setCreatingWholesaler(true)
+    setActionNotice(null)
+    try {
+      const res = await api.post('/admin/users', {
+        name: wholesalerForm.name.trim(),
+        email: wholesalerForm.email.trim(),
+        phone: wholesalerForm.phone.trim(),
+        password: wholesalerForm.password,
+        role: 'wholesaler',
+      })
+      setActionNotice({ type: 'success', message: res.message || 'Compte grossiste créé avec succès.' })
+      setWholesalerForm({ name: '', email: '', phone: '', password: '' })
+      setShowCreateWholesaler(false)
+      await fetchUsers()
+    } catch (err) {
+      setActionNotice({ type: 'error', message: err.message || 'Impossible de créer le compte grossiste.' })
+    } finally {
+      setCreatingWholesaler(false)
+    }
+  }
 
   const handleToggleBlock = async (userItem) => {
     if (userItem.role === 'admin' || userItem.id === 1) {
@@ -150,18 +177,59 @@ export default function AdminUsers() {
           </p>
         </div>
 
-        {/* Search Input */}
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Rechercher nom, email, tél..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 shadow-xs"
-          />
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          {/* Search Input */}
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher nom, email, tél..."
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 shadow-xs"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCreateWholesaler((prev) => !prev)}
+            className="px-4 py-2.5 rounded-2xl bg-[#0E3864] hover:bg-slate-800 text-white text-xs font-extrabold whitespace-nowrap"
+          >
+            + Compte grossiste
+          </button>
         </div>
       </div>
+
+      {showCreateWholesaler && (
+        <form onSubmit={handleCreateWholesaler} className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-slate-900">Créer un compte portail Grossistes</h2>
+            <button type="button" onClick={() => setShowCreateWholesaler(false)} className="text-slate-400 hover:text-slate-700">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Le grossiste se connectera sur <strong>/grossiste</strong> avec cet email et ce mot de passe. Mot de passe fort obligatoire (12+ caractères, majuscule, minuscule, chiffre, symbole).
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input required type="text" placeholder="Nom du magasin / magasinier" value={wholesalerForm.name}
+              onChange={(e) => setWholesalerForm((p) => ({ ...p, name: e.target.value }))}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <input required type="email" placeholder="Email de connexion" value={wholesalerForm.email}
+              onChange={(e) => setWholesalerForm((p) => ({ ...p, email: e.target.value }))}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <input required type="tel" placeholder="Téléphone (+229...)" value={wholesalerForm.phone}
+              onChange={(e) => setWholesalerForm((p) => ({ ...p, phone: e.target.value }))}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold" />
+            <input required type="password" placeholder="Mot de passe fort" value={wholesalerForm.password}
+              onChange={(e) => setWholesalerForm((p) => ({ ...p, password: e.target.value }))}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold" />
+          </div>
+          <button type="submit" disabled={creatingWholesaler}
+            className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold disabled:opacity-50">
+            {creatingWholesaler ? 'Création...' : 'Créer le compte grossiste'}
+          </button>
+        </form>
+      )}
 
       {/* Filter Tabs & Selectors Bar */}
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">

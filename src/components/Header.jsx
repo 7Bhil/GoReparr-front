@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { getDefaultRouteForUser } from '@/auth/permissions'
+import { getDefaultRouteForUser, hasCapability, CAPABILITIES } from '@/auth/permissions'
 import { siteConfig } from '@/config/siteConfig'
 import BrandMotifPattern from '@/components/ui/BrandMotifPattern'
 import logoWhite from '@/assets/logo9.png'
@@ -23,6 +23,7 @@ const NAV_LINKS = [
   { to: '/annuaire', label: 'Annuaire', match: (p) => p.startsWith('/annuaire') || p.startsWith('/artisan/') },
   { to: '/diaspora', label: 'Diaspora', match: (p) => p.startsWith('/diaspora') },
   { to: '/entreprises', label: 'Entreprises', match: (p) => p.startsWith('/entreprises') || p.startsWith('/b2b') },
+  { to: '/grossiste', label: 'Grossistes', match: (p) => p.startsWith('/grossiste') },
   { to: '/blog', label: 'Blog', match: (p) => p.startsWith('/blog') },
   { to: '/dashboard/become-artisan', label: 'Devenir artisan', match: (p) => p.startsWith('/dashboard/become-artisan') },
 ]
@@ -38,6 +39,9 @@ export default function Header() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { user, isAuthenticated } = useAuth()
+  const visibleNavLinks = NAV_LINKS.filter(
+    (item) => item.to !== '/grossiste' || (isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_WHOLESALER))
+  )
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -122,7 +126,7 @@ export default function Header() {
 
             {/* Centered Clean Navigation */}
             <nav aria-label="Navigation principale" className="hidden lg:flex items-center gap-7 xl:gap-8">
-              {NAV_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const active = item.match(pathname)
                 return (
                   <Link
@@ -282,7 +286,7 @@ export default function Header() {
             </form>
 
             <nav className="py-2">
-              {NAV_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const active = item.match(pathname)
                 return (
                   <Link

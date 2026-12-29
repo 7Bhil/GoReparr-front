@@ -18,7 +18,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Activity,
-  UserPlus
+  UserPlus,
+  PenTool
 } from 'lucide-react'
 import { api, getCachedResponse } from '@/services/api'
 import TrafficLineChart from './TrafficLineChart'
@@ -305,11 +306,17 @@ export default function AdminHome() {
           <p className="text-xs text-slate-300 font-sans">Surveillance du dispatch GPS, des commandes, des consultations et des validations d'artisans en temps réel.</p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-3">
+        <div className="relative z-10 flex flex-wrap items-center gap-3">
           <Link to="/go/artisans">
             <button className="px-4 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow-md transition-all flex items-center gap-2">
               <UserCheck className="w-4 h-4" />
               <span>Valider les artisans ({pendingArtisans.length})</span>
+            </button>
+          </Link>
+          <Link to="/redaction">
+            <button className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs border border-white/20 transition-all flex items-center gap-2">
+              <PenTool className="w-4 h-4 text-orange-400" />
+              <span>Publications &amp; Blog</span>
             </button>
           </Link>
         </div>
