@@ -177,7 +177,7 @@ describe('PWA Registration & Service Worker Cache Policy', () => {
     await pendingResponse
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(cacheStore.get('goreparr-static-v2')?.has('/assets/index-abc123.js')).toBe(true)
+    expect(cacheStore.get('goreparr-static-v3')?.has('/assets/index-abc123.js')).toBe(true)
 
     // 2. Réponse avec Cache-Control: no-store -> JAMAIS mise en cache
     fetchMock.mockResolvedValueOnce({
@@ -195,7 +195,7 @@ describe('PWA Registration & Service Worker Cache Policy', () => {
     await noStoreResponse
     await new Promise((r) => setTimeout(r, 0))
 
-    expect(cacheStore.get('goreparr-static-v2')?.has('/assets/sensitive-chunk.js')).toBe(false)
+    expect(cacheStore.get('goreparr-static-v3')?.has('/assets/sensitive-chunk.js')).toBe(false)
   })
 
   it('purge les caches de données puis restaure le pré-cache statique sur GOREPARR_PURGE_CACHE', async () => {
@@ -220,7 +220,7 @@ describe('PWA Registration & Service Worker Cache Policy', () => {
     await purgeWait
 
     expect(cacheStore.has('legacy-runtime-cache')).toBe(false)
-    expect(cacheStore.get('goreparr-static-v2')?.has('/index.html')).toBe(true)
+    expect(cacheStore.get('goreparr-static-v3')?.has('/index.html')).toBe(true)
     expect(replyPort.postMessage).toHaveBeenCalledWith({ purged: true })
 
     // Le fallback hors-ligne doit toujours fonctionner après la purge
