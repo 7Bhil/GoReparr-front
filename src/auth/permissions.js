@@ -76,6 +76,12 @@ export const ROLE_CAPABILITIES = Object.freeze({
     CAPABILITIES.PORTAL_EDITORIAL,
     CAPABILITIES.BILLING_INVOICES_VIEW
   ],
+  // Le backend peut stocker le rôle rédacteur sous « editor » (seeders / création staff).
+  editor: [
+    CAPABILITIES.PORTAL_CLIENT,
+    CAPABILITIES.PORTAL_EDITORIAL,
+    CAPABILITIES.BILLING_INVOICES_VIEW
+  ],
   [ROLES.ADMIN]: [
     CAPABILITIES.PORTAL_CLIENT,
     CAPABILITIES.PORTAL_ARTISAN,
@@ -224,6 +230,7 @@ export function getDefaultRouteForUser(user) {
     case ROLES.WHOLESALER:
       return '/grossiste'
     case ROLES.BLOG_EDITOR:
+    case 'editor':
       return '/redaction'
     case ROLES.ARTISAN:
       return '/artisan-dashboard'
