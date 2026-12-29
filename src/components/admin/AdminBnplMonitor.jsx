@@ -26,6 +26,38 @@ export default function AdminBnplMonitor() {
     fetchAccounts()
   }, [])
 
+  const handleReviewSignals = async (account, action) => {
+    if (!account?.id || busyId) return
+    setBusyId(account.id)
+    setFeedback('')
+    try {
+      const res = await api.post(
+        `/admin/bnpl/accounts/${encodeURIComponent(account.id)}/review-signals`,
+        { action }
+      )
+      const updated = res?.account || {}
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.id === account.id
+            ? {
+                ...a,
+                ...(updated.score !== undefined ? { score: updated.score } : {}),
+                ...(updated.tier ? { tier: updated.tier } : {}),
+                ...(updated.credit_limit_xof !== undefined ? { max_limit: updated.credit_limit_xof, credit_limit_xof: updated.credit_limit_xof } : {}),
+                signals: updated.signals ?? a.signals,
+                pending_signals: updated.pending_signals ?? null,
+              }
+            : a
+        )
+      )
+      setFeedback(res?.message || 'Signaux mis à jour.')
+    } catch (err) {
+      setFeedback(err?.message || 'Impossible de traiter les signaux déclarés.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const handleToggleFreeze = async (account) => {
     if (!account?.id || busyId) return
     const action = account.frozen ? 'unfreeze' : 'freeze'
@@ -98,6 +130,35 @@ export default function AdminBnplMonitor() {
                       <td className="px-4 py-3 font-bold text-slate-900">
                         <div>{acc.client_name}</div>
                         <div className="text-[10px] font-normal text-slate-500">{acc.phone || acc.email}</div>
+                        {acc.pending_signals && (
+                          <div className="mt-2 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-900 space-y-1">
+                            <div>Déclaration en attente :</div>
+                            <div>
+                              {acc.pending_signals.identity_and_momo_over_1y ? 'Identité+MoMo ✓' : 'Identité+MoMo ✗'}
+                              {' • '}
+                              {acc.pending_signals.profile_type || 'statut non renseigné'}
+                              {acc.pending_signals.referred_by_green_client ? ' • parrainage déclaré (à vérifier)' : ''}
+                            </div>
+                            <div className="flex gap-1.5 pt-1">
+                              <button
+                                type="button"
+                                disabled={busyId === acc.id}
+                                onClick={() => handleReviewSignals(acc, 'approve')}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-extrabold disabled:opacity-50"
+                              >
+                                Valider
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === acc.id}
+                                onClick={() => handleReviewSignals(acc, 'reject')}
+                                className="px-2 py-1 rounded-lg bg-slate-700 text-white font-extrabold disabled:opacity-50"
+                              >
+                                Rejeter
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono font-black text-slate-900">{acc.score}/100</td>
                       <td className="px-4 py-3">
