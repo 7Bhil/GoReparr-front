@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
-import { getDefaultRouteForUser } from '@/auth/permissions'
+import { getDefaultRouteForUser, hasCapability, CAPABILITIES } from '@/auth/permissions'
 import { siteConfig } from '@/config/siteConfig'
 import BrandMotifPattern from '@/components/ui/BrandMotifPattern'
 import logoWhite from '@/assets/logo9.png'
@@ -39,6 +39,9 @@ export default function Header() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { user, isAuthenticated } = useAuth()
+  const visibleNavLinks = NAV_LINKS.filter(
+    (item) => item.to !== '/grossiste' || (isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_WHOLESALER))
+  )
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -123,7 +126,7 @@ export default function Header() {
 
             {/* Centered Clean Navigation */}
             <nav aria-label="Navigation principale" className="hidden lg:flex items-center gap-7 xl:gap-8">
-              {NAV_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const active = item.match(pathname)
                 return (
                   <Link
@@ -283,7 +286,7 @@ export default function Header() {
             </form>
 
             <nav className="py-2">
-              {NAV_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const active = item.match(pathname)
                 return (
                   <Link

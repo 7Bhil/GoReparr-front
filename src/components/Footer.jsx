@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Phone, Mail, MapPin, MessageCircle } from 'lucide-react'
 import { siteConfig } from '@/config/siteConfig'
+import { useAuth } from '@/context/AuthContext'
+import { hasCapability, CAPABILITIES } from '@/auth/permissions'
 import BrandMotifPattern from '@/components/ui/BrandMotifPattern'
 import logoWhite from '@/assets/logo9.png'
 
@@ -33,6 +35,8 @@ function LinkedinIcon({ className = 'w-4 h-4' }) {
 }
 
 export default function Footer() {
+  const { user, isAuthenticated } = useAuth()
+  const canAccessWholesaler = isAuthenticated && hasCapability(user, CAPABILITIES.PORTAL_WHOLESALER)
   const phoneDisplay = siteConfig.contact?.phone || '+229 01 43 45 17 50'
   const phoneRaw = siteConfig.contact?.rawPhone || '+2290143451750'
   const whatsappDigits = phoneRaw.replace(/\D/g, '')
@@ -93,7 +97,9 @@ export default function Footer() {
             <ul className="space-y-2 text-xs sm:text-sm font-medium text-white/75">
               <li><Link to="/services" className="hover:text-[#FD6D00] transition-colors">Prestations &amp; Tarifs</Link></li>
               <li><Link to="/entreprises" className="hover:text-[#FD6D00] transition-colors">Offres Entreprises</Link></li>
-              <li><Link to="/grossiste" className="hover:text-[#FD6D00] transition-colors">Portail Grossistes</Link></li>
+              {canAccessWholesaler && (
+                <li><Link to="/grossiste" className="hover:text-[#FD6D00] transition-colors">Portail Grossistes</Link></li>
+              )}
               <li><Link to="/blog" className="hover:text-[#FD6D00] transition-colors">Blog</Link></li>
               <li><Link to="/tracking" className="hover:text-[#FD6D00] transition-colors">Suivi commande</Link></li>
               <li><Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors">Devenir Artisan</Link></li>

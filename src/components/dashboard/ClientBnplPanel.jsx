@@ -333,7 +333,7 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
         profile_type: signals.profile_type || '',
         referred_by_green_client: Boolean(signals.referred_by_green_client),
       })
-      setSignalsFeedback(res?.message || 'Profil de scoring enregistré et score recalculé.')
+      setSignalsFeedback(res?.message || 'Déclaration enregistrée, en attente de validation admin/KYC.')
       await loadScore()
     } catch (err) {
       setSignalsFeedback(err?.message || 'Impossible de mettre à jour votre profil de scoring.')
@@ -484,10 +484,16 @@ export default function ClientBnplPanel({ quoteOfferOverride = null }) {
             Mon profil de scoring GoRéparr
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Complétez ces informations pour calculer votre score initial et débloquer votre plafond BNPL pièces.
-            20 pts si identité + Mobile Money &gt; 1 an, 35 pts salarié/fonctionnaire, 40 pts diaspora carte, 25 pts commerçant, 10 pts parrainage.
+            Complétez ces informations pour demander votre score initial. Chaque déclaration est vérifiée par l&apos;équipe GoRéparr (KYC/admin) avant d&apos;être appliquée.
+            20 pts si identité + Mobile Money &gt; 1 an, 35 pts salarié/fonctionnaire, 40 pts diaspora carte, 25 pts commerçant, 10 pts parrainage vérifié.
           </p>
         </div>
+
+        {profile?.pending_signals && (
+          <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+            Déclaration en attente de validation admin/KYC — elle ne modifie pas votre score pour le moment.
+          </div>
+        )}
 
         <form onSubmit={handleSaveSignals} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <label className="space-y-1.5">
