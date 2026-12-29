@@ -12,6 +12,9 @@ import {
   Search,
   LogOut,
   XCircle,
+  Store,
+  MapPin,
+  Wallet,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
@@ -50,6 +53,8 @@ export default function WholesalerPortalPage() {
   const [feedback, setFeedback] = useState(null) // { type: 'success' | 'error' | 'warning', text: string }
   const [history, setHistory] = useState([])
   const [historyLoading, setHistoryLoading] = useState(true)
+  const [profile, setProfile] = useState(null)
+  const [ledger, setLedger] = useState(null)
 
   // Scanner caméra mobile (BarcodeDetector natif si disponible)
   const [scannerOpen, setScannerOpen] = useState(false)
@@ -72,6 +77,15 @@ export default function WholesalerPortalPage() {
 
   useEffect(() => {
     let active = true
+    api
+      .get('/wholesaler/me', { staleTimeMs: 15000 })
+      .then((res) => {
+        if (!active) return
+        setProfile(res?.profile || null)
+        setLedger(res?.ledger || null)
+      })
+      .catch(() => {})
+
     api
       .get('/wholesaler/vouchers/history', { staleTimeMs: 15000 })
       .then((res) => {
@@ -341,6 +355,58 @@ export default function WholesalerPortalPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-5 space-y-5">
+        {/* Bandeau Magasin & Grand Livre Mensuel 85% */}
+        {(profile || ledger) && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {profile && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-4 shadow-xs space-y-2">
+                <div className="flex items-center gap-2 text-[#0E3864]">
+                  <Store className="w-4 h-4 text-[#FD6D00]" />
+                  <h2 className="text-sm font-black font-heading truncate">{profile.shop_name}</h2>
+                </div>
+                <p className="text-xs text-slate-600 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="truncate">
+                    {profile.address}, {profile.city}
+                  </span>
+                </p>
+                {Array.isArray(profile.trades) && profile.trades.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {profile.trades.map((trade) => (
+                      <span
+                        key={trade}
+                        className="px-2 py-0.5 rounded-full bg-[#0E3864]/10 text-[#0E3864] text-[10px] font-extrabold"
+                      >
+                        {trade}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {ledger && (
+              <div className="bg-[#0E3864] text-white rounded-3xl p-4 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-200">
+                    Grand Livre Fournisseur (85% net)
+                  </span>
+                  <Wallet className="w-4 h-4 text-[#FD6D00]" />
+                </div>
+                <div className="mt-2">
+                  <p className="text-2xl font-black font-heading text-amber-300 tabular-nums">
+                    {Number(ledger.net_payable_85_month || 0).toLocaleString('fr-FR')} FCFA
+                  </p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    {ledger.redeemed_count_month || 0} bon(s) validé(s) ce mois • Brut :{' '}
+                    {Number(ledger.gross_amount_month || 0).toLocaleString('fr-FR')} FCFA
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Zone Scan QR & Saisie manuelle */}
         <section className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-3">

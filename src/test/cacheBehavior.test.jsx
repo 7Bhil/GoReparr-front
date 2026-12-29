@@ -390,7 +390,7 @@ describe('Service Worker sw.js — politique de cache ciblée', () => {
     })
     const online = await onlinePromise
     expect(await online.text()).toContain('online')
-    expect(cacheStore.get('goreparr-static-v2').has('/annuaire')).toBe(false)
+    expect(cacheStore.get('goreparr-static-v3').has('/annuaire')).toBe(false)
 
     fetchMock.mockRejectedValueOnce(new Error('offline'))
     let offlinePromise
@@ -436,7 +436,7 @@ describe('Service Worker sw.js — politique de cache ciblée', () => {
       })
       await pending
       await new Promise((r) => setTimeout(r, 0))
-      expect(cacheStore.get('goreparr-static-v2')?.has(path) ?? false, `ne doit pas cacher ${path}`).toBe(false)
+      expect(cacheStore.get('goreparr-static-v3')?.has(path) ?? false, `ne doit pas cacher ${path}`).toBe(false)
     }
 
     fetchMock.mockResolvedValueOnce({
@@ -452,7 +452,7 @@ describe('Service Worker sw.js — politique de cache ciblée', () => {
     })
     await allowed
     await new Promise((r) => setTimeout(r, 0))
-    expect(cacheStore.get('goreparr-static-v2').has('/assets/allowed.js')).toBe(true)
+    expect(cacheStore.get('goreparr-static-v3').has('/assets/allowed.js')).toBe(true)
   })
 
   it('purge tous les caches sur message GOREPARR_LOGOUT et ignore les autres messages', async () => {
@@ -479,21 +479,21 @@ describe('Service Worker sw.js — politique de cache ciblée', () => {
     })
     await purgeWait
     expect(cacheStore.has('legacy-cache')).toBe(false)
-    expect(cacheStore.get('goreparr-static-v2')?.has('/index.html')).toBe(true)
+    expect(cacheStore.get('goreparr-static-v3')?.has('/index.html')).toBe(true)
     expect(replyPort.postMessage).toHaveBeenCalledWith({ purged: true })
   })
 
   it('activate supprime les anciens caches, conserve le cache courant et claim les clients', async () => {
     const { listeners, cacheStore, selfMock } = loadServiceWorkerHarness()
     cacheStore.set('old-v1', new Map([['/old', new Response('old')]]))
-    cacheStore.set('goreparr-static-v2', new Map([['/index.html', new Response('current')]]))
+    cacheStore.set('goreparr-static-v3', new Map([['/index.html', new Response('current')]]))
 
     let activateWait
     listeners.activate({ waitUntil: (p) => { activateWait = p } })
     await activateWait
 
     expect(cacheStore.has('old-v1')).toBe(false)
-    expect(cacheStore.has('goreparr-static-v2')).toBe(true)
+    expect(cacheStore.has('goreparr-static-v3')).toBe(true)
     expect(selfMock.clients.claim).toHaveBeenCalledTimes(1)
   })
 

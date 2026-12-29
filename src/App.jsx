@@ -61,6 +61,7 @@ const AdminOrders = lazy(() => import('@/components/admin/AdminOrders'))
 const AdminArtisans = lazy(() => import('@/components/admin/AdminArtisans'))
 const AdminUsers = lazy(() => import('@/components/admin/AdminUsers'))
 const AdminServices = lazy(() => import('@/components/admin/AdminServices'))
+const AdminWholesalers = lazy(() => import('@/components/admin/AdminWholesalers'))
 const AdminPayments = lazy(() => import('@/components/admin/AdminPayments'))
 const AdminTransactions = lazy(() => import('@/components/admin/AdminTransactions'))
 const AdminSettings = lazy(() => import('@/components/admin/AdminSettings'))
@@ -263,6 +264,7 @@ function App() {
               <Route path="artisans" element={<AdminArtisans />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="services" element={<AdminServices />} />
+              <Route path="wholesalers" element={<AdminWholesalers />} />
               <Route path="b2b-contracts" element={FEATURE_FLAGS.V2_B2B_CONTRACTS ? <AdminB2BContracts /> : <Navigate to="/go" replace />} />
               <Route path="transactions" element={<AdminTransactions />} />
               <Route path="payments" element={<AdminPayments />} />

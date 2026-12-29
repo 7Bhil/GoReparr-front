@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goreparr-static-v2'
+const CACHE_NAME = 'goreparr-static-v3'
 
 // Liste explicite et stricte des ressources publiques statiques pré-cachées
 const STATIC_ASSETS = [

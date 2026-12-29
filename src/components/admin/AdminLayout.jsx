@@ -25,7 +25,8 @@ import {
   Receipt,
   Building2,
   Award,
-  PenTool
+  PenTool,
+  Store
 } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
@@ -108,6 +109,12 @@ export default function AdminLayout() {
       allowedRoles: [ROLES.ADMIN]
     },
     { path: '/go/services', label: '6 Domaines & Tarifs', icon: Layers, allowedRoles: [ROLES.ADMIN] },
+    {
+      path: '/go/wholesalers',
+      label: 'Grossistes',
+      icon: Store,
+      allowedRoles: [ROLES.ADMIN, ROLES.FINANCE, ROLES.SUPPORT]
+    },
     ...(FEATURE_FLAGS.V2_B2B_CONTRACTS
       ? [{ path: '/go/b2b-contracts', label: 'Contrats B2B', icon: Building2, allowedRoles: [ROLES.ADMIN] }]
       : []),
