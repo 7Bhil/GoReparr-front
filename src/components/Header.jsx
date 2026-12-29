@@ -23,6 +23,7 @@ const NAV_LINKS = [
   { to: '/annuaire', label: 'Annuaire', match: (p) => p.startsWith('/annuaire') || p.startsWith('/artisan/') },
   { to: '/diaspora', label: 'Diaspora', match: (p) => p.startsWith('/diaspora') },
   { to: '/entreprises', label: 'Entreprises', match: (p) => p.startsWith('/entreprises') || p.startsWith('/b2b') },
+  { to: '/grossiste', label: 'Grossistes', match: (p) => p.startsWith('/grossiste') },
   { to: '/blog', label: 'Blog', match: (p) => p.startsWith('/blog') },
   { to: '/dashboard/become-artisan', label: 'Devenir artisan', match: (p) => p.startsWith('/dashboard/become-artisan') },
 ]

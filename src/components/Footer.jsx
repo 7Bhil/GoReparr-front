@@ -93,6 +93,7 @@ export default function Footer() {
             <ul className="space-y-2 text-xs sm:text-sm font-medium text-white/75">
               <li><Link to="/services" className="hover:text-[#FD6D00] transition-colors">Prestations &amp; Tarifs</Link></li>
               <li><Link to="/entreprises" className="hover:text-[#FD6D00] transition-colors">Offres Entreprises</Link></li>
+              <li><Link to="/grossiste" className="hover:text-[#FD6D00] transition-colors">Portail Grossistes</Link></li>
               <li><Link to="/blog" className="hover:text-[#FD6D00] transition-colors">Blog</Link></li>
               <li><Link to="/tracking" className="hover:text-[#FD6D00] transition-colors">Suivi commande</Link></li>
               <li><Link to="/dashboard/become-artisan" className="hover:text-[#FD6D00] transition-colors">Devenir Artisan</Link></li>
