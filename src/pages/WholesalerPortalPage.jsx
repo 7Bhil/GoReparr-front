@@ -43,6 +43,9 @@ export default function WholesalerPortalPage() {
   const [codeInput, setCodeInput] = useState('')
   const [verifying, setVerifying] = useState(false)
   const [redeeming, setRedeeming] = useState(false)
+  const [otpInput, setOtpInput] = useState('')
+  const [otpRequested, setOtpRequested] = useState(false)
+  const [requestingOtp, setRequestingOtp] = useState(false)
   const [voucherResult, setVoucherResult] = useState(null)
   const [feedback, setFeedback] = useState(null) // { type: 'success' | 'error' | 'warning', text: string }
   const [history, setHistory] = useState([])
@@ -100,6 +103,8 @@ export default function WholesalerPortalPage() {
     setVerifying(true)
     setFeedback(null)
     setVoucherResult(null)
+    setOtpInput('')
+    setOtpRequested(false)
     try {
       const res = await api.post(
         '/wholesaler/vouchers/verify',
@@ -204,14 +209,49 @@ export default function WholesalerPortalPage() {
     }
   }
 
+  const handleRequestOtp = async () => {
+    if (!voucherResult || voucherResult.status !== 'valid' || requestingOtp) return
+    const rawInput = String(codeInput || '').trim()
+    const isSignedQrPayload = rawInput.split('.').length === 3
+    setRequestingOtp(true)
+    setFeedback(null)
+    try {
+      const res = await api.post(
+        '/wholesaler/vouchers/request-otp',
+        isSignedQrPayload
+          ? { qr_payload: rawInput }
+          : { code: voucherResult.code || rawInput.toUpperCase() }
+      )
+      setOtpRequested(true)
+      setFeedback({
+        type: 'success',
+        text: res?.message || "Code OTP envoyé à l'artisan. Demandez-lui de vous le dicter.",
+      })
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || "Impossible d'envoyer le code OTP à l'artisan.",
+      })
+    } finally {
+      setRequestingOtp(false)
+    }
+  }
+
   const handleRedeem = async () => {
     if (!voucherResult || voucherResult.status !== 'valid' || redeeming) return
+    if (!/^\d{4}$/.test(otpInput.trim())) {
+      setFeedback({
+        type: 'error',
+        text: "Demandez le code OTP à 4 chiffres à l'artisan puis saisissez-le avant de valider.",
+      })
+      return
+    }
     setRedeeming(true)
     setFeedback(null)
     try {
       const res = await api.post(
         `/wholesaler/vouchers/${encodeURIComponent(voucherResult.code)}/redeem`,
-        { code: voucherResult.code }
+        { code: voucherResult.code, otp: otpInput.trim() }
       )
       const redeemedVoucher = res?.voucher || res?.data || {
         ...voucherResult,
@@ -466,19 +506,50 @@ export default function WholesalerPortalPage() {
             )}
 
             {voucherResult.status === 'valid' && (
-              <button
-                type="button"
-                onClick={handleRedeem}
-                disabled={redeeming}
-                className="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50"
-              >
-                {redeeming ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <PackageCheck className="w-5 h-5" />
-                )}
-                <span>Valider la remise des pièces</span>
-              </button>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={handleRequestOtp}
+                  disabled={requestingOtp}
+                  className="w-full py-3 px-4 rounded-2xl bg-[#0E3864] hover:bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {requestingOtp ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4 text-[#FD6D00]" />
+                  )}
+                  <span>{otpRequested ? 'Renvoyer le code OTP à l\'artisan' : "Demander le code OTP à l'artisan"}</span>
+                </button>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                    Code OTP artisan (4 chiffres)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="••••"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-center font-mono font-black text-lg tracking-[0.4em] text-[#0E3864] focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleRedeem}
+                  disabled={redeeming || otpInput.trim().length !== 4}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition-colors disabled:opacity-50"
+                >
+                  {redeeming ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <PackageCheck className="w-5 h-5" />
+                  )}
+                  <span>Valider la remise des pièces</span>
+                </button>
+              </div>
             )}
           </section>
         )}
