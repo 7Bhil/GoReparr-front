@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { QrCode, Ticket, Clock, ShieldCheck } from 'lucide-react'
+import { QrCode, Ticket, Clock, ShieldCheck, Store, MapPin, Phone, ExternalLink } from 'lucide-react'
 import { api } from '@/services/api'
 import { generateQrMatrix } from '@/utils/qrCode'
 
@@ -61,6 +61,44 @@ export default function PartsVoucherQrCard({ orderId, enabled = true }) {
         </div>
         <span className="font-mono font-black text-[#0E3864] text-[11px]">{voucher.voucher_ref}</span>
       </div>
+
+      {voucher.wholesaler && (
+        <div className="p-3 rounded-xl bg-white border border-amber-200/90 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 font-extrabold text-[#0E3864]">
+              <Store className="w-3.5 h-3.5 text-[#FD6D00]" />
+              <span>{voucher.wholesaler.shop_name}</span>
+            </div>
+            <p className="text-[11px] text-slate-600 flex items-center gap-1">
+              <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+              <span>
+                {voucher.wholesaler.address}
+                {voucher.wholesaler.neighborhood ? `, ${voucher.wholesaler.neighborhood}` : ''} — {voucher.wholesaler.city}
+              </span>
+            </p>
+            {voucher.wholesaler.phone && (
+              <p className="text-[11px] text-slate-600 flex items-center gap-1">
+                <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                <span>{voucher.wholesaler.phone}</span>
+              </p>
+            )}
+          </div>
+          <a
+            href={
+              voucher.wholesaler.latitude && voucher.wholesaler.longitude
+                ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${voucher.wholesaler.latitude},${voucher.wholesaler.longitude}`)}`
+                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${voucher.wholesaler.shop_name} ${voucher.wholesaler.address} ${voucher.wholesaler.city}`)}`
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0E3864] hover:bg-slate-800 text-white text-[11px] font-extrabold shrink-0 transition-colors"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#FD6D00]" />
+            <span>Itinéraire Maps</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+      )}
 
       {matrix ? (
         <div className="flex flex-col sm:flex-row items-center gap-4">
