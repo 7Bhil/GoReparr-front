@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { PenTool, Plus, Trash2, CheckCircle2, FileEdit, Loader2 } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { PenTool, Plus, Trash2, CheckCircle2, FileEdit, Loader2, LogOut, Home } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { CAPABILITIES, hasCapability } from '@/auth/permissions'
 import { api } from '@/services/api'
 import AppLoader from '@/components/ui/AppLoader'
 
 export default function BlogEditorDashboard() {
-  const { user, loading: authLoading, isAuthenticated } = useAuth()
+  const { user, loading: authLoading, isAuthenticated, logout } = useAuth()
+  const navigate = useNavigate()
+  const [loggingOut, setLoggingOut] = useState(false)
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
   const [title, setTitle] = useState('')
@@ -74,10 +76,20 @@ export default function BlogEditorDashboard() {
     await loadPosts()
   }
 
+  const handleLogout = async () => {
+    if (loggingOut) return
+    setLoggingOut(true)
+    try {
+      await logout()
+    } finally {
+      navigate('/login', { replace: true })
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto space-y-8">
-        <header className="bg-[#0E3864] text-white rounded-3xl p-6 sm:p-8 flex items-center justify-between">
+        <header className="bg-[#0E3864] text-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-2 text-xs font-bold text-orange-300 uppercase">
               <PenTool className="w-4 h-4 text-[#FD6D00]" />
@@ -85,7 +97,26 @@ export default function BlogEditorDashboard() {
             </span>
             <h1 className="text-2xl sm:text-3xl font-black font-heading mt-1">Gestion du Blog &amp; Actualités</h1>
           </div>
-          <span className="text-xs bg-white/10 px-3 py-1.5 rounded-xl font-semibold">{user?.name}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs bg-white/10 px-3 py-1.5 rounded-xl font-semibold">{user?.name}</span>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Site</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FD6D00] hover:bg-orange-600 text-xs font-extrabold text-white transition-colors disabled:opacity-60"
+            >
+              {loggingOut ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />}
+              <span>Déconnexion</span>
+            </button>
+          </div>
         </header>
 
         <form onSubmit={handleCreate} className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 space-y-4">
